@@ -1,0 +1,33 @@
+/*
+ * The Projects and Jira views (views/ProjectsView.tsx, views/JiraView.tsx). Matches the mockup's
+ * "projects / jira" block: one-line rows (.row), group labels, an expanded detail on a left hairline, a muted
+ * footer link. No bordered cards: hairlines, spacing and chips.
+ */
+.v-note { margin: 4px 8px 8px; color: var(--fg-3); font-size: var(--fs-2); }
+.v-note.error { color: var(--danger); }
+
+.p-row { cursor: pointer; }
+.p-row .key-tag { flex: none; }
+.p-age { flex: none; font-size: var(--fs-label); color: var(--fg-3); font-variant-numeric: tabular-nums; }
+.p-age.stale { color: #d97777; }
+
+.p-detail { margin: 2px 6px 8px 28px; padding: 6px 10px; border-left: 2px solid var(--line); color: var(--fg-2); font-size: var(--fs-2); display: grid; gap: 4px; }
+.p-line { display: flex; gap: 6px; min-width: 0; }
+.p-line b { flex: none; width: 74px; color: var(--fg-3); font-weight: 500; }
+.p-line span { min-width: 0; overflow-wrap: anywhere; }
+.p-line.needs span { color: var(--st-needs); }
+.p-sub { color: var(--fg-3); font-size: var(--fs-2); margin: 0; overflow-wrap: anywhere; }
+.p-sub.error { color: var(--danger); }
+.p-sub.mono { font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--fs-label); }
+.p-btns { display: flex; gap: 6px; align-items: center; margin-top: 4px; flex-wrap: wrap; }
+
+.p-card { display: grid; gap: 3px; padding: 6px 8px 8px; }
+.p-card.bad { box-shadow: inset 2px 0 0 var(--danger); }
+.p-card-line { display: flex; align-items: center; gap: 7px; min-width: 0; }
+
+.p-footer { display: flex; align-items: center; gap: 4px; padding: 10px 8px; font-size: var(--fs-label); color: var(--fg-3); }
+.p-footer button.link { color: var(--fg-3); font-size: var(--fs-label); }
+.p-footer button.link:hover { color: var(--accent); text-decoration: none; }
+.p-footer button.link.on { color: var(--accent); }
+
+.jira-text { white-space: pre-wrap; word-break: break-word; font-family: inherit; font-size: var(--fs-2); color: var(--fg-2); margin: 2px 0; max-height: 320px; overflow-y: auto; }

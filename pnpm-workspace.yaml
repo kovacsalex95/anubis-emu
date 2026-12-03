@@ -1,0 +1,8 @@
+# Supply chain: only electron and node-pty may run install scripts.
+allowBuilds:
+  electron: true
+  node-pty: true
+  # Pulled in by electron-builder for Windows installers; never needed here.
+  electron-winstaller: false
+# Do not take a release younger than 7 days (minutes).
+minimumReleaseAge: 10080

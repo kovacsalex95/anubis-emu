@@ -1,0 +1,22 @@
+import { z } from 'zod';
+import { ISSUE_KEY_RE, JiraSettingsPatchSchema } from '../../shared/jira';
+import type { makeHandle } from '../ipc';
+import type { JiraService } from './service';
+
+/**
+ * Jira IPC (`jira.mySprint()`, `jira.issue(key)`, Jira settings). The token goes one way:
+ * `jira:setToken` takes it and answers only ok / an error; no handler returns it or its ciphertext.
+ * Every channel is listed here so a test can call them all (tests/unit/jira.test.ts).
+ */
+export const JIRA_CHANNELS = ['jira:status', 'jira:setSettings', 'jira:setToken', 'jira:clearToken', 'jira:test', 'jira:mySprint', 'jira:issue'] as const;
+
+export function registerJiraIpc(handle: ReturnType<typeof makeHandle>, jira: JiraService): void {
+  handle('jira:status', [], () => jira.status());
+  handle('jira:setSettings', [JiraSettingsPatchSchema], (patch) => jira.setSettings(patch));
+  // The schema is loose here on purpose: a malformed token gets a friendly answer, not "refused: arguments".
+  handle('jira:setToken', [z.string().max(4096)], (token) => jira.setToken(token));
+  handle('jira:clearToken', [], () => jira.clearToken());
+  handle('jira:test', [], () => jira.test());
+  handle('jira:mySprint', [z.boolean()], (force) => jira.mySprint(force));
+  handle('jira:issue', [z.string().regex(ISSUE_KEY_RE)], (key) => jira.issue(key));
+}

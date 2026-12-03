@@ -1,0 +1,118 @@
+import { z } from 'zod';
+import { PermissionModeSchema } from './launch';
+
+/** A project key: a Jira key (`PROJ-123`, `XY-9A7B`) or META's `NOJIRA-<slug>`. */
+export const KEY_RE = /^(?:NOJIRA-[a-z0-9][a-z0-9-]{0,60}|[A-Z][A-Z0-9]{0,15}-[0-9A-Z]{1,20})$/;
+export const KeySchema = z.string().regex(KEY_RE);
+
+/** Text from META is shown as React text only; it is also cut to a sane length here. */
+const Text = (max: number) => z.string().transform((s) => (s.length > max ? `${s.slice(0, max)}…` : s));
+
+/**
+ * `snapshot.py --json`, only the fields the app uses (unknown fields are dropped).
+ * Shape read from META's real output (2026-12-03); META's README is asked to document it.
+ */
+const SnapProjectSchema = z
+  .object({
+    key: Text(80),
+    title: Text(200).default(''),
+    status: Text(20),
+    since: Text(40).nullish(),
+    next_step: Text(400).nullish(),
+    needs_you: Text(300).nullish(),
+    priority: z.number().int().nullish(),
+    waiting_on: z.array(Text(200)).max(50).nullish(),
+    inbox_new: z.array(z.unknown()).nullish(),
+    /** The project's docs folder (absolute): the Sessions tree looks for worker launch files under it. */
+    docs: Text(1024).nullish(),
+    /** The session name of the project's orchestrator, e.g. `PROJ-123 · orch`. */
+    orchestrator_session: Text(100).nullish(),
+    /** The display name of the first Jira key's assignee, or null. */
+    assignee: Text(120).nullish(),
+    /** True when that assignee is someone other than the user. */
+    reassigned: z.boolean().nullish(),
+  })
+  .strip();
+
+const SnapSessionSchema = z
+  .object({
+    name: Text(100).nullish(),
+    project: Text(80).nullish(),
+    status: Text(20).nullish(),
+    needs_you: z.boolean().nullish(),
+  })
+  .strip();
+
+export const SnapshotSchema = z
+  .object({
+    generated_at: Text(40).nullish(),
+    projects: z.record(z.string().max(80), SnapProjectSchema),
+    sessions: z.array(SnapSessionSchema).max(500).default([]),
+    priorities: z
+      .object({ items: z.array(z.object({ rank: z.number().int(), key: Text(80) }).strip()).max(200).default([]) })
+      .strip()
+      .nullish(),
+    errors: z.array(z.unknown()).max(500).default([]),
+  })
+  .strip();
+export type Snapshot = z.infer<typeof SnapshotSchema>;
+
+/** What the page gets. */
+export type MetaSession = { name: string; status: string; needsYou: boolean };
+export type MetaProject = {
+  key: string;
+  title: string;
+  status: string;
+  since: string | null;
+  nextStep: string | null;
+  needsYou: string | null;
+  rank: number | null;
+  waitingOn: string[];
+  inboxNew: number;
+  sessions: MetaSession[];
+  /** All null when META does not send them. */
+  docs: string | null;
+  orchestratorSession: string | null;
+  assignee: string | null;
+  reassigned: boolean | null;
+};
+export type MetaView =
+  | { ok: true; generatedAt: string | null; fetchedAt: number; projects: MetaProject[]; errors: string[] }
+  | { ok: false; error: string; fetchedAt: number };
+
+/**
+ * `<prompt>.launch.json` (written by META's `/start` once the user runs the META changes prompt).
+ * `worktree` may be null; `permissionMode` never allows bypass (the enum has no such value).
+ */
+export const LaunchFileSchema = z
+  .object({
+    version: z.literal(1),
+    key: KeySchema,
+    cwd: z.string().startsWith('/').max(1024),
+    name: z.string().max(60),
+    promptPath: z.string().startsWith('/').max(1024).nullish(),
+    worktree: z.string().max(41).nullish(),
+    permissionMode: PermissionModeSchema.nullish(),
+    createdAt: z.string().max(40).nullish(),
+  })
+  .strip();
+
+export type LaunchCard = {
+  /** The launch file's absolute path: the card's id. */
+  file: string;
+  key: string;
+  name: string;
+  cwd: string;
+  promptPath: string | null;
+  worktree: string | null;
+  permissionMode: string;
+  createdAt: string | null;
+  /** Set when the file or its launch does not validate: the card can only be dismissed. */
+  error?: string;
+};
+
+export type StartViaMetaResult =
+  | { ok: true; winId: string }
+  | { ok: false; error: string; winId?: string }
+  /** No running META session: the page opens (or reuses) a META window and launches `claude -n META`. */
+  | { ok: false; needLaunch: true; winId?: string; spec: { cwd: string; name: 'META' } };

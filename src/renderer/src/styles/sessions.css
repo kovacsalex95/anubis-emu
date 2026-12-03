@@ -1,0 +1,46 @@
+/*
+ * The Sessions view (views/SessionsView.tsx, views/sessions/*).
+ */
+.s-tree { outline: none; }
+.tab-bar { width: 3px; height: 14px; border-radius: 2px; flex: none; }
+.tab-bar.small { height: 10px; }
+.s-tree .row-strong .key-tag { font-weight: 600; }
+.s-tree .row { cursor: default; white-space: nowrap; }
+.s-tree .row[draggable='true'] { -webkit-user-drag: element; }
+
+/* The chevron column: always 14 px, so dots line up whether a row has children or not. */
+.s-chev { width: 14px; flex: none; display: grid; place-items: center; color: var(--fg-3); }
+.s-chev:not(:empty):hover { color: var(--fg); }
+
+/* Window rows: a lifted child (its orchestrator ended) shows a small marker. */
+.s-lifted { color: var(--fg-3); flex: none; }
+
+/* Ghost rows (ready jobs). */
+.s-ghost .row-name { color: var(--fg-2); }
+.s-ghost.waiting { opacity: 0.6; }
+.s-ghost.waiting:hover, .s-ghost.waiting:focus-visible { opacity: 1; }
+.s-note { color: var(--fg-3); }
+.s-launch {
+  display: inline-flex; align-items: center; gap: 4px; flex: none;
+  font: inherit; font-size: var(--fs-label); font-weight: 600; color: var(--accent);
+  padding: 2px 8px; border: 0; border-radius: 5px; background: rgba(124, 140, 255, 0.12);
+  transition: background var(--ease);
+}
+.s-launch:hover { background: rgba(124, 140, 255, 0.22); }
+.s-launch:active { background: rgba(124, 140, 255, 0.3); }
+.s-launch:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.s-launch:disabled { opacity: 0.5; }
+.s-launch.anyway { color: var(--fg-2); background: var(--bg-hover); }
+.s-launch.anyway:hover { background: var(--bg-active); }
+
+/* "Ready jobs" groups (a tab's, or the pseudo-tab at the bottom). */
+.s-group-label { font-size: var(--fs-label); text-transform: uppercase; letter-spacing: 0.06em; }
+
+/* Drag and drop: a line before/after a row, or a ring around the row it goes into. */
+.s-tree .row[data-drop='before'] { box-shadow: inset 0 2px 0 var(--accent); }
+.s-tree .row[data-drop='after'] { box-shadow: inset 0 -2px 0 var(--accent); }
+.s-tree .row[data-drop='into'] { box-shadow: inset 0 0 0 1px var(--accent); background: var(--bg-hover); }
+
+/* A ghost's name keeps its width; the note gives way first. */
+.s-tree .s-ghost .row-name { flex: 0 1 auto; min-width: 48px; }
+.s-tree .s-ghost .row-meta { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

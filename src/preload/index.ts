@@ -1,0 +1,96 @@
+/// <reference lib="dom" />
+import { contextBridge, ipcRenderer } from 'electron';
+import type { AnubisApi, PtyEvent } from '../shared/api';
+import type { Win } from '../shared/state';
+import type { StatusMap } from '../shared/status';
+import type { LaunchCard } from '../shared/meta';
+import { on } from './on';
+import { sessionsApi } from './sessions';
+import { viewsApi } from './views';
+
+// Output ports stay in the preload: the page only gets a callback per window.
+const ports = new Map<string, MessagePort>();
+const listeners = new Map<string, (ev: PtyEvent) => void>();
+const backlog = new Map<string, PtyEvent[]>();
+
+function deliver(winId: string, ev: PtyEvent): void {
+  const cb = listeners.get(winId);
+  if (cb) cb(ev);
+  else backlog.set(winId, [...(backlog.get(winId) ?? []), ev]);
+  if (ev.t === 'x') {
+    ports.get(winId)?.close();
+    ports.delete(winId);
+  }
+}
+
+ipcRenderer.on('pty:port', (event, winId: unknown) => {
+  const port = event.ports[0];
+  if (typeof winId !== 'string' || !port) return;
+  ports.get(winId)?.close();
+  ports.set(winId, port);
+  port.onmessage = (msg: MessageEvent<PtyEvent>) => deliver(winId, msg.data);
+  port.start();
+});
+
+
+const api: AnubisApi = {
+  pty: {
+    open: (winId, cols, rows) => ipcRenderer.invoke('pty:open', winId, cols, rows),
+    input: (winId, data) => ipcRenderer.invoke('pty:input', winId, data),
+    resize: (winId, cols, rows) => ipcRenderer.invoke('pty:resize', winId, cols, rows),
+    close: (winId) => ipcRenderer.invoke('pty:close', winId),
+    onEvent: (winId, cb) => {
+      listeners.set(winId, cb);
+      const queued = backlog.get(winId);
+      backlog.delete(winId);
+      queued?.forEach(cb);
+      return () => {
+        if (listeners.get(winId) === cb) listeners.delete(winId);
+      };
+    },
+  },
+  state: {
+    get: () => ipcRenderer.invoke('state:get'),
+    save: (layout) => ipcRenderer.invoke('state:save', layout),
+    onWindows: (cb) => on<Win[]>('state:windows', cb),
+  },
+  launch: (winId, spec) => ipcRenderer.invoke('launch', winId, spec),
+  repos: { list: () => ipcRenderer.invoke('repos:list') },
+  status: {
+    get: () => ipcRenderer.invoke('status:get'),
+    onUpdate: (cb) => on<StatusMap>('status:update', cb),
+    onReveal: (cb) => on<string>('window:reveal', cb),
+  },
+  dialog: { pickPromptFile: () => ipcRenderer.invoke('dialog:pickPromptFile') },
+  meta: {
+    snapshot: (force) => ipcRenderer.invoke('meta:snapshot', force),
+    cards: () => ipcRenderer.invoke('meta:cards'),
+    onCards: (cb) => on<LaunchCard[]>('meta:cards', cb),
+    launchCard: (winId, file) => ipcRenderer.invoke('meta:launchCard', winId, file),
+    dismissCard: (file) => ipcRenderer.invoke('meta:dismissCard', file),
+    start: (key) => ipcRenderer.invoke('meta:start', key),
+  },
+  jira: {
+    status: () => ipcRenderer.invoke('jira:status'),
+    setSettings: (patch) => ipcRenderer.invoke('jira:setSettings', patch),
+    setToken: (token) => ipcRenderer.invoke('jira:setToken', token),
+    clearToken: () => ipcRenderer.invoke('jira:clearToken'),
+    test: () => ipcRenderer.invoke('jira:test'),
+    mySprint: (force) => ipcRenderer.invoke('jira:mySprint', force),
+    issue: (key) => ipcRenderer.invoke('jira:issue', key),
+  },
+  settings: {
+    get: () => ipcRenderer.invoke('settings:get'),
+    set: (patch) => ipcRenderer.invoke('settings:set', patch),
+  },
+  clipboard: {
+    read: () => ipcRenderer.invoke('clipboard:read'),
+    write: (text) => ipcRenderer.invoke('clipboard:write', text),
+  },
+  openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url),
+  app: { info: () => ipcRenderer.invoke('app:info') },
+  sessions: sessionsApi,
+  views: viewsApi,
+};
+
+contextBridge.exposeInMainWorld('anubis', api);

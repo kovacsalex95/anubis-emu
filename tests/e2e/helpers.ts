@@ -1,0 +1,48 @@
+import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
+import { mkdtempSync, readFileSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+export const ROOT = resolve(__dirname, '../..');
+
+export function tempDir(prefix: string): string {
+  const base = process.env.ANUBIS_TEST_TMP ?? tmpdir();
+  return mkdtempSync(join(base, prefix));
+}
+
+export async function launch(userData: string, extraEnv: Record<string, string> = {}): Promise<{ app: ElectronApplication; page: Page }> {
+  const env: Record<string, string> = {};
+  for (const [k, v] of Object.entries(process.env)) if (v !== undefined && !k.startsWith('ELECTRON_')) env[k] = v;
+  const app = await electron.launch({
+    args: [join(ROOT, 'out/main/index.js')],
+    cwd: ROOT,
+    env: { ...env, ANUBIS_USER_DATA: userData, ...extraEnv },
+  });
+  const page = await app.firstWindow();
+  await page.waitForLoadState('domcontentloaded');
+  return { app, page };
+}
+
+/** Types into the focused terminal, as a person would. */
+export async function typeLine(page: Page, text: string): Promise<void> {
+  await page.keyboard.type(text);
+  await page.keyboard.press('Enter');
+}
+
+export async function waitForFile(path: string, timeoutMs = 10_000, test: (s: string) => boolean = () => true): Promise<string> {
+  const end = Date.now() + timeoutMs;
+  while (Date.now() < end) {
+    if (existsSync(path)) {
+      const s = readFileSync(path, 'utf8');
+      if (test(s)) return s;
+    }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error(`timed out waiting for ${path}`);
+}
+
+/** New tab and New shell live in the Sessions header's ⋯ menu (the top bar is gone). */
+export async function sessionsMenu(page: Page, item: 'new-tab' | 'new-shell'): Promise<void> {
+  await page.getByTestId('sessions-more').click();
+  await page.getByTestId(item).click();
+}

@@ -1,0 +1,76 @@
+/*
+ * The visual system: design tokens. Fonts are bundled (@fontsource, imported in main.tsx), so the CSP's
+ * font-src stays 'self'.
+ */
+:root {
+  /* backgrounds */
+  --bg-0: #0d0f13; /* app, activity bar */
+  --bg-1: #12151b; /* sidebar, status bar */
+  --bg-2: #171a21; /* panes, terminals (THEME.background in terminals.ts matches) */
+  --bg-pop: #1d2129; /* popovers, menus, dialogs */
+  --bg-hover: rgba(255, 255, 255, 0.04);
+  --bg-active: rgba(255, 255, 255, 0.07);
+  --bg-strong: rgba(255, 255, 255, 0.11);
+  --line: rgba(255, 255, 255, 0.07); /* hairlines only */
+  --line-strong: rgba(255, 255, 255, 0.12); /* input borders */
+
+  /* text */
+  --fg: #e7e9ee;
+  --fg-2: #a3aab8;
+  --fg-3: #6b7385;
+  --accent: #7c8cff;
+  --accent-soft: rgba(124, 140, 255, 0.14);
+  --on-accent: #0d0f13;
+  --danger: #f87171;
+
+  /* status */
+  --st-busy: #f5b544;
+  --st-idle: #4ade80;
+  --st-needs: #f87171;
+  --st-starting: #60a5fa;
+  --st-exited: #6b7385;
+  --st-unknown: #a78bfa;
+  --badge-red: #e5484d;
+  --badge-blue: #5b6cf0;
+
+  /* chip tones (statusColors.ts): text colour; the background is the same at 14% */
+  --tone-grey: #a3aab8;
+  --tone-blue: #60a5fa;
+  --tone-green: #4ade80;
+  --tone-amber: #f5b544;
+  --tone-purple: #a78bfa;
+  --tone-red: #f87171;
+
+  /* shape and space */
+  --r-ctl: 6px;
+  --r-pop: 8px;
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --row-h: 28px;
+  --ctl-h: 32px;
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --ease: 120ms ease-out;
+
+  /* type */
+  --font-ui: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'DejaVu Sans Mono', monospace;
+  --fs-ui: 13px;
+  --fs-2: 12px;
+  --fs-label: 11px;
+
+  /* shell sizes */
+  --activity-w: 48px;
+  --statusbar-h: 24px;
+  --pane-head-h: 30px;
+
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+  line-height: 1.45;
+  color: var(--fg);
+  background: var(--bg-0);
+  color-scheme: dark;
+  -webkit-font-smoothing: antialiased;
+}

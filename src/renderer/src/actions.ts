@@ -1,0 +1,75 @@
+import type { WinStatus } from '../../shared/status';
+import { persistNow, useAnubis } from './store';
+import { destroy } from './terminals';
+import { useUi } from './ui';
+import type { SplitDirection } from '../../shared/placement';
+import { dockApis, setPendingPlacement } from './dock';
+
+export function closeWindowNow(winId: string): void {
+  destroy(winId);
+  useAnubis.getState().closeWindow(winId);
+}
+
+/** Statuses that make closing (or quitting) ask first. */
+export function isWorking(status: WinStatus | undefined): boolean {
+  return status === 'busy' || status === 'needs-you';
+}
+
+function statusLabel(status: WinStatus | undefined): string {
+  return status === 'needs-you' ? 'needs you' : (status ?? '');
+}
+
+/** Closing a window ends its shell (SIGHUP). A busy or needs-you window asks first. */
+export function closeWindowAsked(winId: string): void {
+  const st = useAnubis.getState();
+  const win = st.windows.find((w) => w.id === winId);
+  const status = st.statuses[winId]?.status;
+  if (!win || !isWorking(status)) return closeWindowNow(winId);
+  useUi.getState().ask({
+    title: `Close “${win.title}”?`,
+    body: [`This session ${status === 'busy' ? 'is working' : 'is waiting for you'}. Closing ends its shell; the session can be resumed later only from Claude Code itself (claude --resume).`],
+    actions: [{ label: 'Close window', danger: true, run: () => closeWindowNow(winId) }],
+  });
+}
+
+export function closeTabAsked(tabId: string): void {
+  const st = useAnubis.getState();
+  const tab = st.tabs.find((t) => t.id === tabId);
+  const wins = st.windows.filter((w) => w.tabId === tabId);
+  const run = () => {
+    wins.forEach((w) => destroy(w.id));
+    useAnubis.getState().closeTab(tabId);
+  };
+  if (wins.length === 0) return run();
+  useUi.getState().ask({
+    title: `Close tab “${tab?.title ?? ''}”?`,
+    body: [
+      `Its ${wins.length} window(s) and their shells will be closed:`,
+      ...wins.map((w) => {
+        const s = st.statuses[w.id]?.status;
+        return `• ${w.title}${isWorking(s) ? ` (${statusLabel(s)})` : ''}`;
+      }),
+    ],
+    actions: [{ label: 'Close tab', danger: true, run }],
+  });
+}
+
+/**
+ * A new shell window, split `right` of or `below` the focused window (dockview's active panel when
+ * no window of the tab has had focus), opening in that window's cwd. `fromWinId` (a pane header's
+ * split buttons) names the window to split instead. Main still checks the cwd: an absolute path in
+ * the saved state, and a directory when the shell opens (else home).
+ */
+export function newShellWindow(tabId?: string, direction: SplitDirection = 'right', fromWinId?: string): string | null {
+  const st = useAnubis.getState();
+  let target = tabId ?? st.windows.find((w) => w.id === fromWinId)?.tabId ?? st.activeTabId;
+  if (!target) target = st.addTab();
+  const inTab = (id: string | null | undefined) => st.windows.find((w) => w.id === id && w.tabId === target);
+  const focused = inTab(fromWinId)?.id ?? inTab(st.activeWinId)?.id ?? null;
+  const from = inTab(focused) ?? inTab(dockApis.get(target)?.activePanel?.id);
+  const id = st.addWindow(target, from ? { cwd: from.cwd } : undefined);
+  setPendingPlacement(id, direction, focused);
+  void persistNow();
+  return id;
+}
+

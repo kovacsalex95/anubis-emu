@@ -1,0 +1,218 @@
+import { useState, type KeyboardEvent } from 'react';
+import { RefreshCw } from 'lucide-react';
+import type { LaunchCard, MetaProject } from '../../../shared/meta';
+import { useMetaView } from '../meta';
+import { useAnubis } from '../store';
+import { metaTone } from '../statusColors';
+import { revealWindow } from '../components/TabView';
+import { Chip, IconButton, KeyTag, Row, SectionHeader, useNow } from '../components/ui';
+import { LaunchCards, useLaunchCards } from './projects/LaunchCards';
+import { typeMetaCommand } from './projects/metaCommand';
+import {
+  actionsFor,
+  ageOf,
+  groupProjects,
+  groupSettingId,
+  isCollapsed,
+  isReassigned,
+  reassignedTitle,
+  type Group,
+  type ProjectAction,
+} from '../../../shared/viewsModel';
+
+/**
+ * The Projects view: META's projects in groups (Needs you → Running → Waiting → Candidates and ready
+ * → Parked → Done / Archived behind the footer toggles), one line per project, the detail and actions on click.
+ * Every status change is a command typed into META, Enter left to the user; the app writes nothing in META's repo.
+ * All META text is React text.
+ */
+export function ProjectsView() {
+  const view = useMetaView((s) => s.view);
+  const loading = useMetaView((s) => s.loading);
+  const cards = useLaunchCards();
+  return (
+    <>
+      <SectionHeader title="Projects">
+        <span className="sh-note" title="META snapshot">
+          {view ? new Date(view.fetchedAt).toTimeString().slice(0, 5) : ''}
+        </span>
+        <IconButton icon={RefreshCw} label="Refresh META" testId="meta-refresh" disabled={loading} onClick={() => void useMetaView.getState().load(true)} />
+      </SectionHeader>
+      <div className="view-body" data-testid="projects-panel">
+        <LaunchCards cards={cards} />
+        {!view && <p className="v-note">Loading…</p>}
+        {view && !view.ok && (
+          <p className="v-note error" data-testid="meta-error">
+            {view.error}
+          </p>
+        )}
+        {view?.ok && view.errors.length > 0 && (
+          <p className="v-note" title={view.errors.join('\n')}>
+            META reported {view.errors.length} source error(s): {view.errors[0]}
+          </p>
+        )}
+        {view?.ok && view.projects.length === 0 && <p className="v-note">No projects in META.</p>}
+        {view?.ok && view.projects.length > 0 && <Groups projects={view.projects} cards={cards} />}
+      </div>
+    </>
+  );
+}
+
+function Groups({ projects, cards }: { projects: MetaProject[]; cards: LaunchCard[] }) {
+  const toggled = useAnubis((s) => s.settings?.ui.collapsedGroups ?? []);
+  const show = useAnubis((s) => s.settings?.projects ?? { showDone: false, showArchived: false });
+  const [open, setOpen] = useState<string | null>(null);
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const groups = groupProjects(projects);
+  const count = (id: Group['id']) => groups.find((g) => g.id === id)!.projects.length;
+
+  const toggleGroup = (id: Group['id']) => {
+    const sid = groupSettingId(id);
+    useAnubis.getState().setUi({ collapsedGroups: toggled.includes(sid) ? toggled.filter((x) => x !== sid) : [...toggled, sid] });
+  };
+
+  return (
+    <>
+      {groups.map((g) => {
+        if (g.projects.length === 0) return null;
+        if (g.id === 'done' && !show.showDone) return null;
+        if (g.id === 'archived' && !show.showArchived) return null;
+        const collapsed = isCollapsed(g.id, toggled);
+        // A collapsed Parked still shows the reassigned projects META has not parked yet: they want a decision.
+        const rows = collapsed ? g.projects.filter((p) => isReassigned(p) && p.status !== 'parked') : g.projects;
+        return (
+          <section key={g.id} data-testid={`group-${g.id}`}>
+            <SectionHeader variant="group" title={g.title} count={g.projects.length} collapsed={collapsed} onToggle={() => toggleGroup(g.id)} />
+            {rows.map((p) => (
+              <ProjectRow
+                key={p.key}
+                p={p}
+                open={open === p.key}
+                onToggle={() => setOpen(open === p.key ? null : p.key)}
+                cards={cards.filter((c) => c.key === p.key)}
+                note={notes[p.key]}
+                setNote={(t) => setNotes((n) => ({ ...n, [p.key]: t }))}
+              />
+            ))}
+          </section>
+        );
+      })}
+      <div className="p-footer" data-testid="projects-footer">
+        <span>Show</span>
+        <button type="button" className={show.showDone ? 'link on' : 'link'} aria-pressed={show.showDone} data-testid="toggle-done" onClick={() => useAnubis.getState().setProjectsSettings({ showDone: !show.showDone })}>
+          done ({count('done')})
+        </button>
+        <span>·</span>
+        <button type="button" className={show.showArchived ? 'link on' : 'link'} aria-pressed={show.showArchived} data-testid="toggle-archived" onClick={() => useAnubis.getState().setProjectsSettings({ showArchived: !show.showArchived })}>
+          archived ({count('archived')})
+        </button>
+      </div>
+    </>
+  );
+}
+
+function onEnterOrSpace(fn: () => void) {
+  return (e: KeyboardEvent) => {
+    if (e.target !== e.currentTarget) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      fn();
+    }
+  };
+}
+
+function ProjectRow(props: {
+  p: MetaProject;
+  open: boolean;
+  onToggle: () => void;
+  cards: LaunchCard[];
+  note: string | undefined;
+  setNote: (t: string) => void;
+}) {
+  const { p, open, onToggle } = props;
+  const now = useNow();
+  const age = ageOf(p, now);
+  const reassigned = isReassigned(p);
+  return (
+    <div className="p-item" data-testid="meta-project" data-key={p.key} data-reassigned={reassigned || undefined}>
+      <Row role="button" tabIndex={0} aria-expanded={open} onClick={onToggle} onKeyDown={onEnterOrSpace(onToggle)} className="p-row">
+        <KeyTag>{p.key}</KeyTag>
+        {reassigned ? (
+          <Chip tone="grey" title={reassignedTitle(p)} testId="meta-reassigned">
+            → {p.assignee ?? 'someone else'}
+          </Chip>
+        ) : (
+          <Chip tone={metaTone(p.status)} testId="meta-status">
+            {p.status}
+          </Chip>
+        )}
+        <span className="row-name" title={p.title}>
+          {p.title}
+        </span>
+        {age && (
+          <span className={age.stale ? 'p-age stale' : 'p-age'} title={age.title} data-testid="meta-age" data-stale={age.stale || undefined}>
+            {age.text}
+          </span>
+        )}
+      </Row>
+      {open && <ProjectDetail {...props} />}
+    </div>
+  );
+}
+
+function ProjectDetail({ p, cards, note, setNote }: { p: MetaProject; cards: LaunchCard[]; note: string | undefined; setNote: (t: string) => void }) {
+  const orchWinId = useAnubis((s) => (p.orchestratorSession ? (s.windows.find((w) => w.claude?.name === p.orchestratorSession)?.id ?? null) : null));
+  const actions = actionsFor(p, orchWinId);
+  const run = async (a: ProjectAction) => {
+    if (a.kind === 'focus') return revealWindow(a.winId);
+    setNote(await typeMetaCommand(a.cmd, p.key));
+  };
+  return (
+    <div className="p-detail" data-testid="meta-detail">
+      {isReassigned(p) && <Line label="Jira">{reassignedTitle(p)}</Line>}
+      {p.needsYou && (
+        <Line label="Needs you" className="needs">
+          {p.needsYou}
+        </Line>
+      )}
+      {p.nextStep && <Line label="Next">{p.nextStep}</Line>}
+      {p.waitingOn.length > 0 && <Line label="Waiting on">{p.waitingOn.join('; ')}</Line>}
+      {p.sessions.length > 0 && (
+        <Line label="Sessions">{p.sessions.map((s) => `${s.name || 'unnamed'} ${s.needsYou ? 'needs you' : s.status}`).join(' · ')}</Line>
+      )}
+      {p.inboxNew > 0 && <Line label="Inbox">{`${p.inboxNew} new line(s)`}</Line>}
+      {cards.length > 0 && <Line label="Jobs">{`${cards.length} ready (${cards.map((c) => c.name).join(', ')})`}</Line>}
+      {p.since && <Line label="Since">{p.since}</Line>}
+      {actions.length > 0 && (
+        <div className="p-btns">
+          {actions.map((a) => (
+            <button
+              key={a.label}
+              type="button"
+              className={a.primary ? 'btn primary' : 'btn'}
+              data-testid={`project-${a.kind === 'focus' ? 'focus' : a.cmd}`}
+              title={a.kind === 'meta' ? `types ${a.cmd === 'start' ? `/start ${p.key}` : `/close ${p.key} ${a.cmd}`} in META (no Enter)` : undefined}
+              onClick={() => void run(a)}
+            >
+              {a.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {note && (
+        <div className="p-sub" data-testid="meta-note">
+          {note}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Line({ label, children, className }: { label: string; children: string; className?: string }) {
+  return (
+    <div className={className ? `p-line ${className}` : 'p-line'}>
+      <b>{label}</b>
+      <span>{children}</span>
+    </div>
+  );
+}

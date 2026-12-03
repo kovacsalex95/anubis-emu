@@ -1,0 +1,78 @@
+import type { PublicState, Win, LayoutSave, Settings, SettingsPatch } from './state';
+import type { LaunchSpec } from './launch';
+import type { StatusMap } from './status';
+import type { LaunchCard, MetaView, StartViaMetaResult } from './meta';
+import type { SessionsApi } from './sessionsApi';
+import type { ViewsApi } from './viewsApi';
+import type { JiraIssueResult, JiraSettingsPatch, JiraSprint, JiraStatus, JiraTestResult, SetTokenResult } from './jira';
+
+export type LaunchResult = { ok: true; sessionId: string } | { ok: false; error: string };
+export type { SettingsPatch };
+
+/** The one object the preload exposes as `window.anubis`. No "run command" function. */
+export type PtyEvent = { t: 'd'; d: string } | { t: 'x'; code: number; signal: number | null };
+
+export interface AnubisApi {
+  pty: {
+    open(winId: string, cols: number, rows: number): Promise<void>;
+    input(winId: string, data: string): Promise<void>;
+    resize(winId: string, cols: number, rows: number): Promise<void>;
+    close(winId: string): Promise<void>;
+    /** Output and exit of the window's shell. Returns an unsubscribe function. */
+    onEvent(winId: string, cb: (ev: PtyEvent) => void): () => void;
+  };
+  state: {
+    get(): Promise<PublicState>;
+    save(layout: LayoutSave): Promise<void>;
+    /** Main changed windows (launch, session id follow). */
+    onWindows(cb: (windows: Win[]) => void): () => void;
+  };
+  /** Validates the spec and types the command line into the window's shell. Never takes a string command. */
+  launch(winId: string, spec: LaunchSpec): Promise<LaunchResult>;
+  repos: { list(): Promise<string[]> };
+  status: {
+    get(): Promise<StatusMap>;
+    onUpdate(cb: (m: StatusMap) => void): () => void;
+    /** A notification was clicked: show that window. */
+    onReveal(cb: (winId: string) => void): () => void;
+  };
+  dialog: { pickPromptFile(): Promise<string | null> };
+  /** META (metaBridge): read-only. A card is launched by its file path; main re-reads the file. */
+  meta: {
+    snapshot(force: boolean): Promise<MetaView>;
+    cards(): Promise<LaunchCard[]>;
+    onCards(cb: (cards: LaunchCard[]) => void): () => void;
+    launchCard(winId: string, file: string): Promise<LaunchResult>;
+    dismissCard(file: string): Promise<void>;
+    /** Types `/start <KEY>` (no Enter) into the idle META session. */
+    start(key: string): Promise<StartViaMetaResult>;
+  };
+  /** Jira: read-only. The page never receives the token; it only learns `tokenConfigured`. */
+  jira: {
+    status(): Promise<JiraStatus>;
+    setSettings(patch: JiraSettingsPatch): Promise<JiraStatus>;
+    setToken(token: string): Promise<SetTokenResult>;
+    clearToken(): Promise<void>;
+    test(): Promise<JiraTestResult>;
+    mySprint(force: boolean): Promise<JiraSprint>;
+    issue(key: string): Promise<JiraIssueResult>;
+  };
+  settings: {
+    get(): Promise<Settings>;
+    set(patch: SettingsPatch): Promise<Settings>;
+  };
+  clipboard: {
+    read(): Promise<string>;
+    write(text: string): Promise<void>;
+  };
+  openExternal(url: string): Promise<void>;
+  /** Read-only facts about the machine, read once at start. */
+  app: { info(): Promise<AppInfo> };
+  /** The Sessions tree's calls (src/shared/sessionsApi.ts, src/preload/sessions.ts). */
+  sessions: SessionsApi;
+  /** The Projects and Jira views' calls (src/shared/viewsApi.ts, src/preload/views.ts). */
+  views: ViewsApi;
+}
+
+/** `claudeVersion`: the first word of `claude --version` (e.g. `2.1.335`), or null when it could not be read. */
+export type AppInfo = { claudeVersion: string | null };
