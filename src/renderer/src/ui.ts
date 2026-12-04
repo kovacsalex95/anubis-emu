@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { MenuItem } from './components/ui/Menu';
 import type { ProjectInput } from '../../shared/projects';
 
-export type ColorTarget = { kind: 'win' | 'tab'; id: string; x: number; y: number };
+export type ColorTarget = { kind: 'win' | 'tab' | 'workspace'; id: string; x: number; y: number };
 export type ConfirmAction = { label: string; danger?: boolean; run: () => void };
 export type ConfirmRequest = { title: string; body: string[]; actions: ConfirmAction[] };
 

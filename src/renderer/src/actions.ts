@@ -56,6 +56,35 @@ export function closeTabAsked(tabId: string): void {
 }
 
 /**
+ * Deleting a workspace ends every shell in it, like closing each of its tabs, so it always asks first, listing what
+ * will close. The last workspace cannot be deleted.
+ */
+export function deleteWorkspaceAsked(workspaceId: string): void {
+  const st = useAnubis.getState();
+  const ws = st.workspaces.find((w) => w.id === workspaceId);
+  if (!ws || st.workspaces.length <= 1) return;
+  const tabIds = new Set(st.tabs.filter((t) => t.workspaceId === workspaceId).map((t) => t.id));
+  const wins = st.windows.filter((w) => tabIds.has(w.tabId));
+  const run = () => {
+    wins.forEach((w) => destroy(w.id));
+    useAnubis.getState().deleteWorkspace(workspaceId);
+  };
+  useUi.getState().ask({
+    title: `Delete workspace “${ws.title}”?`,
+    body: wins.length
+      ? [
+          `Its ${tabIds.size} tab(s) and ${wins.length} window(s) will be closed, and their shells ended:`,
+          ...wins.map((w) => {
+            const s = st.statuses[w.id]?.status;
+            return `• ${w.title}${isWorking(s) ? ` (${statusLabel(s)})` : ''}`;
+          }),
+        ]
+      : [tabIds.size ? `Its ${tabIds.size} empty tab(s) will be closed.` : 'It has no tabs.'],
+    actions: [{ label: 'Delete workspace', danger: true, run }],
+  });
+}
+
+/**
  * A new shell window, split `right` of or `below` the focused window (dockview's active panel when
  * no window of the tab has had focus), opening in that window's cwd. `fromWinId` (a pane header's
  * split buttons) names the window to split instead; `parentWinId` makes the new window its child in the tree.

@@ -13,6 +13,8 @@ import { ImportDialog } from './components/projects/ImportDialog';
 import { ProjectDialog } from './components/projects/ProjectDialog';
 import { ProviderImportDialog } from './components/projects/ProviderImportDialog';
 import { Toolbar } from './components/toolbar/Toolbar';
+import { WorkspaceBar } from './components/shell/WorkspaceBar';
+import { newShellWindow } from './actions';
 import { startProjectsSync } from './projects';
 import { startProviders } from './providers';
 import { ActivityBar } from './components/shell/ActivityBar';
@@ -22,6 +24,23 @@ import { startMetaPolling } from './meta';
 import { startJiraPolling } from './jira';
 import { shortcutOf } from './platform';
 import { applyTerminalSettings } from './terminals';
+
+/** A workspace with no tab yet (new, or its last tab was closed). */
+function EmptyWorkspace() {
+  return (
+    <div className="ws-empty" data-testid="ws-empty">
+      <p>No tabs in this workspace.</p>
+      <div className="ws-empty-actions">
+        <button className="btn" data-testid="ws-empty-shell" onClick={() => void newShellWindow()}>
+          New shell
+        </button>
+        <button className="btn" data-testid="ws-empty-session" onClick={() => useUi.getState().openDialog('new-session')}>
+          New session
+        </button>
+      </div>
+    </div>
+  );
+}
 
 /** The app shell: activity bar | sidebar | main, and the status bar under all three. */
 export function App() {
@@ -80,12 +99,15 @@ export function App() {
       <ActivityBar />
       {sidebarOpen && <Sidebar />}
       <main className="main" data-testid="main">
+        <WorkspaceBar />
         <Toolbar />
         <ResumeBanner />
+        {/* Every workspace's tabs stay mounted (their shells keep running); only the shown tab is visible. */}
         <div className="tab-stack">
           {tabs.map((t) => (
             <TabView key={t.id} tabId={t.id} visible={t.id === activeTabId} />
           ))}
+          {activeTabId === null && <EmptyWorkspace />}
         </div>
       </main>
       <StatusBar />

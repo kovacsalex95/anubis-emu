@@ -6,18 +6,31 @@ import { showView, toggleSidebar } from './components/shell/shellActions';
 import { revealWindow } from './components/TabView';
 import { keyLabel } from './platform';
 import { resumableInTab, resumeAllInTab } from './resume';
-import { useAnubis } from './store';
+import { activeWorkspaceTabs, useAnubis } from './store';
+import { nthWorkspace, sortedWorkspaces, stepWorkspace } from '../../shared/workspaces';
 import { useUi } from './ui';
 
-/** Shows the next (or previous) tab, in the order the Sessions tree shows them. */
+/** Shows the next (or previous) tab of the shown workspace, in the order the Sessions tree shows them. */
 function cycleTab(step: 1 | -1): void {
   const st = useAnubis.getState();
-  const tabs = sortedTabs(st.tabs);
+  const tabs = sortedTabs(activeWorkspaceTabs(st));
   if (tabs.length === 0) return;
   const i = tabs.findIndex((t) => t.id === st.activeTabId);
   const next = tabs[(i + step + tabs.length) % tabs.length];
   if (next) st.setActiveTab(next.id);
 }
+
+function cycleWorkspace(step: 1 | -1): void {
+  const st = useAnubis.getState();
+  const id = stepWorkspace(st.workspaces, st.activeWorkspaceId, step);
+  if (id) st.switchWorkspace(id);
+}
+
+const jumpTo = (n: number) => () => {
+  const st = useAnubis.getState();
+  const id = nthWorkspace(st.workspaces, n);
+  if (id) st.switchWorkspace(id);
+};
 
 function zoom(step: -1 | 0 | 1): void {
   const st = useAnubis.getState();
@@ -59,6 +72,17 @@ export const SHORTCUT_ACTIONS: Partial<Record<ShortcutId, () => void>> = {
   zoomOut: () => zoom(-1),
   zoomReset: () => zoom(0),
   palette: () => useUi.getState().openDialog('palette'),
+  nextWorkspace: () => cycleWorkspace(1),
+  prevWorkspace: () => cycleWorkspace(-1),
+  workspace1: jumpTo(1),
+  workspace2: jumpTo(2),
+  workspace3: jumpTo(3),
+  workspace4: jumpTo(4),
+  workspace5: jumpTo(5),
+  workspace6: jumpTo(6),
+  workspace7: jumpTo(7),
+  workspace8: jumpTo(8),
+  workspace9: jumpTo(9),
 };
 
 export type Command = { id: string; label: string; hint?: string; run: () => void };
@@ -79,6 +103,9 @@ export function commandList(): Command[] {
     { id: 'toggleSidebar', label: 'Toggle the sidebar', ...k('toggleSidebar') },
     { id: 'nextTab', label: 'Next tab', ...k('nextTab') },
     { id: 'prevTab', label: 'Previous tab', ...k('prevTab') },
+    { id: 'newWorkspace', label: 'New workspace', run: () => void st.addWorkspace() },
+    { id: 'nextWorkspace', label: 'Next workspace', ...k('nextWorkspace') },
+    { id: 'prevWorkspace', label: 'Previous workspace', ...k('prevWorkspace') },
     { id: 'zoomIn', label: 'Terminal: zoom in', ...k('zoomIn') },
     { id: 'zoomOut', label: 'Terminal: zoom out', ...k('zoomOut') },
     { id: 'zoomReset', label: 'Terminal: reset zoom', ...k('zoomReset') },
@@ -86,6 +113,19 @@ export function commandList(): Command[] {
     { id: 'rescan', label: 'Look for ready jobs now', run: () => void window.anubis.sessions.rescan() },
   ];
   if (resumableCount() > 0) actions.push({ id: 'resumeAll', label: 'Resume all Claude sessions', run: () => void resumeEverything() });
-  const windows = st.windows.map((w) => ({ id: `focus:${w.id}`, label: `Focus: ${w.title}`, hint: tabTitle.get(w.tabId), run: () => revealWindow(w.id) }));
-  return [...actions, ...windows];
+  const workspaces = sortedWorkspaces(st.workspaces).map((w, i) => ({
+    id: `workspace:${w.id}`,
+    label: `Switch to workspace “${w.title}”`,
+    ...(i < 9 ? { hint: keyLabel(`workspace${i + 1}` as ShortcutId) } : {}),
+    run: () => useAnubis.getState().switchWorkspace(w.id),
+  }));
+  const wsTitle = new Map(st.workspaces.map((w) => [w.id, w.title]));
+  const tabWs = new Map(st.tabs.map((t) => [t.id, t.workspaceId]));
+  const many = st.workspaces.length > 1;
+  const windows = st.windows.map((w) => {
+    const tab = tabTitle.get(w.tabId);
+    const ws = wsTitle.get(tabWs.get(w.tabId) ?? '');
+    return { id: `focus:${w.id}`, label: `Focus: ${w.title}`, hint: many && ws ? `${ws} › ${tab ?? ''}` : tab, run: () => revealWindow(w.id) };
+  });
+  return [...actions, ...workspaces, ...windows];
 }

@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import type { Color, ProjectsSettings, Settings, Tab, TerminalSettings, UiSettings, Win } from '../../shared/state';
+import { emptyItems, type Color, type ProjectsSettings, type Settings, type Tab, type TerminalSettings, type UiSettings, type Win, type Workspace } from '../../shared/state';
+import { autoWorkspaceTitle, reorderWorkspaces, sortedWorkspaces, tabsOf } from '../../shared/workspaces';
 import type { StatusMap } from '../../shared/status';
 import { newId } from './ids';
 
@@ -20,7 +21,11 @@ type AnubisStore = {
   settings: Settings | null;
   tabs: Tab[];
   windows: Win[];
+  /** The shown tab: always the active workspace's own `activeTabId` (null when that workspace has no tab). */
   activeTabId: string | null;
+  /** The workspaces (top bar), and the shown one. Every tab belongs to one; all of them stay mounted. */
+  workspaces: Workspace[];
+  activeWorkspaceId: string;
   /** Shells that have exited (the window stays until closed or restarted). */
   exited: Record<string, boolean>;
   searchOpen: Record<string, boolean>;
@@ -34,7 +39,22 @@ type AnubisStore = {
   closeTab(tabId: string): void;
   renameTab(tabId: string, title: string): void;
   setTabColor(tabId: string, color: Color): void;
+  /** Shows the tab, switching to its workspace when it is in another one. */
   setActiveTab(tabId: string): void;
+  /** A new, empty workspace (`Workspace N`, automatic name), shown at once; resolves with its id. */
+  addWorkspace(): string;
+  /** Shows the workspace, with the tab that was selected there. */
+  switchWorkspace(id: string): void;
+  renameWorkspace(id: string, title: string): void;
+  setWorkspaceColor(id: string, color: Color): void;
+  /** Turns the automatic name on (recomputed at once) or off (the name stays). */
+  setWorkspaceAuto(id: string, on: boolean): void;
+  /** Removes the workspace, its tabs and their windows (main ends the shells). The last workspace stays. */
+  deleteWorkspace(id: string): void;
+  /** Moves the workspace to `index` in the top bar. */
+  moveWorkspace(id: string, index: number): void;
+  /** Moves a tab (and its windows) to another workspace; the shown workspace stays. */
+  moveTabToWorkspace(tabId: string, workspaceId: string): void;
   setLayout(tabId: string, layout: unknown): void;
   /** Main creates the window (its shell opens when the pane mounts); resolves with its id. */
   addWindow(tabId: string, opts?: NewWindow): Promise<string>;
@@ -78,6 +98,8 @@ function snapshot(s: AnubisStore) {
     tabs: s.tabs,
     windows: s.windows.map(({ claude: _c, ...w }) => w),
     activeTabId: s.activeTabId,
+    workspaces: s.workspaces,
+    activeWorkspaceId: s.activeWorkspaceId,
   };
 }
 
@@ -109,6 +131,16 @@ function withOptional<T extends object, K extends keyof T>(obj: T, key: K, value
 
 const TAB_COLORS: Color[] = ['blue', 'teal', 'green', 'yellow', 'orange', 'pink', 'purple', 'red'];
 
+/** `workspaces` with one workspace's `activeTabId` set. */
+function withWorkspaceTab(workspaces: Workspace[], id: string, activeTabId: string | null): Workspace[] {
+  return workspaces.map((w) => (w.id === id && w.activeTabId !== activeTabId ? { ...w, activeTabId } : w));
+}
+
+/** The tabs of the shown workspace: the one place the Sessions tree and tab cycling filter by workspace. */
+export function activeWorkspaceTabs(s: Pick<AnubisStore, 'tabs' | 'activeWorkspaceId'>): Tab[] {
+  return tabsOf(s.tabs, s.activeWorkspaceId);
+}
+
 export const useAnubis = create<AnubisStore>((set, get) => ({
   loaded: false,
   home: '/',
@@ -117,6 +149,8 @@ export const useAnubis = create<AnubisStore>((set, get) => ({
   tabs: [],
   windows: [],
   activeTabId: null,
+  workspaces: [],
+  activeWorkspaceId: '',
   exited: {},
   searchOpen: {},
   activeWinId: null,
@@ -138,17 +172,23 @@ export const useAnubis = create<AnubisStore>((set, get) => ({
       title: title ?? `Tab ${n + 1}`,
       color: color ?? TAB_COLORS[n % TAB_COLORS.length] ?? 'blue',
       ...(projectKey ? { projectKey } : {}),
+      workspaceId: get().activeWorkspaceId,
     };
-    set((s) => ({ tabs: [...s.tabs, tab], activeTabId: id }));
+    set((s) => ({ tabs: [...s.tabs, tab], activeTabId: id, workspaces: withWorkspaceTab(s.workspaces, s.activeWorkspaceId, id) }));
     schedulePersist();
     return id;
   },
   closeTab(tabId) {
     const gone = get().windows.filter((w) => w.tabId === tabId);
     set((s) => {
+      const wsId = s.tabs.find((t) => t.id === tabId)?.workspaceId;
       const tabs = s.tabs.filter((t) => t.id !== tabId);
-      const activeTabId = s.activeTabId === tabId ? (tabs[tabs.length - 1]?.id ?? null) : s.activeTabId;
-      return { tabs, windows: s.windows.filter((w) => w.tabId !== tabId), activeTabId };
+      // The workspace shows its last remaining tab, or none: closing its last tab leaves it empty.
+      const ws = s.workspaces.find((w) => w.id === wsId);
+      const wsTab = ws && ws.activeTabId === tabId ? (tabsOf(tabs, ws.id).at(-1)?.id ?? null) : (ws?.activeTabId ?? null);
+      const workspaces = ws ? withWorkspaceTab(s.workspaces, ws.id, wsTab) : s.workspaces;
+      const activeTabId = wsId === s.activeWorkspaceId ? wsTab : s.activeTabId;
+      return { tabs, windows: s.windows.filter((w) => w.tabId !== tabId), activeTabId, workspaces };
     });
     for (const w of gone) reportRefusal(window.anubis.windows.close(w.id));
     schedulePersist();
@@ -162,7 +202,81 @@ export const useAnubis = create<AnubisStore>((set, get) => ({
     schedulePersist();
   },
   setActiveTab(tabId) {
-    set({ activeTabId: tabId });
+    const wsId = get().tabs.find((t) => t.id === tabId)?.workspaceId;
+    if (!wsId) return;
+    set((s) => ({ activeTabId: tabId, activeWorkspaceId: wsId, workspaces: withWorkspaceTab(s.workspaces, wsId, tabId) }));
+    schedulePersist();
+  },
+  addWorkspace() {
+    const id = newId('ws');
+    set((s) => {
+      const color = TAB_COLORS[s.workspaces.length % TAB_COLORS.length] ?? 'blue';
+      const ws: Workspace = { id, title: autoWorkspaceTitle(null, s.workspaces), titleAuto: true, color, activeTabId: null, items: emptyItems() };
+      const order = s.workspaces.some((w) => w.order !== undefined) ? { order: s.workspaces.length } : {};
+      return { workspaces: [...s.workspaces, { ...ws, ...order }], activeWorkspaceId: id, activeTabId: null };
+    });
+    schedulePersist();
+    return id;
+  },
+  switchWorkspace(id) {
+    const ws = get().workspaces.find((w) => w.id === id);
+    if (!ws || id === get().activeWorkspaceId) return;
+    set({ activeWorkspaceId: id, activeTabId: ws.activeTabId });
+    schedulePersist();
+  },
+  renameWorkspace(id, title) {
+    set((s) => ({ workspaces: s.workspaces.map((w) => (w.id === id ? { ...w, title, titleAuto: false } : w)) }));
+    schedulePersist();
+  },
+  setWorkspaceColor(id, color) {
+    set((s) => ({ workspaces: s.workspaces.map((w) => (w.id === id ? { ...w, color } : w)) }));
+    schedulePersist();
+  },
+  setWorkspaceAuto(id, on) {
+    set((s) => ({
+      workspaces: s.workspaces.map((w) => (w.id !== id ? w : on ? { ...w, titleAuto: true, title: autoWorkspaceTitle(w, s.workspaces) } : { ...w, titleAuto: false })),
+    }));
+    schedulePersist();
+  },
+  deleteWorkspace(id) {
+    const st = get();
+    if (st.workspaces.length <= 1 || !st.workspaces.some((w) => w.id === id)) return;
+    const tabIds = new Set(tabsOf(st.tabs, id).map((t) => t.id));
+    const gone = st.windows.filter((w) => tabIds.has(w.tabId));
+    set((s) => {
+      const sorted = sortedWorkspaces(s.workspaces);
+      const i = sorted.findIndex((w) => w.id === id);
+      const workspaces = s.workspaces.filter((w) => w.id !== id);
+      const next = s.activeWorkspaceId === id ? (sorted[i + 1] ?? sorted[i - 1])! : s.workspaces.find((w) => w.id === s.activeWorkspaceId)!;
+      return {
+        workspaces,
+        tabs: s.tabs.filter((t) => !tabIds.has(t.id)),
+        windows: s.windows.filter((w) => !tabIds.has(w.tabId)),
+        activeWorkspaceId: next.id,
+        activeTabId: next.activeTabId,
+      };
+    });
+    for (const w of gone) reportRefusal(window.anubis.windows.close(w.id));
+    schedulePersist();
+  },
+  moveWorkspace(id, index) {
+    set((s) => ({ workspaces: reorderWorkspaces(s.workspaces, id, index) }));
+    schedulePersist();
+  },
+  moveTabToWorkspace(tabId, workspaceId) {
+    const st = get();
+    const tab = st.tabs.find((t) => t.id === tabId);
+    if (!tab || tab.workspaceId === workspaceId || !st.workspaces.some((w) => w.id === workspaceId)) return;
+    set((s) => {
+      const from = tab.workspaceId!;
+      const tabs = s.tabs.map((t) => (t.id === tabId ? { ...t, workspaceId } : t));
+      const src = s.workspaces.find((w) => w.id === from);
+      let workspaces = src?.activeTabId === tabId ? withWorkspaceTab(s.workspaces, from, tabsOf(tabs, from).at(-1)?.id ?? null) : s.workspaces;
+      // The destination shows the moved tab next time, unless it already shows one.
+      if (!workspaces.find((w) => w.id === workspaceId)?.activeTabId) workspaces = withWorkspaceTab(workspaces, workspaceId, tabId);
+      const activeTabId = s.activeTabId === tabId ? (workspaces.find((w) => w.id === from)?.activeTabId ?? null) : s.activeTabId;
+      return { tabs, workspaces, activeTabId };
+    });
     schedulePersist();
   },
   setLayout(tabId, layout) {
@@ -281,9 +395,12 @@ async function loadOnce(): Promise<void> {
     settings: st.settings,
     tabs: st.tabs,
     windows: st.windows,
-    activeTabId: st.activeTabId ?? st.tabs[0]?.id ?? null,
+    activeTabId: st.activeTabId,
+    workspaces: st.workspaces,
+    activeWorkspaceId: st.activeWorkspaceId,
   });
-  if (st.tabs.length === 0) {
+  // A fresh profile starts with one tab and a shell; an emptied workspace (or profile with workspaces) stays empty.
+  if (st.tabs.length === 0 && st.workspaces.length <= 1) {
     const tabId = get().addTab('Main');
     await get().addWindow(tabId);
     await persistNow();

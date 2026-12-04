@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { closeWindow, createWindow, mergeLayout, publicState } from '../../src/main/stateMerge';
 import { freshState, loadState } from '../../src/main/store';
 import { LayoutSaveSchema, normalizeWorkspaces, PersistedStateSchema, type PersistedState, type Workspace } from '../../src/shared/state';
+import { autoWorkspaceTitle, nthWorkspace, reorderWorkspaces, sortedWorkspaces, stepWorkspace, tabsOf } from '../../src/shared/workspaces';
 
 vi.mock('../../src/main/log', () => ({ log: () => {}, errText: () => '' }));
 
@@ -242,5 +243,42 @@ describe('creating windows in workspaces', () => {
     expect(pub.workspaces.map((w) => w.id)).toEqual(['ws-main', 'ws-2']);
     expect(pub.activeWorkspaceId).toBe('ws-main');
     expect(pub).not.toHaveProperty('secrets');
+  });
+});
+
+describe('the top bar helpers', () => {
+  const list = [ws('a', { title: 'Workspace 1' }), ws('b', { title: 'Example project', order: 0 }), ws('c', { title: 'Workspace 3' })];
+
+  it('orders by a manual order, else list order', () => {
+    expect(sortedWorkspaces([ws('a'), ws('b'), ws('c')]).map((w) => w.id)).toEqual(['a', 'b', 'c']);
+    expect(sortedWorkspaces([ws('a', { order: 2 }), ws('b', { order: 0 }), ws('c', { order: 1 })]).map((w) => w.id)).toEqual(['b', 'c', 'a']);
+  });
+  it('names a new workspace with the lowest free number, and keeps a fitting automatic name', () => {
+    expect(autoWorkspaceTitle(null, list)).toBe('Workspace 2');
+    expect(autoWorkspaceTitle(null, [])).toBe('Workspace 1');
+    expect(autoWorkspaceTitle(list[2]!, list)).toBe('Workspace 3');
+    // A renamed workspace that turns "Automatic name" back on gets a free number.
+    expect(autoWorkspaceTitle(list[1]!, list)).toBe('Workspace 2');
+    // A clash (two "Workspace 1") is resolved for the one being named.
+    expect(autoWorkspaceTitle({ ...ws('d'), title: 'Workspace 1' }, list)).toBe('Workspace 2');
+  });
+  it('steps through the bar, wrapping around, and jumps to the n-th', () => {
+    const l = [ws('a'), ws('b'), ws('c')];
+    expect(stepWorkspace(l, 'a', 1)).toBe('b');
+    expect(stepWorkspace(l, 'c', 1)).toBe('a');
+    expect(stepWorkspace(l, 'a', -1)).toBe('c');
+    expect(nthWorkspace(l, 2)).toBe('b');
+    expect(nthWorkspace(l, 9)).toBeNull();
+  });
+  it('reorders by writing every position', () => {
+    const l = [ws('a'), ws('b'), ws('c')];
+    const moved = reorderWorkspaces(l, 'c', 0);
+    expect(sortedWorkspaces(moved).map((w) => w.id)).toEqual(['c', 'a', 'b']);
+    expect(moved.map((w) => w.id)).toEqual(['a', 'b', 'c']);
+    expect(sortedWorkspaces(reorderWorkspaces(moved, 'c', 99)).map((w) => w.id)).toEqual(['a', 'b', 'c']);
+    expect(reorderWorkspaces(l, 'zz', 0)).toEqual(l);
+  });
+  it('lists one workspace’s tabs', () => {
+    expect(tabsOf([{ id: 1, workspaceId: 'a' }, { id: 2, workspaceId: 'b' }, { id: 3, workspaceId: 'a' }], 'a').map((t) => t.id)).toEqual([1, 3]);
   });
 });

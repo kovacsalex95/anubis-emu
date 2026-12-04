@@ -18,6 +18,7 @@ export function ColorPopover() {
   const pick = (c: (typeof COLORS)[number] | undefined) => {
     const st = useAnubis.getState();
     if (target.kind === 'win') st.setWindowColor(target.id, c);
+    else if (c && target.kind === 'workspace') st.setWorkspaceColor(target.id, c);
     else if (c) st.setTabColor(target.id, c);
     close();
   };
