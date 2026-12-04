@@ -2,14 +2,26 @@ import { app } from 'electron';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { IdSchema } from '../../shared/ids';
+import { DIST, stagedDir } from '../distribution';
 import { posixAbsPath } from '../../shared/paths';
 import { ActionInputSchema, InstallInputSchema } from '../../shared/provider';
 import type { makeHandle } from '../ipc';
 import type { ProviderHost } from './host';
 
-/** The META template shipped with the app (`providers/meta`, beside the asar when packaged). A path on this machine. */
+/**
+ * The META template shipped with the app (`providers/meta`, beside the asar when packaged). A path on this machine.
+ * Unpackaged with a distribution that lays an overlay over it: the staged copy in out/distribution/meta.
+ */
 export function metaSource(): string {
-  return app.isPackaged ? join(process.resourcesPath, 'providers', 'meta') : join(__dirname, '..', '..', 'providers', 'meta'); // out/main → the repo root
+  if (app.isPackaged) return join(process.resourcesPath, 'providers', 'meta');
+  if (DIST.metaStaged) return join(stagedDir(false, '', __dirname), 'meta');
+  return join(__dirname, '..', '..', 'providers', 'meta'); // out/main → the repo root
+}
+
+/** The distribution's bundled provider folders, on this machine (none without a distribution). */
+export function bundledProviderDirs(): string[] {
+  const base = app.isPackaged ? join(process.resourcesPath, 'distribution', 'providers') : join(stagedDir(false, '', __dirname), 'providers');
+  return DIST.providers.map((n) => join(base, n));
 }
 
 const Dir = posixAbsPath();

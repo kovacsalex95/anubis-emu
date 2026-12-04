@@ -31,7 +31,7 @@ import type { PtyManager } from '../pty';
 import type { Store } from '../store';
 import { PlannerQueue, type PlannerTarget } from './planner';
 import { runCommand, type RunResult } from './run';
-import { check, preview, type Checked } from './trust';
+import { changedFiles, check, preview, type Checked } from './trust';
 import { applyUpgrade, installMeta, isMetaFolder, metaVersion, planUpgrade, templateVersion, type Exec } from './metaInstall';
 
 const SNAPSHOT_TTL_MS = 55_000;
@@ -127,6 +127,8 @@ export function toProviderView(raw: unknown, provider: { id: string; name: strin
  */
 export class ProviderHost {
   private cache: MetaView | null = null;
+  /** The distribution's bundled provider folders (real shell paths), set by `syncBundled`. */
+  private bundled = new Set<string>();
   private inflight: Promise<MetaView> | null = null;
   private gen = 0;
   readonly planner: PlannerQueue;
@@ -190,6 +192,7 @@ export class ProviderHost {
         capabilities: m?.capabilities ?? [],
         planner: m?.planner ? { sessionName: m.planner.sessionName, typePatterns: [...m.planner.typePatterns] } : null,
         upgrade: this.upgradeOf(e.dir),
+        bundled: this.bundled.has(e.dir),
       };
     });
   }
@@ -261,6 +264,29 @@ export class ProviderHost {
    * A new provider becomes the active one when none is active.
    */
   trust(dir: string, fingerprint: string): { ok: true; id: string } | { ok: false; error: string } {
+    return this.record(dir, fingerprint, true);
+  }
+
+  /**
+   * A distribution's bundled providers (shell paths): listed as trusted with the files this build shipped, never made
+   * active on their own. Their hashes are taken again at every start, as an app update replaces the files.
+   */
+  syncBundled(dirs: readonly string[]): void {
+    for (const dir of dirs) {
+      const p = this.preview(dir);
+      if (!p.ok) {
+        log('warn', 'bundled provider unreadable', { error: p.error });
+        continue;
+      }
+      this.bundled.add(p.dir);
+      const known = this.entries().find((e) => e.dir === p.dir);
+      if (known && changedFiles(known.hashes, Object.fromEntries(p.files.map((f) => [f.path, f.sha256]))).length === 0) continue;
+      const r = this.record(p.dir, p.fingerprint, false);
+      if (!r.ok) log('warn', 'bundled provider not listed', { error: r.error });
+    }
+  }
+
+  private record(dir: string, fingerprint: string, activate: boolean): { ok: true; id: string } | { ok: false; error: string } {
     const p = this.preview(dir);
     if (!p.ok) return p;
     if (p.fingerprint !== fingerprint) return { ok: false, error: 'the provider changed since you looked: review it again' };
@@ -277,7 +303,7 @@ export class ProviderHost {
     };
     this.save((list, active) => ({
       list: known ? list.map((e) => (e.id === id ? entry : e)) : [...list, entry],
-      active: active || id,
+      active: activate ? active || id : active,
     }));
     log('info', 'provider trusted', { id, files: p.files.length, again: !!known });
     return { ok: true, id };
@@ -285,7 +311,9 @@ export class ProviderHost {
 
   /** Forgets the provider. The folder is never touched. */
   remove(id: string): { ok: true } | { ok: false; error: string } {
-    if (!this.entries().some((e) => e.id === id)) return { ok: false, error: 'unknown provider' };
+    const e = this.entries().find((x) => x.id === id);
+    if (!e) return { ok: false, error: 'unknown provider' };
+    if (this.bundled.has(e.dir)) return { ok: false, error: 'this provider ships with the app and cannot be removed' };
     this.save((list, active) => ({ list: list.filter((e) => e.id !== id), active: active === id ? '' : active }));
     this.planner.clear();
     log('info', 'provider removed', { id });

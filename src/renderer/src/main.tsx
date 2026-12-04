@@ -15,6 +15,9 @@ import './styles/views.css';
 import './styles/dialogs.css';
 import './styles/projects.css';
 import { App } from './App';
+import { DIST } from './distribution';
+
+document.title = DIST.title;
 
 const root = document.getElementById('root');
 

@@ -62,7 +62,7 @@ export function ProviderSettings() {
               onChange={() => void done(window.anubis.providers.setActive(p.id))}
               data-testid="provider-active"
             />
-            <strong>{p.name}</strong> <code>{p.dir}</code>
+            <strong>{p.name}</strong> {p.bundled && <span className="hint" data-testid="provider-bundled">(ships with the app)</span>} <code>{p.dir}</code>
           </label>
           {p.state === 'paused' && (
             <p className="error" data-testid="provider-paused">
@@ -93,9 +93,11 @@ export function ProviderSettings() {
                 Review…
               </button>
             )}
-            <button type="button" className="btn danger" onClick={() => void done(window.anubis.providers.remove(p.id))} data-testid="provider-remove" title="Forget it (the folder stays)">
-              Remove
-            </button>
+            {!p.bundled && (
+              <button type="button" className="btn danger" onClick={() => void done(window.anubis.providers.remove(p.id))} data-testid="provider-remove" title="Forget it (the folder stays)">
+                Remove
+              </button>
+            )}
           </div>
         </div>
       ))}

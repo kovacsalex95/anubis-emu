@@ -10,6 +10,7 @@ import { HookSettings } from './settings/HookSettings';
 import { ProviderSettings } from './settings/ProviderSettings';
 import { RootsEditor } from './settings/RootsEditor';
 import { Modal } from './ui';
+import { DIST } from '../distribution';
 
 type Section = SettingsSection;
 type General = Pick<Settings, 'workspaceRoots' | 'metaRoot' | 'autoEnter' | 'defaultPermissionMode' | 'notifications' | 'wslDistro'>;
@@ -154,6 +155,27 @@ export function SettingsDialog() {
               WSL distro (empty: the default one; takes effect after a restart)
               <input value={general.wslDistro} placeholder="Ubuntu" onChange={(e) => g({ wslDistro: e.target.value.trim() })} data-testid="set-wsl-distro" />
             </label>
+          )}
+          {(DIST.about || DIST.helpUrl) && (
+            <>
+              <h4>About</h4>
+              <p className="hint" data-testid="about-line">
+                {DIST.about}
+                {DIST.about && DIST.helpUrl ? ' ' : ''}
+                {DIST.helpUrl && (
+                  <a
+                    href={DIST.helpUrl}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      void window.anubis.openExternal(DIST.helpUrl);
+                    }}
+                    data-testid="about-help"
+                  >
+                    Help
+                  </a>
+                )}
+              </p>
+            </>
           )}
         </>
       )}

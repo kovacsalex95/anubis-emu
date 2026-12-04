@@ -183,6 +183,8 @@ export type ProviderInfo = {
   planner: { sessionName: string; typePatterns: string[] } | null;
   /** A META instance older than Anubis's template: "Upgrade available". */
   upgrade: { from: number; to: number } | null;
+  /** Shipped with this build (a distribution's bundled provider): trusted by the build, cannot be removed. */
+  bundled: boolean;
 };
 
 /* ---- Installing and upgrading META ---- */

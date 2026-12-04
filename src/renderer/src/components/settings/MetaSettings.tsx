@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { UpgradePlan } from '../../../../shared/provider';
 import { useAnubis } from '../../store';
 import { useUi } from '../../ui';
+import { DIST } from '../../distribution';
 import { useProviders } from '../../providers';
 
 type Plan = Extract<UpgradePlan, { ok: true }>;
@@ -78,7 +79,7 @@ export function MetaInstall() {
             Active projects at once
             <input type="number" min={1} max={20} value={capacity} onChange={(e) => setCapacity(Math.min(20, Math.max(1, Number(e.target.value) || 1)))} data-testid="meta-install-capacity" />
           </label>
-          <p className="hint">Anubis copies its META template there, writes config.toml, runs git init and makes the first commit.</p>
+          <p className="hint">{DIST.title} copies its META template there, writes config.toml, runs git init and makes the first commit.</p>
         </>
       )}
       {msg && (

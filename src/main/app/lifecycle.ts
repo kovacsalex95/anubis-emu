@@ -1,5 +1,6 @@
 import { app, BrowserWindow, dialog, Notification, shell } from 'electron';
 import type { Notifications, Win } from '../../shared/state';
+import { DIST } from '../distribution';
 import { log } from '../log';
 import { hardenWebContents, secureWebPreferences } from '../security';
 import type { Page } from './page';
@@ -48,7 +49,7 @@ export function createMainWindow(page: Page, opts: { preload: string; load: (w: 
     width: 1400,
     height: 900,
     backgroundColor: '#0d0f13',
-    title: 'Anubis',
+    title: DIST.title,
     autoHideMenuBar: true,
     webPreferences: secureWebPreferences(opts.preload),
   });
@@ -81,7 +82,7 @@ export class QuitGuard {
     const lines = blocking.map((w) => `• ${w.title} (${st[w.id]?.status === 'busy' ? 'busy' : 'needs you'})`);
     const opts = {
       type: 'warning' as const,
-      title: 'Quit Anubis?',
+      title: `Quit ${DIST.title}?`,
       message: blocking.length === 1 ? 'A session is still working or waiting for you.' : `${blocking.length} sessions are still working or waiting for you.`,
       detail: `${lines.join('\n')}\n\nQuitting ends every shell. Each session can be resumed after the next start.`,
       buttons: ['Cancel', 'Quit'],

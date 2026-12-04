@@ -7,6 +7,10 @@ import type { InstallInput, UpgradeChange } from '../../shared/provider';
 import { sanitizeEnv } from '../env';
 import { host } from '../host';
 import { hfs } from '../host/fs';
+import { APP_DIR_NAME } from '../host/types';
+import { DEFAULT_DISTRIBUTION } from '../../shared/distribution';
+import { DIST } from '../distribution';
+import { eventsDirOf } from '../status/events';
 
 /**
  * Installing Anubis's META template into a new folder, and upgrading an instance.
@@ -296,8 +300,12 @@ export async function applyUpgrade(src: string, dir: string, fingerprint: string
   };
 }
 
-/** The template's `config.example.toml` with the install answers filled in. Throws when a line is not found. */
-export function installConfig(example: string, input: Pick<InstallInput, 'roots' | 'jiraSite' | 'capacity'>): string {
+/**
+ * The template's `config.example.toml` with the install answers filled in. Throws when a line is not found.
+ * `eventsDir`: written as `[paths] events_dir` when the app's events log is not where the template looks by default
+ * (a distribution with its own data folder name).
+ */
+export function installConfig(example: string, input: Pick<InstallInput, 'roots' | 'jiraSite' | 'capacity'>, eventsDir?: string): string {
   const set = (text: string, re: RegExp, value: string): string => {
     if (!re.test(text)) throw new Error(`config.example.toml: ${re.source} not found`);
     return text.replace(re, (_m, pre: string) => `${pre}${value}`);
@@ -306,6 +314,11 @@ export function installConfig(example: string, input: Pick<InstallInput, 'roots'
   t = set(t, /^(jira_site\s*=\s*)""/m, JSON.stringify(input.jiraSite));
   t = set(t, /^(max_active_projects\s*=\s*)\d+/m, String(input.capacity));
   t = set(t, /^(workspace_roots\s*=\s*)\[\]/m, `[${input.roots.map((r) => JSON.stringify(r)).join(', ')}]`);
+  if (eventsDir) {
+    const line = `events_dir = ${JSON.stringify(eventsDir)}`;
+    if (/^#?[ \t]*events_dir[ \t]*=.*$/m.test(t)) t = t.replace(/^#?[ \t]*events_dir[ \t]*=.*$/m, line);
+    else t = set(t, /^(\[paths\][^\n]*\n)/m, `${line}\n`);
+  }
   return t;
 }
 
@@ -328,7 +341,8 @@ export async function installMeta(src: string, input: InstallInput, version: str
   const { code } = readCodeManifest(src);
   let config: string;
   try {
-    config = installConfig(readFileSync(hostJoin(tpl, 'config.example.toml'), 'utf8'), input);
+    const ownDir = APP_DIR_NAME !== DEFAULT_DISTRIBUTION.name ? eventsDirOf(host().appDirs().state) : undefined;
+    config = installConfig(readFileSync(hostJoin(tpl, 'config.example.toml'), 'utf8'), input, ownDir);
   } catch (err) {
     return { ok: false, error: (err as Error).message };
   }
@@ -341,6 +355,6 @@ export async function installMeta(src: string, input: InstallInput, version: str
   const init = await git(exec, dir, ['init', '-q']);
   if (!init.ok) return { ok: true, dir: real(dir) ?? dir, committed: false, warning: `installed, but git init failed: ${init.error}` };
   const add = await git(exec, dir, ['add', '-A', '--', '.']);
-  const commit = add.ok ? await git(exec, dir, ['commit', '-q', '-m', `meta: install from Anubis ${version}`]) : add;
+  const commit = add.ok ? await git(exec, dir, ['commit', '-q', '-m', `meta: install from ${DIST.title} ${version}`]) : add;
   return { ok: true, dir: real(dir) ?? dir, committed: commit.ok, warning: commit.ok ? null : `installed, but not committed: ${commit.error}` };
 }

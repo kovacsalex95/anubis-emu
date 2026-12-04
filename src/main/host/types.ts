@@ -1,4 +1,5 @@
 import type { IPty } from 'node-pty';
+import { DIST } from '../distribution';
 import type { ProcessSource } from '../proc';
 
 export type HostKind = 'linux' | 'darwin' | 'wsl';
@@ -6,8 +7,8 @@ export type HostKind = 'linux' | 'darwin' | 'wsl';
 /** The app's folders in the shell's world. */
 export type AppDirs = { data: string; state: string };
 
-/** The folder name under the platform's data and state folders. */
-export const APP_DIR_NAME = 'anubis-emu';
+/** The folder name under the platform's data and state folders: the distribution's name (`anubis-emu` without one). */
+export const APP_DIR_NAME = DIST.name;
 
 /** XDG base directories (Linux, and Linux inside WSL): an absolute `$XDG_*_HOME` wins, else the spec's default. */
 export function xdgAppDirs(home: string, env: { XDG_DATA_HOME?: string | undefined; XDG_STATE_HOME?: string | undefined }): AppDirs {

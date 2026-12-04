@@ -12,6 +12,8 @@ import { PtyManager } from '../pty';
 import { ReadyJobs } from '../sessions/readyJobs';
 import { StatusEngine } from '../status/engine';
 import { Store } from '../store';
+import { hfs } from '../host/fs';
+import { applySettingsPreset, presetRoots, type SettingsPreset } from '../../shared/distribution';
 import type { Host } from '../host';
 import type { Page } from './page';
 
@@ -63,12 +65,19 @@ export type ServicesOptions = {
   onFinished: (win: Win) => void;
   /** Anubis's `providers/meta` (for Install META… and upgrades) and the app version. */
   metaSrc?: string;
+  /** A distribution's settings preset for a fresh profile (stored values win). */
+  preset?: SettingsPreset;
+  /** A distribution's bundled provider folders, on this machine. */
+  bundledProviders?: string[];
   appVersion?: string;
 };
 
 export async function createServices(o: ServicesOptions): Promise<Services> {
   const { page, host } = o;
-  const store = new Store(join(o.userData, 'state.json'));
+  const preset = o.preset ?? {};
+  const store = new Store(join(o.userData, 'state.json'), {
+    prepare: (raw) => applySettingsPreset(raw, preset, presetRoots(preset, host.home, (p) => hfs.isDir(p))),
+  });
   const projects = new ProjectsStore(join(o.userData, 'projects.json'), () => store.get().settings.workspaceRoots, () => host.home);
   const ptys = new PtyManager(() => host);
   const claudePath = await host.findClaude();
@@ -120,6 +129,12 @@ export async function createServices(o: ServicesOptions): Promise<Services> {
     ...(o.appVersion ? { appVersion: o.appVersion } : {}),
   });
   providers = provHost;
+  const bundled = (o.bundledProviders ?? []).flatMap((d) => {
+    const p = host.fromHostPath(d);
+    if (!p) log('warn', 'bundled provider not reachable from the shells');
+    return p ? [p] : [];
+  });
+  if (bundled.length > 0) provHost.syncBundled(bundled);
   const projectsSnapshot = (force: boolean) => (provHost.activeEntry() ? provHost.snapshot(force) : bridge.snapshot(force));
   const jobs = new ReadyJobs({
     store,

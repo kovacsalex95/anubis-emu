@@ -2,6 +2,14 @@ import { resolve } from 'node:path';
 import { defineConfig } from 'electron-vite';
 import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
+import { prepareDistribution } from './scripts/distribution';
+
+/**
+ * A distribution given at build time (`ANUBIS_DISTRIBUTION=/abs/path`) is validated and staged into out/distribution/
+ * now, and its resolved values are compiled into main and the page. Unset: the app's own build.
+ */
+const distribution = prepareDistribution(process.env, __dirname);
+const define = distribution ? { __ANUBIS_DISTRIBUTION__: JSON.stringify(distribution) } : {};
 
 /**
  * Dev server only (`pnpm dev`): Vite's HMR needs an inline preamble script and a websocket, which the
@@ -21,6 +29,7 @@ function devCsp(): Plugin {
 
 export default defineConfig({
   main: {
+    define,
     build: {
       externalizeDeps: true,
       rollupOptions: { input: { index: resolve(__dirname, 'src/main/index.ts') } },
@@ -39,6 +48,7 @@ export default defineConfig({
   },
   renderer: {
     root: resolve(__dirname, 'src/renderer'),
+    define,
     plugins: [react(), devCsp()],
     build: { rollupOptions: { input: { index: resolve(__dirname, 'src/renderer/index.html') } } },
   },

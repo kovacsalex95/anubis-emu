@@ -6,16 +6,23 @@ import { createMainWindow, Notifier, QuitGuard } from './app/lifecycle';
 import { Page } from './app/page';
 import { installMenu } from './app/menu';
 import { createServices } from './app/services';
+import { DIST } from './distribution';
 import { createHost, setHost } from './host';
 import { DISTRO_RE } from './host/wsl';
 import { makeHandle, makeSenderCheck } from './ipc';
 import { registerIpc } from './ipc/core';
-import { metaSource } from './providers/ipc';
+import { bundledProviderDirs, metaSource } from './providers/ipc';
 import type { TokenCrypto } from './jira/service';
 import { initLog, log } from './log';
 import { hardenSession, hardenWebContents } from './security';
 
 app.enableSandbox();
+// A distribution's name is the app's name: the userData folder and the secret-store key follow it. A packaged build
+// already carries it (package.json); an unpackaged one (dev, tests) is renamed here, before anything reads either.
+if (app.getName() !== DIST.name) {
+  app.setName(DIST.name);
+  app.setPath('userData', join(app.getPath('appData'), DIST.name));
+}
 // Tests run the unpackaged app against a throwaway profile. A packaged build ignores this.
 if (!app.isPackaged && process.env.ANUBIS_USER_DATA) {
   app.setPath('userData', process.env.ANUBIS_USER_DATA);
@@ -71,7 +78,7 @@ app.on('web-contents-created', (_e, wc) => {
   hardenWebContents(wc, (url) => void shell.openExternal(url));
 });
 
-if (process.platform === 'win32') app.setAppUserModelId('io.github.kovacsalex95.anubis-emu');
+if (process.platform === 'win32') app.setAppUserModelId(DIST.appId);
 
 app.whenReady().then(async () => {
   const userData = app.getPath('userData');
@@ -84,7 +91,7 @@ app.whenReady().then(async () => {
     await host.init();
   } catch (err) {
     log('error', 'host unavailable', { kind: host.kind });
-    dialog.showErrorBox('Anubis cannot start its shells', err instanceof Error ? err.message : String(err));
+    dialog.showErrorBox(`${DIST.title} cannot start its shells`, err instanceof Error ? err.message : String(err));
     app.exit(1);
     return;
   }
@@ -97,6 +104,8 @@ app.whenReady().then(async () => {
     onNeedsYou: (win) => notifier.needsYou(win),
     onFinished: (win) => notifier.finished(win),
     metaSrc: metaSource(),
+    preset: DIST.settings,
+    bundledProviders: bundledProviderDirs(),
     appVersion: app.getVersion(),
   });
   const notifier = new Notifier(page, () => services.store.get().settings.notifications);

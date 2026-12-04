@@ -23,15 +23,18 @@ export function atomicWrite(file: string, data: string): void {
   renameSync(tmp, file);
 }
 
-export function freshState(): PersistedState {
-  return PersistedStateSchema.parse({ version: 1 });
+/** Changes the raw file before it is parsed (a distribution's settings preset; see `applySettingsPreset`). */
+export type PrepareState = (raw: unknown) => unknown;
+
+export function freshState(prepare: PrepareState = (r) => r): PersistedState {
+  return PersistedStateSchema.parse(prepare({ version: 1 }));
 }
 
 /** Reads state.json. A missing file gives a fresh state; a broken one is kept aside and replaced. */
-export function loadState(file: string): PersistedState {
-  if (!existsSync(file)) return freshState();
+export function loadState(file: string, prepare: PrepareState = (r) => r): PersistedState {
+  if (!existsSync(file)) return freshState(prepare);
   try {
-    const parsed = PersistedStateSchema.safeParse(JSON.parse(readFileSync(file, 'utf8')));
+    const parsed = PersistedStateSchema.safeParse(prepare(JSON.parse(readFileSync(file, 'utf8'))));
     if (parsed.success) return parsed.data;
     log('warn', 'state.json did not parse; starting fresh');
   } catch (err) {
@@ -42,10 +45,10 @@ export function loadState(file: string): PersistedState {
   } catch {
     // ignore
   }
-  return freshState();
+  return freshState(prepare);
 }
 
-type StoreOptions = { writeDelayMs?: number };
+type StoreOptions = { writeDelayMs?: number; prepare?: PrepareState };
 
 /**
  * state.json in memory, written in the background. Updates apply at once; the file is written once per burst of
@@ -65,7 +68,7 @@ export class Store {
     opts: StoreOptions = {},
   ) {
     this.writeDelayMs = opts.writeDelayMs ?? 250;
-    this.state = loadState(file);
+    this.state = loadState(file, opts.prepare);
   }
 
   get(): PersistedState {

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { DIST } from '../../distribution';
 import type { HookKind, HookPreview, HookStatus } from '../../../../shared/integrationsApi';
 
 const ALL = 4;
@@ -39,7 +40,7 @@ export function HookSettings() {
   return (
     <div className="hook" data-testid="hook">
       <p className="hint">
-        Anubis reads needs-you and turn ends from its own Claude Code hook, which appends one line per event to{' '}
+        {DIST.title} reads needs-you and turn ends from its own Claude Code hook, which appends one line per event to{' '}
         <code>{st.eventsDir}</code>. Without it, windows show busy and idle only.
       </p>
       <p data-testid="hook-state">
@@ -53,8 +54,8 @@ export function HookSettings() {
       {st.settingsError && <p className="error">{st.settingsPath}: {st.settingsError}. Fix it before installing.</p>}
       {st.metaEvents.length > 0 && (
         <p className="hint" data-testid="hook-meta">
-          META's own hook is also installed ({st.metaEvents.join(', ')}). Both can run side by side, or Anubis's can
-          replace it (an orchestrator can read Anubis's log too).
+          META's own hook is also installed ({st.metaEvents.join(', ')}). Both can run side by side, or {DIST.title}'s can
+          replace it (an orchestrator can read {DIST.title}'s log too).
         </p>
       )}
       {!preview && (
@@ -79,7 +80,7 @@ export function HookSettings() {
           <p>
             {preview.changed
               ? preview.kind === 'replace'
-                ? `This changes ${preview.settingsPath} as shown: META's scripts/events.py entries go, Anubis's come in (other hooks stay as they are; a backup is kept):`
+                ? `This changes ${preview.settingsPath} as shown: META's scripts/events.py entries go, ${DIST.title}'s come in (other hooks stay as they are; a backup is kept):`
                 : `This changes ${preview.settingsPath} as shown (other hooks stay as they are; a backup is kept):`
               : `${preview.settingsPath} already has the entries; only the handler file is copied.`}
           </p>
