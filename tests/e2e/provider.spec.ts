@@ -67,7 +67,7 @@ while IFS= read -r line; do printf '%s\\n' "$line" >> '${run}/submitted'; done
     await expect(panel).toHaveAttribute('data-mode', 'provider');
     const row = page.locator('[data-testid=project][data-key="FIX-1"]');
     await expect(row).toBeVisible();
-    await expect(page.locator('[data-testid=project]')).toHaveCount(2);
+    await expect(page.locator('[data-testid=project]')).toHaveCount(3);
     await expect(page.getByTestId('sb-meta')).toContainText('Fixture');
 
     // Start: the provider answers `type /start FIX-1`; no planner yet, so Anubis opens one and launches it.
