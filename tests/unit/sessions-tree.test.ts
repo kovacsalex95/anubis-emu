@@ -31,6 +31,7 @@ function job(name: string, extra: Partial<ReadyJob> = {}): ReadyJob {
     note: null,
     after: null,
     orchestratorSession: null,
+    orchestrator: null,
     ...extra,
   };
 }
@@ -159,6 +160,13 @@ describe('ghost placement', () => {
     const wins = [win('oa', 't', 'PROJ-1 · orch api'), win('o', 't', 'PROJ-1 · orch'), win('x', 't', 'PROJ-1 · orchestra')];
     expect(anchorFor(job('PROJ-1 · w 1'), wins, [tab('t')], none)?.id).toBe('o');
     expect(anchorFor(job('PROJ-1 · w 1'), [wins[0]!, wins[2]!], [tab('t')], none)?.id).toBe('oa');
+  });
+  it("a ready job goes under the orchestrator named in its file, else under the first one", () => {
+    const wins = [win('o', 't', 'PROJ-1 · orch'), win('oa', 't', 'PROJ-1 · orch api')];
+    expect(anchorFor(job('PROJ-1 · w 1', { orchestrator: 'PROJ-1 · orch api' }), wins, [tab('t')], none)?.id).toBe('oa');
+    expect(anchorFor(job('PROJ-1 · w 1', { orchestrator: 'PROJ-1 · orch web' }), wins, [tab('t')], none)?.id).toBe('o'); // not open: the first
+    // Its own orchestrator wins over the project's first, even when that one is the snapshot's.
+    expect(anchorFor(job('PROJ-1 · w 1', { orchestrator: 'PROJ-1 · orch api', orchestratorSession: 'PROJ-1 · orch' }), wins, [tab('t')], none)?.id).toBe('oa');
   });
   it("META's cards go under the META window", () => {
     const wins = [win('m', 'mt', 'META'), win('o', 't', 'PROJ-1 · orch')];

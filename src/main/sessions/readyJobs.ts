@@ -7,7 +7,7 @@ import { markHandled, ParseCache, specOf } from '../launchFiles';
 import type { LaunchSpec } from '../../shared/launch';
 import type { LaunchCard, MetaView } from '../../shared/meta';
 import type { LaunchResult } from '../../shared/api';
-import { WorkerLaunchFileSchema, type ReadyJob } from '../../shared/sessions';
+import { WorkerLaunchFileSchema, parseRole, type ReadyJob } from '../../shared/sessions';
 import { validateSpec } from '../launch/validate';
 import { log } from '../log';
 import type { Store } from '../store';
@@ -90,6 +90,7 @@ export function readWorkerJob(file: string, project: { key: string; docsReal: st
     note: null,
     after: null,
     orchestratorSession: project.orchestratorSession,
+    orchestrator: null,
   };
   let raw: unknown;
   try {
@@ -113,9 +114,14 @@ export function readWorkerJob(file: string, project: { key: string; docsReal: st
     createdAt: f.createdAt ?? null,
     note: f.note ?? null,
     after: f.after ?? null,
+    orchestrator: f.orchestrator ?? null,
   };
   if (f.key !== project.key) return { ...job, error: `the key is not this project's (${project.key})` };
   if (!f.name.startsWith(`${project.key} · `)) return { ...job, error: `the name does not start with “${project.key} · ”` };
+  if (f.orchestrator !== undefined) {
+    const r = parseRole(f.orchestrator);
+    if (r.role !== 'orch' || r.key !== project.key) return { ...job, error: `the orchestrator is not one of this project's (“${project.key} · orch[ <label>]”)` };
+  }
   if (!f.promptPath) return { ...job, error: 'no prompt path' };
   const rp = real(f.promptPath);
   if (!rp || !isWithin(rp, project.docsReal)) return { ...job, error: "the prompt is not under the project's docs folder" };
@@ -146,6 +152,7 @@ function fromCard(c: LaunchCard): ReadyJob {
     note: null,
     after: null,
     orchestratorSession: null,
+    orchestrator: null,
     ...(c.error ? { error: c.error } : {}),
   };
 }

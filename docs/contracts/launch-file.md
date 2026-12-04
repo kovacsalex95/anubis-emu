@@ -14,7 +14,7 @@ Anubis never writes one.
 {"version":1,"key":"ABC-123","cwd":"/home/you/dev/app","name":"ABC-123 · w 13-A",
  "promptPath":"/home/you/dev/app-orchestrator/work/2026-12-04-13-A/prompt.md",
  "worktree":"abc-123-13a","permissionMode":"default","createdAt":"2026-12-04T09:10:00+01:00",
- "note":"after 12-C commits","after":"12-C"}
+ "note":"after 12-C commits","after":"12-C","orchestrator":"ABC-123 · orch api"}
 ```
 
 | Field | Required | Type and rule |
@@ -29,6 +29,7 @@ Anubis never writes one.
 | `createdAt` | yes | ISO 8601 with offset |
 | `note` | no (absent if unset) | free text, one line, at most 200 characters: when to start ("after 12-C commits") |
 | `after` | no (absent if unset) | a job id this one waits for, `^[A-Za-z0-9][A-Za-z0-9._-]{0,40}$` |
+| `orchestrator` | no (absent if unset) | the session name of the orchestrator that wrote it: `<KEY> · orch`, or `<KEY> · orch <label>` (label `^[a-z0-9-]{1,20}$`). The ready job sits under that orchestrator; absent (or that one not open), under the project's first. A worker file only |
 
 All paths are as the shell sees them (on Windows: paths inside the WSL distro).
 
@@ -40,7 +41,8 @@ The launch line (what Anubis types, and what a helper prints for use without Anu
 - **Ready jobs** (worker launch files): under the `docs` folder of each active project, at most 4 levels deep,
   skipping `node_modules`, `.git` and the like. The projects come from the active provider's snapshot (`docs`) **and**
   from the built-in projects' `docsDir`. A worker file counts only when its `key` is the project's, its name starts
-  with `<KEY> · `, and its prompt's real path is under the project's real `docs` path.
+  with `<KEY> · `, its `orchestrator` (when set) is one of that key's, and its prompt's real path is under the
+  project's real `docs` path.
 - **Launch cards:** the provider's own project-level files (META: `projects/<KEY>/prompts/*.launch.json`).
 
 ## Trust

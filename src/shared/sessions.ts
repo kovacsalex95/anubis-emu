@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { NAME_RE } from './launch';
 import { KEY_RE, LaunchFileSchema } from './meta';
 
 /**
@@ -49,7 +50,10 @@ export function roleOfWin(win: { kind: 'claude' | 'shell'; claude?: { name: stri
   return parseRole(win.claude.name);
 }
 
-/** A worker launch file (decisions.md "Worker launch files"): META's contract plus the optional `note` (one line, ≤200) and `after`. */
+/**
+ * A worker launch file (decisions.md "Worker launch files"): META's contract plus the optional `note` (one line, ≤200),
+ * `after`, and `orchestrator` (the session name of the orchestrator that wrote it: `<KEY> · orch[ <label>]`).
+ */
 export const WorkerLaunchFileSchema = LaunchFileSchema.extend({
   note: z
     .string()
@@ -58,6 +62,7 @@ export const WorkerLaunchFileSchema = LaunchFileSchema.extend({
     .refine((s) => !/[\r\n]/.test(s), 'one line')
     .optional(),
   after: z.string().regex(JOB_ID_RE).optional(),
+  orchestrator: z.string().regex(NAME_RE).optional(),
 });
 
 /** A ready job: an unhandled launch file, a ghost node in the tree. */
@@ -75,8 +80,10 @@ export type ReadyJob = {
   createdAt: string | null;
   note: string | null;
   after: string | null;
-  /** The project's `orchestrator_session` from META's snapshot (worker jobs only), or null. */
+  /** The project's first orchestrator from its snapshot (worker jobs only), or null. */
   orchestratorSession: string | null;
+  /** The orchestrator that wrote the file (its `orchestrator` field), or null: the job then goes under the first. */
+  orchestrator: string | null;
   /** Set when the file does not validate: the ghost can only be dismissed. */
   error?: string;
 };

@@ -120,19 +120,24 @@ export function resolveParents(windows: Win[], closed: ReadonlySet<string>): { p
   return { parent, lifted };
 }
 
-/** The window a ready job sits under: META's window for META's cards, else the project's orchestrator. */
+/**
+ * The window a ready job sits under: META's window for META's cards, else the orchestrator that wrote it (its
+ * `orchestrator` field), else the project's first orchestrator.
+ */
 export function anchorFor(job: ReadyJob, windows: Win[], tabs: Tab[], closed: ReadonlySet<string>): Win | null {
   const tabRank = new Map(sortedTabs(tabs).map((t, i) => [t.id, i]));
   const cands = windows.filter((w) => {
     const name = w.claude?.name;
     if (!name) return false;
     if (job.source === 'meta') return name === 'META';
+    if (job.orchestrator && name === job.orchestrator) return true;
     if (job.orchestratorSession && name === job.orchestratorSession) return true;
     const r = parseRole(name);
     return r.role === 'orch' && r.key === job.key;
   });
-  const score = (w: Win) =>
-    (job.source === 'worker' && job.orchestratorSession && w.claude?.name === job.orchestratorSession ? 0 : 1) * 2 + (closed.has(w.id) ? 1 : 0);
+  // The orchestrator that wrote the file, then the project's first one; an open window before a closed one.
+  const named = (w: Win) => (job.source !== 'worker' ? 2 : job.orchestrator && w.claude?.name === job.orchestrator ? 0 : job.orchestratorSession && w.claude?.name === job.orchestratorSession ? 1 : 2);
+  const score = (w: Win) => named(w) * 2 + (closed.has(w.id) ? 1 : 0);
   // Then the first orchestrator (by label, the unlabelled one first), then tab order.
   const label = (w: Win) => (job.source === 'worker' ? (parseRole(w.claude?.name).id ?? '') : '');
   cands.sort((a, b) => score(a) - score(b) || natural(label(a), label(b)) || (tabRank.get(a.tabId) ?? 0) - (tabRank.get(b.tabId) ?? 0));

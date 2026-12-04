@@ -98,7 +98,9 @@ A project may run several orchestrators: `<KEY> · orch` is the first (the main 
 unchanged (`NAME_RE`, the META command whitelist, a planner's patterns). `parseRole` reads it as `orch` with the label
 as its `id`, so they sort by label with the unlabelled one first. A worker goes under the orchestrator that launched
 it (`parentWinId`); without one, under the key's first open orchestrator in its tab, by label, never by a manual drag.
-A ready job's ghost goes under the first one too: the launch-file contract does not say which orchestrator wrote it.
+A ready job's ghost goes under the orchestrator named in its launch file's optional `orchestrator` field (the
+orchestrator that wrote it; META's `write-launch --orchestrator`), else, or when that one is not open, under the
+first one. The field must name an orchestrator of the file's own key, or the file is refused like any bad field.
 
 A snapshot sends `orchestratorSessions` (META: `orchestrator_sessions`), the main one first. The single
 `orchestratorSession` is still read, as a one-item list, and META's snapshot and provider still send the first name
@@ -150,7 +152,7 @@ minutes for META to become idle and types `/start <KEY>` into it, again without 
 
 ### Worker launch files
 Orchestrators write `*.launch.json` files under their project's `docs` folder. Such a file is accepted only when its key
-is the project's, its name starts with `<KEY> · `, its real prompt path is under the project's real `docs` path, and the
+is the project's, its name starts with `<KEY> · `, its `orchestrator` (optional) is `<KEY> · orch[ <label>]`, its real prompt path is under the project's real `docs` path, and the
 spec passes the normal launch validation (cwd under a work folder, prompt readable). `note` is one line; `after` names a job
 this one waits for (shown dimmed, "Launch anyway"). A bad file becomes a job that can only be dismissed.
 

@@ -21,8 +21,9 @@ always have the same shape.
                                          /start: write prompts/<date>-<kind>.md and its .launch.json (for
                                          Anubis), never overwriting either; prints {prompt, launch_file, launch_line}
     meta.py write-launch --key KEY --prompt FILE --cwd DIR --name "KEY · w JOB" [--worktree NAME]
-                         [--permission-mode MODE] [--note "when to start"] [--after JOB]
+                         [--permission-mode MODE] [--note "when to start"] [--after JOB] [--orchestrator "KEY · orch[ L]"]
                                          a project orchestrator: write FILE.launch.json beside its worker prompt
+                                         (--orchestrator: its own session name, so Anubis puts the job under it)
                                          (the launch-file contract, README §Launch files), never overwriting;
                                          prints {launch_file, launch_line}
     --config PATH                        another config.toml (tests)
@@ -319,6 +320,12 @@ def cmd_write_launch(cfg, a) -> str:
         if not a.note.strip() or len(a.note) > MAX_NOTE or "\n" in a.note:
             raise SystemExit(f"note: one line, 1 to {MAX_NOTE} characters")
         launch["note"] = a.note
+    if a.orchestrator is not None:
+        base = ml.orch_session_name(key)
+        label = a.orchestrator[len(base) + 1:] if a.orchestrator.startswith(base + " ") else None
+        if a.orchestrator != base and not (label and ml.ORCH_LABEL_RE.fullmatch(label)):
+            raise SystemExit(f'orchestrator: "{key} · orch" or "{key} · orch <label>" (the session that writes this file)')
+        launch["orchestrator"] = a.orchestrator
     if a.after is not None:
         if not AFTER_RE.fullmatch(a.after):
             raise SystemExit("after: a job id, ^[A-Za-z0-9][A-Za-z0-9._-]{0,40}$")
@@ -352,7 +359,7 @@ def main(argv=None) -> int:
     p = sub.add_parser("write-launch"); p.add_argument("--key", required=True); p.add_argument("--prompt", required=True)
     p.add_argument("--cwd", required=True); p.add_argument("--name", required=True); p.add_argument("--worktree")
     p.add_argument("--permission-mode", default="default"); p.add_argument("--note"); p.add_argument("--after")
-    p.set_defaults(fn=cmd_write_launch)
+    p.add_argument("--orchestrator"); p.set_defaults(fn=cmd_write_launch)
     args = ap.parse_args(argv)
     cfg = ml.Config.load(args.config)
     print(args.fn(cfg, args))

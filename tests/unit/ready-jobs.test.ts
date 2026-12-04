@@ -89,6 +89,14 @@ describe('trust', () => {
     expect(j.error).toBeUndefined();
     expect(j).toMatchObject({ source: 'worker', name: 'PROJ-1 · w 1', note: 'after 13-A commits', after: '13-A', permissionMode: 'default' });
   });
+  it('reads the orchestrator that wrote it; refuses one of another project, or a name that is not an orchestrator', () => {
+    const f = fixture();
+    expect(read(writeJob(join(f.docs, 'a'), { cwd: f.repo, orchestrator: 'PROJ-1 · orch api' }), f)).toMatchObject({ orchestrator: 'PROJ-1 · orch api' });
+    expect(read(writeJob(join(f.docs, 'a2'), { cwd: f.repo }), f)).toMatchObject({ orchestrator: null });
+    expect(read(writeJob(join(f.docs, 'b'), { cwd: f.repo, orchestrator: 'PROJ-2 · orch' }), f).error).toContain("not one of this project's");
+    expect(read(writeJob(join(f.docs, 'c'), { cwd: f.repo, orchestrator: 'PROJ-1 · w 3' }), f).error).toContain("not one of this project's");
+    expect(read(writeJob(join(f.docs, 'd'), { cwd: f.repo, orchestrator: 'bad\nname' }), f).error).toBe('invalid orchestrator');
+  });
   it('refuses a prompt outside docs', () => {
     const f = fixture();
     const prompt = join(f.dir, 'elsewhere.md');

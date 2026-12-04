@@ -101,7 +101,7 @@ rule, verbatim with the real key:**
 README §Launch files here; it is what Anubis shows as a "Jobs" card beside the orchestrator):
 
 > For every worker prompt you hand the user, also run
-> `python3 <root>/scripts/meta.py write-launch --key <KEY> --prompt <abs prompt path> --cwd <abs repo> --name "<KEY> · w <job id>" [--worktree <name>] [--note "<when to start, ≤200 chars>"] [--after <job id>]`.
+> `python3 <root>/scripts/meta.py write-launch --key <KEY> --prompt <abs prompt path> --cwd <abs repo> --name "<KEY> · w <job id>" --orchestrator "<your own session name>" [--worktree <name>] [--note "<when to start, ≤200 chars>"] [--after <job id>]`.
 > It writes `<prompt>.launch.json` beside the prompt (never over an existing one) and prints the launch line; give
 > the user that line. The launch-line rules are unchanged: the prompt's absolute path, the line to the clipboard with
 > the clipboard, the prompt file by `SendUserFile`. Never hand-write the JSON. A refusal names the bad field: fix it, or
