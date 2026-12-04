@@ -142,6 +142,17 @@ starts it (the plain `pnpm test:e2e` round builds without one).
   never touched), refuses while any of them has uncommitted changes, runs its migration and commits. When META's own
   hook is installed, **Replace META's hook…** swaps it for Anubis's. Its tests: `pnpm test:meta` (makes a venv with
   pytest).
+- **New shells open where you are.** Split right or down, the Shell button and New tab start the new shell in the
+  folder the source shell is in now (after any `cd`), not the one it started in. New tab takes the window that has
+  focus (else the active tab's active window, else home) and opens with a shell. The folder must exist and be under a
+  work folder or your home, else the window's own folder is used; it is also saved, so a restart reopens the shell
+  there. Linux and WSL read it from `/proc`; macOS runs `lsof` at those moments only.
+- **Automatic names.** A shell is named after its folder and git branch (`example-app · main`), a Claude window after
+  its session, and a tab after the project key its windows share, else the folder its shells share, else its first
+  window. Names follow you (when a shell opens, a split or tab is made from it, a pane gets focus, and every few
+  seconds for the visible tab) until you rename the tab or window. **Automatic name** in the pane's and the tab's
+  right-click menu turns updates back on (and renames at once) or off (keeping the name). Older layouts keep their
+  names: only `Tab N` and `shell N` count as automatic.
 - **The toolbar** above the terminals shows the active tab, **Next** (what needs you, then what to continue or start)
   and **Running** (every live Claude session as a tree; Enter or a click focuses it).
 - **Quitting ends the shells.** If a session is busy or waiting for you, quitting asks first. After the next start a
