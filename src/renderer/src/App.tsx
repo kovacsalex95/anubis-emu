@@ -9,6 +9,10 @@ import { useUi } from './ui';
 import { NewSessionDialog } from './components/NewSessionDialog';
 import { SettingsDialog } from './components/SettingsDialog';
 import { FirstRunDialog } from './components/settings/FirstRunDialog';
+import { ImportDialog } from './components/projects/ImportDialog';
+import { ProjectDialog } from './components/projects/ProjectDialog';
+import { Toolbar } from './components/toolbar/Toolbar';
+import { startProjectsSync } from './projects';
 import { ActivityBar } from './components/shell/ActivityBar';
 import { Sidebar } from './components/shell/Sidebar';
 import { StatusBar } from './components/shell/StatusBar';
@@ -35,6 +39,7 @@ export function App() {
     void window.anubis.status.get().then((m) => useAnubis.getState().setStatuses(m));
     const stopMeta = startMetaPolling();
     const stopJira = startJiraPolling();
+    const stopProjects = startProjectsSync();
     // App shortcuts (src/shared/shortcuts.ts). A focused terminal swallows the same keys (terminals.ts), so none
     // reaches the shell. Copy, paste and find belong to the focused terminal or input and are not handled here.
     const onKey = (e: KeyboardEvent) => {
@@ -55,6 +60,7 @@ export function App() {
       offReveal();
       stopMeta();
       stopJira();
+      stopProjects();
       window.removeEventListener('keydown', onKey, true);
       offTerminal();
     };
@@ -70,6 +76,7 @@ export function App() {
       <ActivityBar />
       {sidebarOpen && <Sidebar />}
       <main className="main" data-testid="main">
+        <Toolbar />
         <ResumeBanner />
         <div className="tab-stack">
           {tabs.map((t) => (
@@ -81,6 +88,8 @@ export function App() {
       {dialog === 'new-session' && <NewSessionDialog />}
       {dialog === 'settings' && <SettingsDialog />}
       {dialog === 'palette' && <CommandPalette />}
+      {dialog === 'project' && <ProjectDialog />}
+      {dialog === 'import' && <ImportDialog />}
       {noRoots && <FirstRunDialog />}
       <ContextMenuHost />
       <ColorPopover />

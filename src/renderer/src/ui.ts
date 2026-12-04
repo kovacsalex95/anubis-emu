@@ -1,11 +1,17 @@
 import { create } from 'zustand';
 import type { MenuItem } from './components/ui/Menu';
+import type { ProjectInput } from '../../shared/projects';
 
 export type ColorTarget = { kind: 'win' | 'tab'; id: string; x: number; y: number };
 export type ConfirmAction = { label: string; danger?: boolean; run: () => void };
 export type ConfirmRequest = { title: string; body: string[]; actions: ConfirmAction[] };
 
-export type DialogKind = 'new-session' | 'settings' | 'palette';
+export type DialogKind = 'new-session' | 'settings' | 'palette' | 'project' | 'import';
+
+/** Start's prefill for the New session dialog (repo, name, the project's tab). */
+export type NewSessionPrefill = { cwd: string | null; name: string; key: string };
+/** The project form: `originalKey` null adds, else edits; `draft` prefills (a Jira row, an edit). */
+export type ProjectDraft = { originalKey: string | null; draft: Partial<ProjectInput> };
 
 /** A right-click menu: where, and what it offers. */
 export type ContextMenu = { label: string; x: number; y: number; items: MenuItem[] };
@@ -15,6 +21,11 @@ export type SettingsSection = 'general' | 'terminal' | 'integrations' | 'jira';
 type Ui = {
   dialog: DialogKind | null;
   openDialog(d: DialogKind | null): void;
+  newSessionPrefill: NewSessionPrefill | null;
+  /** Opens the New session dialog prefilled (Start on a built-in project). */
+  openNewSession(prefill: NewSessionPrefill | null): void;
+  projectDraft: ProjectDraft | null;
+  openProject(d: ProjectDraft): void;
   /** The section Settings opens on. */
   settingsSection: SettingsSection;
   openSettings(section?: SettingsSection): void;
@@ -40,7 +51,11 @@ type Ui = {
 
 export const useUi = create<Ui>((set) => ({
   dialog: null,
-  openDialog: (dialog) => set({ dialog }),
+  openDialog: (dialog) => set(dialog === null ? { dialog, newSessionPrefill: null, projectDraft: null } : { dialog }),
+  newSessionPrefill: null,
+  openNewSession: (newSessionPrefill) => set({ dialog: 'new-session', newSessionPrefill }),
+  projectDraft: null,
+  openProject: (projectDraft) => set({ dialog: 'project', projectDraft }),
   settingsSection: 'general',
   openSettings: (section = 'general') => set({ dialog: 'settings', settingsSection: section }),
   colorTarget: null,

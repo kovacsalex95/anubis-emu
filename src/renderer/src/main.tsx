@@ -13,6 +13,7 @@ import './styles/shell.css';
 import './styles/sessions.css';
 import './styles/views.css';
 import './styles/dialogs.css';
+import './styles/projects.css';
 import { App } from './App';
 
 const root = document.getElementById('root');

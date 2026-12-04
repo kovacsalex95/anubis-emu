@@ -1,5 +1,5 @@
 import { useEffect, useState, type KeyboardEvent } from 'react';
-import { Eye, EyeOff, RefreshCw } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 import type { JiraIssueResult } from '../../../shared/jira';
 import { useMetaView } from '../meta';
 import { useJira } from '../jira';
@@ -8,6 +8,8 @@ import { useAnubis } from '../store';
 import { jiraTone, metaTone } from '../statusColors';
 import { Chip, IconButton, KeyTag, Row, SectionHeader } from '../components/ui';
 import { typeMetaCommand } from './projects/metaCommand';
+import { RefreshButton } from '../components/ui/RefreshButton';
+import { useProjects } from '../projects';
 import { pruneHidden, splitHidden } from '../../../shared/viewsModel';
 
 type SprintIssue = { key: string; summary: string; status: string; statusCategory: string; url: string };
@@ -55,7 +57,14 @@ export function JiraView() {
       <SectionHeader title="Jira" />
       <div className="view-body" data-testid="jira-panel">
         <SectionHeader variant="group" title="Sprint" count={split?.shown.length}>
-          <IconButton icon={RefreshCw} size="sm" label="Refresh Jira" testId="jira-refresh" disabled={loading} onClick={() => void useJira.getState().load(true)} />
+          <RefreshButton
+            label="Refresh Jira"
+            loading={loading}
+            at={sprint?.ok ? sprint.fetchedAt : null}
+            error={sprint && !sprint.ok && sprint.kind !== 'not-configured' ? sprint.error : null}
+            onClick={() => void useJira.getState().load(true)}
+            testId="jira-refresh"
+          />
         </SectionHeader>
         {!sprint && <p className="v-note">Loading…</p>}
         {sprint && !sprint.ok && (
@@ -144,13 +153,16 @@ function IssueRow({
           </Chip>
         )}
       </Row>
-      {open && <IssueDetail issueKey={i.key} url={i.url} />}
+      {open && <IssueDetail issueKey={i.key} url={i.url} summary={i.summary} />}
     </div>
   );
 }
 
-function IssueDetail({ issueKey, url }: { issueKey: string; url: string }) {
+function IssueDetail({ issueKey, url, summary }: { issueKey: string; url: string; summary: string }) {
   const [res, setRes] = useState<JiraIssueResult | null>(null);
+  // Without a provider, "Add to projects" (prefilled from the issue); with one, Start through it.
+  const builtin = useAnubis((s) => !s.settings?.metaRoot);
+  const inProjects = useProjects((s) => s.list.find((p) => p.key === issueKey || p.jiraKey === issueKey)?.key ?? null);
   const [note, setNote] = useState('');
   useEffect(() => {
     void window.anubis.jira.issue(issueKey).then(setRes);
@@ -173,9 +185,22 @@ function IssueDetail({ issueKey, url }: { issueKey: string; url: string }) {
         </>
       )}
       <div className="p-btns">
-        <button type="button" className="btn" data-testid="jira-start-via-meta" onClick={async () => setNote(await typeMetaCommand('start', issueKey))}>
-          Start via META
-        </button>
+        {!builtin && (
+          <button type="button" className="btn" data-testid="jira-start-via-meta" title={`META will write the opening prompt (/start ${issueKey})`} onClick={async () => setNote(await typeMetaCommand('start', issueKey))}>
+            Start
+          </button>
+        )}
+        {builtin && !inProjects && (
+          <button
+            type="button"
+            className="btn"
+            data-testid="jira-add-project"
+            onClick={() => useUi.getState().openProject({ originalKey: null, draft: { key: issueKey, title: summary, jiraKey: issueKey } })}
+          >
+            Add to projects
+          </button>
+        )}
+        {builtin && inProjects && <span className="p-sub">In projects as {inProjects}</span>}
         {url && (
           <button type="button" className="btn" onClick={() => void window.anubis.openExternal(url)}>
             Open in Jira

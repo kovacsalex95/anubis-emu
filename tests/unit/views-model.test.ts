@@ -73,21 +73,32 @@ describe('grouping and ordering', () => {
 describe('actions by status', () => {
   const labels = (p: MetaProject, orch: string | null = null) => actionsFor(p, orch).map((a) => `${a.label}${a.primary ? '*' : ''}`);
 
-  it('Start via META on candidate, ready and parked; Focus only with a window; none when closed', () => {
-    expect(labels(proj('A-1', 'candidate'))).toEqual(['Start via META*', 'Mark done', 'Archive']);
-    expect(labels(proj('A-1', 'planning'))).toEqual(['Mark done', 'Archive']);
-    expect(labels(proj('A-1', 'parked'))).toEqual(['Start via META*', 'Mark done', 'Archive']);
-    expect(labels(proj('A-1', 'running'))).toEqual(['Mark done', 'Archive']);
-    expect(labels(proj('A-1', 'waiting'), 'w1')).toEqual(['Focus orchestrator*', 'Mark done', 'Archive']);
+  it('Start on candidate, ready and parked; Continue on planning, running, waiting; Focus with a window; none when closed', () => {
+    expect(labels(proj('A-1', 'candidate'))).toEqual(['Start*', 'Done', 'Archive']);
+    expect(labels(proj('A-1', 'planning'))).toEqual(['Continue*', 'Done', 'Archive']);
+    expect(labels(proj('A-1', 'parked'))).toEqual(['Start*', 'Done', 'Archive']);
+    expect(labels(proj('A-1', 'running'))).toEqual(['Continue*', 'Done', 'Archive']);
+    expect(labels(proj('A-1', 'waiting'), 'w1')).toEqual(['Focus*', 'Done', 'Archive']);
+    expect(labels(proj('A-1', 'ready'), 'w1')).toEqual(['Focus*', 'Done', 'Archive']);
     expect(labels(proj('A-1', 'done'))).toEqual([]);
     expect(labels(proj('A-1', 'archived'))).toEqual([]);
   });
 
+  it('no "META" on a button; the provider is named in the tooltip', () => {
+    for (const st of ['candidate', 'running', 'waiting']) {
+      for (const a of actionsFor(proj('A-1', st), null)) {
+        expect(a.label).not.toMatch(/META/);
+        expect(a.title).toMatch(/META/);
+      }
+    }
+    expect(actionsFor(proj('A-1', 'running'), null)[0]).toMatchObject({ id: 'continue', cmd: 'start' });
+  });
+
   it('a reassigned project offers Park first; an already parked one does not', () => {
     const r = proj('A-1', 'running', { reassigned: true, assignee: 'Bob' });
-    expect(labels(r, 'w1')).toEqual(['Park*', 'Focus orchestrator', 'Mark done', 'Archive']);
+    expect(labels(r, 'w1')).toEqual(['Park*', 'Focus', 'Done', 'Archive']);
     expect(actionsFor(r, null)[0]).toMatchObject({ kind: 'meta', cmd: 'parked' });
-    expect(labels(proj('A-1', 'parked', { reassigned: true }))).toEqual(['Start via META', 'Mark done', 'Archive']);
+    expect(labels(proj('A-1', 'parked', { reassigned: true }))).toEqual(['Start', 'Done', 'Archive']);
     expect(reassignedTitle(r)).toBe('assigned to Bob in Jira; META still says running');
   });
 });

@@ -5,6 +5,7 @@ import type { LaunchCard, MetaView, StartViaMetaResult } from './meta';
 import type { SessionsApi } from './sessionsApi';
 import type { ViewsApi } from './viewsApi';
 import type { IntegrationsApi } from './integrationsApi';
+import type { ProjectsApi } from './projectsApi';
 import type { Platform } from './shortcuts';
 import type { JiraIssueResult, JiraSettingsPatch, JiraSprint, JiraStatus, JiraTestResult, SetTokenResult } from './jira';
 
@@ -92,6 +93,8 @@ export interface AnubisApi {
   views: ViewsApi;
   /** The app's Claude Code hook (src/shared/integrationsApi.ts). */
   integrations: IntegrationsApi;
+  /** The built-in projects (src/shared/projectsApi.ts). */
+  projects: ProjectsApi;
 }
 
 export type RepoInfo = { path: string; branch: string | null };

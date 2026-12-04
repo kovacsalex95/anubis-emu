@@ -160,6 +160,8 @@ type Deps = {
   metaDismiss: (file: string) => void;
   launch: (winId: string, spec: LaunchSpec) => Promise<LaunchResult>;
   push: (jobs: ReadyJob[]) => void;
+  /** The built-in projects' `docsDir` (active ones), searched as well as the provider's `docs`. */
+  extraDocs?: () => DocsProject[];
   /** Off in unit tests. */
   watch?: boolean;
 };
@@ -172,6 +174,8 @@ type Deps = {
  */
 export class ReadyJobs {
   private projects: (DocsProject & { docsReal: string; files: string[] })[] = [];
+  /** The provider's part of `projects`, kept when a snapshot fails. */
+  private metaDocs: DocsProject[] = [];
   private watchers = new Map<string, FSWatcher>();
   private rescanTimer: NodeJS.Timeout | null = null;
   private debounce: NodeJS.Timeout | null = null;
@@ -203,12 +207,12 @@ export class ReadyJobs {
       view = null;
     }
     // A failed snapshot keeps the last project list rather than dropping every ghost for a minute.
-    if (view?.ok) {
-      this.projects = docsProjects(view).flatMap((p) => {
-        const docsReal = real(p.docs);
-        return docsReal ? [{ ...p, docsReal, files: [] as string[] }] : [];
-      });
-    }
+    if (view?.ok) this.metaDocs = docsProjects(view);
+    const extra = (this.deps.extraDocs?.() ?? []).filter((e) => !this.metaDocs.some((m) => m.key === e.key));
+    this.projects = [...this.metaDocs, ...extra].flatMap((p) => {
+      const docsReal = real(p.docs);
+      return docsReal ? [{ ...p, docsReal, files: [] as string[] }] : [];
+    });
     this.walk();
     this.publish();
   }

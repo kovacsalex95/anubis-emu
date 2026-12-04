@@ -72,6 +72,14 @@ behind the less obvious rules are in [.claude/docs/](.claude/docs/README.md).
   `~/.claude/settings.json` where Claude Code runs (inside WSL on Windows). It shows the exact change first, keeps a
   backup, leaves your other hooks alone, and can remove itself. The hook appends one line per session event to the
   app's events log; without it, windows show busy and idle only.
+- **Projects without a provider.** With no META folder set, the Projects view keeps its own list (`projects.json`):
+  + Project (a Jira key or a slug, which becomes `NOJIRA-<slug>`), its repositories and an optional docs folder,
+  Import… (plan folders, orchestrator repositories, recent sessions and the sprint, as a checklist), and one main
+  button per row: **Start** (New session, prefilled), **Continue** (focus or resume the last session) or **Focus**.
+  A Jira issue offers "Add to projects". Ready jobs are also looked for in each active project's docs folder; the
+  launch-file format is in [docs/contracts/launch-file.md](docs/contracts/launch-file.md).
+- **The toolbar** above the terminals shows the active tab, **Next** (what needs you, then what to continue or start)
+  and **Running** (every live Claude session as a tree; Enter or a click focuses it).
 - **Quitting ends the shells.** If a session is busy or waiting for you, quitting asks first. After the next start a
   banner offers to resume every Claude session that was running (each window also offers **Resume**); nothing resumes on
   its own.

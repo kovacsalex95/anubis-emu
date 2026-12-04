@@ -1,3 +1,4 @@
+import { Loader } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { WinStatus } from '../../../../shared/status';
 import { useAnubis } from '../../store';
@@ -35,6 +36,9 @@ export function StatusBar() {
   const jobs = useUi((s) => s.jobsReady);
   const meta = useMetaView((s) => s.view);
   const jiraAt = useJira((s) => s.syncedAt);
+  // Background polls show a small spinner in their item.
+  const metaLoading = useMetaView((s) => s.loading);
+  const jiraLoading = useJira((s) => s.loading);
   const [claude, setClaude] = useState<string | null | undefined>(undefined);
   useEffect(() => {
     void window.anubis.app.info().then(
@@ -70,10 +74,12 @@ export function StatusBar() {
       <span className="sb-grow" />
       {!(meta && !meta.ok && meta.notConfigured) && (
         <span className="sb-item static" data-testid="sb-meta" title={meta && !meta.ok ? meta.error : "META's snapshot time"}>
+          {metaLoading && <Loader size={10} className="spin sb-spin" aria-label="loading" data-testid="sb-meta-spin" />}
           META {metaAt ?? '—'}
         </span>
       )}
       <span className="sb-item static" data-testid="sb-jira" title="Jira: last sync">
+        {jiraLoading && <Loader size={10} className="spin sb-spin" aria-label="loading" data-testid="sb-jira-spin" />}
         Jira {hhmm(jiraAt) ?? '—'}
       </span>
       <span className="sb-item static" data-testid="sb-claude" title="claude --version, read at start">

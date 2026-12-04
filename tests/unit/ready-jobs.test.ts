@@ -172,3 +172,26 @@ describe('shared docs folders', () => {
     expect(jobs.list().map((j) => [j.key, j.error])).toEqual([['PROJ-2', undefined]]);
   });
 });
+
+describe('ready jobs from the built-in projects', () => {
+  it("searches an active built-in project's docsDir, also when there is no provider", async () => {
+    const f = fixture();
+    const store = new Store(join(f.dir, 'state.json'));
+    store.update((s) => ({ ...s, settings: { ...s.settings, workspaceRoots: [f.dev] } }));
+    writeJob(join(f.docs, 'a'), { cwd: f.repo, key: 'NOJIRA-side', name: 'NOJIRA-side · w a' });
+    const notConfigured = { ok: false, error: 'no META', fetchedAt: 0, notConfigured: true } as MetaView;
+    const jobs = new ReadyJobs({
+      store,
+      snapshot: async () => notConfigured,
+      metaCards: () => [],
+      metaLaunch: async () => ({ ok: false, error: '' }),
+      metaDismiss: () => {},
+      launch: async () => ({ ok: false, error: '' }),
+      push: () => {},
+      extraDocs: () => [{ key: 'NOJIRA-side', docs: f.docs, orchestratorSession: 'NOJIRA-side · orch' }],
+      watch: false,
+    });
+    await jobs.rescan();
+    expect(jobs.list().map((j) => [j.key, j.name, j.orchestratorSession, j.error])).toEqual([['NOJIRA-side', 'NOJIRA-side · w a', 'NOJIRA-side · orch', undefined]]);
+  });
+});

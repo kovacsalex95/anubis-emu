@@ -5,6 +5,7 @@ import { JiraService, type TokenCrypto } from '../jira/service';
 import { Launcher } from '../launch/launcher';
 import { log } from '../log';
 import { MetaBridge } from '../meta/bridge';
+import { ProjectsStore } from '../projects/store';
 import { PtyManager } from '../pty';
 import { ReadyJobs } from '../sessions/readyJobs';
 import { StatusEngine } from '../status/engine';
@@ -21,6 +22,8 @@ export type Services = {
   meta: MetaBridge;
   readyJobs: ReadyJobs;
   jira: JiraService;
+  /** The built-in projects (their `docsDir` feeds the ready jobs). */
+  projects: ProjectsStore;
   page: Page;
   host: Host;
   /** `claude --version`, read once at start; null when claude is missing or the call failed. */
@@ -57,6 +60,7 @@ export type ServicesOptions = {
 export async function createServices(o: ServicesOptions): Promise<Services> {
   const { page, host } = o;
   const store = new Store(join(o.userData, 'state.json'));
+  const projects = new ProjectsStore(join(o.userData, 'projects.json'), () => store.get().settings.workspaceRoots, () => host.home);
   const ptys = new PtyManager(() => host);
   const claudePath = await host.findClaude();
   if (!claudePath) log('warn', 'claude not found');
@@ -102,8 +106,14 @@ export async function createServices(o: ServicesOptions): Promise<Services> {
     metaDismiss: (file) => bridge.dismissCard(file),
     launch: (winId, spec) => launcher.launch(winId, spec),
     push: (list) => page.send('sessions:jobs', list),
+    extraDocs: () =>
+      projects
+        .all()
+        .filter((p) => p.status === 'active' && p.docsDir)
+        .map((p) => ({ key: p.key, docs: p.docsDir!, orchestratorSession: `${p.key} · orch` })),
   });
   readyJobs = jobs;
+  projects.onChange(() => void jobs.rescan());
   const jira = new JiraService({ store, crypto: o.crypto });
 
   return {
@@ -114,6 +124,7 @@ export async function createServices(o: ServicesOptions): Promise<Services> {
     meta: bridge,
     readyJobs: jobs,
     jira,
+    projects,
     page,
     host,
     claudeVersion: readClaudeVersion(host, claudePath),

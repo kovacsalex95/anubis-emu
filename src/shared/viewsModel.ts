@@ -95,27 +95,31 @@ export function ageOf(p: Pick<MetaProject, 'since' | 'status'>, now: number): Ag
 }
 
 export type ProjectAction =
-  | { kind: 'meta'; cmd: MetaCommandKind; label: string; primary: boolean }
-  | { kind: 'focus'; winId: string; label: string; primary: boolean };
+  | { kind: 'meta'; id: 'start' | 'continue' | 'parked' | 'done' | 'archived'; cmd: MetaCommandKind; label: string; primary: boolean; title: string }
+  | { kind: 'focus'; id: 'focus'; winId: string; label: string; primary: boolean; title: string };
 
 /**
- * Actions by status: Start via META on candidate, ready and parked; Focus orchestrator on running and waiting
- * when its window exists; Mark done and Archive on all but the closed. A reassigned project's main action is Park.
- * One primary per row.
+ * Actions by status: one main button per open row: **Focus** when the orchestrator's window exists, else
+ * **Continue** (planning, running, waiting), else **Start** (candidate, ready, parked); then Done and Archive.
+ * A reassigned project's main action is Park. The provider is named in the tooltips only.
  */
-export function actionsFor(p: MetaProject, orchWinId: string | null): ProjectAction[] {
+export function actionsFor(p: MetaProject, orchWinId: string | null, provider = 'META'): ProjectAction[] {
   if (isClosed(p.status)) return [];
   const out: ProjectAction[] = [];
   const reassigned = isReassigned(p);
-  if (reassigned && p.status !== 'parked') out.push({ kind: 'meta', cmd: 'parked', label: 'Park', primary: true });
-  if (p.status === 'candidate' || p.status === 'ready' || p.status === 'parked') {
-    out.push({ kind: 'meta', cmd: 'start', label: 'Start via META', primary: !reassigned });
+  const main = !reassigned;
+  if (reassigned && p.status !== 'parked') {
+    out.push({ kind: 'meta', id: 'parked', cmd: 'parked', label: 'Park', primary: true, title: `${provider}: /close ${p.key} parked (you press Enter)` });
   }
-  if ((p.status === 'running' || p.status === 'waiting') && orchWinId) {
-    out.push({ kind: 'focus', winId: orchWinId, label: 'Focus orchestrator', primary: !reassigned });
+  if (orchWinId && p.status !== 'candidate') {
+    out.push({ kind: 'focus', id: 'focus', winId: orchWinId, label: 'Focus', primary: main, title: "Show the project's orchestrator" });
+  } else if (p.status === 'candidate' || p.status === 'ready' || p.status === 'parked') {
+    out.push({ kind: 'meta', id: 'start', cmd: 'start', label: 'Start', primary: main, title: `${provider} will write the opening prompt (/start ${p.key})` });
+  } else if (p.status === 'planning' || p.status === 'running' || p.status === 'waiting') {
+    out.push({ kind: 'meta', id: 'continue', cmd: 'start', label: 'Continue', primary: main, title: `${provider} picks up where it left off (/start ${p.key})` });
   }
-  out.push({ kind: 'meta', cmd: 'done', label: 'Mark done', primary: false });
-  out.push({ kind: 'meta', cmd: 'archived', label: 'Archive', primary: false });
+  out.push({ kind: 'meta', id: 'done', cmd: 'done', label: 'Done', primary: false, title: `${provider}: /close ${p.key} done` });
+  out.push({ kind: 'meta', id: 'archived', cmd: 'archived', label: 'Archive', primary: false, title: `${provider}: /close ${p.key} archived` });
   return out;
 }
 

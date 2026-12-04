@@ -18,17 +18,20 @@ export function NewSessionDialog() {
   const home = useAnubis((s) => s.home);
   const tabs = useAnubis((s) => s.tabs);
   const activeTabId = useAnubis((s) => s.activeTabId);
+  // Start on a built-in project opens this dialog with its repo, name and tab.
+  const [prefill] = useState(() => useUi.getState().newSessionPrefill);
   const [repos, setRepos] = useState<Repo[] | null>(null);
   const [multiRoot, setMultiRoot] = useState(false);
+  // A project's repo that is not a git repository directly under a work folder is still offered (main checks it again).
   const [other, setOther] = useState<string | null>(null);
   const [filter, setFilter] = useState('');
-  const [cwd, setCwd] = useState('');
-  const [name, setName] = useState('');
-  const [nameTouched, setNameTouched] = useState(false);
+  const [cwd, setCwd] = useState(prefill?.cwd ?? '');
+  const [name, setName] = useState(prefill?.name ?? '');
+  const [nameTouched, setNameTouched] = useState(!!prefill);
   const [promptPath, setPromptPath] = useState('');
   const [worktree, setWorktree] = useState('');
   const [mode, setMode] = useState<PermissionMode>(settings?.defaultPermissionMode ?? 'auto');
-  const [tabId, setTabId] = useState(activeTabId ?? NEW_TAB);
+  const [tabId, setTabId] = useState(() => (prefill ? (tabs.find((t) => t.projectKey === prefill.key)?.id ?? NEW_TAB) : (activeTabId ?? NEW_TAB)));
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const close = () => useUi.getState().openDialog(null);
@@ -36,7 +39,9 @@ export function NewSessionDialog() {
   useEffect(() => {
     void window.anubis.repos.list().then((groups) => {
       setMultiRoot(groups.length > 1);
-      setRepos(groups.flatMap((g) => g.repos.map((r) => ({ ...r, root: g.root }))));
+      const flat = groups.flatMap((g) => g.repos.map((r) => ({ ...r, root: g.root })));
+      setRepos(flat);
+      if (prefill?.cwd && !flat.some((r) => r.path === prefill.cwd)) setOther(prefill.cwd);
     });
   }, []);
 

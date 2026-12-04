@@ -61,8 +61,7 @@ export async function waitForFile(path: string, timeoutMs = 10_000, test: (s: st
   throw new Error(`timed out waiting for ${path}`);
 }
 
-/** New tab and New shell live in the Sessions header's ⋯ menu (the top bar is gone). */
+/** New tab and New shell are buttons under the Sessions header. */
 export async function sessionsMenu(page: Page, item: 'new-tab' | 'new-shell'): Promise<void> {
-  await page.getByTestId('sessions-more').click();
   await page.getByTestId(item).click();
 }

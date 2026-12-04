@@ -9,6 +9,7 @@ import { on } from './on';
 import { sessionsApi } from './sessions';
 import { viewsApi } from './views';
 import { integrationsApi } from './integrations';
+import { projectsApi } from './projects';
 
 // Output ports stay in the preload: the page only gets a callback per window.
 const ports = new Map<string, MessagePort>();
@@ -103,6 +104,7 @@ const api: AnubisApi = {
   sessions: sessionsApi,
   views: viewsApi,
   integrations: integrationsApi,
+  projects: projectsApi,
 };
 
 contextBridge.exposeInMainWorld('anubis', api);

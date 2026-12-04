@@ -1,11 +1,12 @@
 import { useState, type KeyboardEvent } from 'react';
-import { RefreshCw } from 'lucide-react';
 import type { LaunchCard, MetaProject } from '../../../shared/meta';
 import { useMetaView } from '../meta';
 import { useAnubis } from '../store';
 import { metaTone } from '../statusColors';
 import { revealWindow } from '../components/TabView';
-import { Chip, IconButton, KeyTag, Row, SectionHeader, useNow } from '../components/ui';
+import { Chip, KeyTag, Row, SectionHeader, useNow } from '../components/ui';
+import { RefreshButton } from '../components/ui/RefreshButton';
+import { BuiltinProjectsView } from './projects/BuiltinProjects';
 import { LaunchCards, useLaunchCards } from './projects/LaunchCards';
 import { typeMetaCommand } from './projects/metaCommand';
 import {
@@ -27,16 +28,26 @@ import {
  * All META text is React text.
  */
 export function ProjectsView() {
+  // With no provider (no META folder set), the built-in list.
+  const builtin = useAnubis((s) => !s.settings?.metaRoot);
+  return builtin ? <BuiltinProjectsView /> : <MetaProjectsView />;
+}
+
+function MetaProjectsView() {
   const view = useMetaView((s) => s.view);
   const loading = useMetaView((s) => s.loading);
   const cards = useLaunchCards();
   return (
     <>
       <SectionHeader title="Projects">
-        <span className="sh-note" title="META snapshot">
-          {view ? new Date(view.fetchedAt).toTimeString().slice(0, 5) : ''}
-        </span>
-        <IconButton icon={RefreshCw} label="Refresh META" testId="meta-refresh" disabled={loading} onClick={() => void useMetaView.getState().load(true)} />
+        <RefreshButton
+          label="Refresh projects"
+          loading={loading}
+          at={view?.ok ? view.fetchedAt : null}
+          error={view && !view.ok ? view.error : null}
+          onClick={() => void useMetaView.getState().load(true)}
+          testId="meta-refresh"
+        />
       </SectionHeader>
       <div className="view-body" data-testid="projects-panel">
         <LaunchCards cards={cards} />
@@ -129,13 +140,38 @@ function ProjectRow(props: {
   note: string | undefined;
   setNote: (t: string) => void;
 }) {
-  const { p, open, onToggle } = props;
+  const { p, open, onToggle, setNote } = props;
   const now = useNow();
+  const orchWinId = useAnubis((s) => (p.orchestratorSession ? (s.windows.find((w) => w.claude?.name === p.orchestratorSession)?.id ?? null) : null));
+  const main = actionsFor(p, orchWinId).find((a) => a.primary);
   const age = ageOf(p, now);
   const reassigned = isReassigned(p);
   return (
     <div className="p-item" data-testid="meta-project" data-key={p.key} data-reassigned={reassigned || undefined}>
-      <Row role="button" tabIndex={0} aria-expanded={open} onClick={onToggle} onKeyDown={onEnterOrSpace(onToggle)} className="p-row">
+      <Row
+        role="button"
+        tabIndex={0}
+        aria-expanded={open}
+        onClick={onToggle}
+        onKeyDown={onEnterOrSpace(onToggle)}
+        className="p-row"
+        actions={
+          main ? (
+            <button
+              type="button"
+              className="btn primary sm"
+              title={main.title}
+              data-testid={`row-${main.id}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                void runMetaAction(p, main).then((n) => n && setNote(n));
+              }}
+            >
+              {main.label}
+            </button>
+          ) : undefined
+        }
+      >
         <KeyTag>{p.key}</KeyTag>
         {reassigned ? (
           <Chip tone="grey" title={reassignedTitle(p)} testId="meta-reassigned">
@@ -164,8 +200,8 @@ function ProjectDetail({ p, cards, note, setNote }: { p: MetaProject; cards: Lau
   const orchWinId = useAnubis((s) => (p.orchestratorSession ? (s.windows.find((w) => w.claude?.name === p.orchestratorSession)?.id ?? null) : null));
   const actions = actionsFor(p, orchWinId);
   const run = async (a: ProjectAction) => {
-    if (a.kind === 'focus') return revealWindow(a.winId);
-    setNote(await typeMetaCommand(a.cmd, p.key));
+    const n = await runMetaAction(p, a);
+    if (n) setNote(n);
   };
   return (
     <div className="p-detail" data-testid="meta-detail">
@@ -190,8 +226,8 @@ function ProjectDetail({ p, cards, note, setNote }: { p: MetaProject; cards: Lau
               key={a.label}
               type="button"
               className={a.primary ? 'btn primary' : 'btn'}
-              data-testid={`project-${a.kind === 'focus' ? 'focus' : a.cmd}`}
-              title={a.kind === 'meta' ? `types ${a.cmd === 'start' ? `/start ${p.key}` : `/close ${p.key} ${a.cmd}`} in META (no Enter)` : undefined}
+              data-testid={`project-${a.id}`}
+              title={a.title}
               onClick={() => void run(a)}
             >
               {a.label}
@@ -206,6 +242,14 @@ function ProjectDetail({ p, cards, note, setNote }: { p: MetaProject; cards: Lau
       )}
     </div>
   );
+}
+
+async function runMetaAction(p: MetaProject, a: ProjectAction): Promise<string | null> {
+  if (a.kind === 'focus') {
+    revealWindow(a.winId);
+    return null;
+  }
+  return typeMetaCommand(a.cmd, p.key);
 }
 
 function Line({ label, children, className }: { label: string; children: string; className?: string }) {

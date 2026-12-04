@@ -1,4 +1,4 @@
-import { accessSync, chmodSync, closeSync, constants, copyFileSync, existsSync, fsyncSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, watch, writeSync, type Dirent, type FSWatcher, type Stats } from 'node:fs';
+import { accessSync, chmodSync, closeSync, constants, copyFileSync, existsSync, fsyncSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, statSync, unlinkSync, watch, writeSync, type Dirent, type FSWatcher, type Stats } from 'node:fs';
 import { open, stat } from 'node:fs/promises';
 import { host } from './index';
 
@@ -68,6 +68,23 @@ export const hfs = {
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null;
       throw err;
+    }
+  },
+  /** At most `max` bytes from the start (or the end) of a file, as text; '' when it cannot be read. */
+  readPart(p: string, max: number, fromEnd = false): string {
+    let fd: number | null = null;
+    try {
+      const file = hp(p);
+      const size = statSync(file).size;
+      const len = Math.min(size, max);
+      const buf = Buffer.alloc(len);
+      fd = openSync(file, 'r');
+      readSync(fd, buf, 0, len, fromEnd ? size - len : 0);
+      return buf.toString('utf8');
+    } catch {
+      return '';
+    } finally {
+      if (fd !== null) closeSync(fd);
     }
   },
   /** Creates the folder and its parents. Throws on failure. */

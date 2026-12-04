@@ -11,6 +11,7 @@ import type { Services } from '../app/services';
 import { IpcRefused, type makeHandle } from '../ipc';
 import { registerJiraIpc } from '../jira/ipc';
 import { registerHookIpc } from '../hook/ipc';
+import { registerProjectsIpc } from '../projects/ipc';
 import { listRepos } from '../roots';
 import { isSafeExternalUrl } from '../security';
 import { registerSessionsIpc } from '../sessions/ipc';
@@ -145,4 +146,5 @@ export function registerIpc(handle: Handle, s: Services, quitting: () => boolean
   registerSessionsIpc(handle, s);
   registerViewsIpc(handle, s);
   registerHookIpc(handle, host);
+  registerProjectsIpc(handle, s);
 }
