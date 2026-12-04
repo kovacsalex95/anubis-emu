@@ -57,6 +57,53 @@ There is no CI for macOS and Windows: before a release run
 [.claude/docs/manual-test-checklist.md](.claude/docs/manual-test-checklist.md) on each. The reasons behind the less
 obvious rules, and the code conventions, are in [.claude/docs/decisions.md](.claude/docs/decisions.md).
 
+## Distributions: your own branded build
+
+A team can ship its own build of the app (its name, icon, defaults, a provider of its own and a preset META) from a
+separate repository that keeps this one as a git submodule, without changing its code. That repository holds a
+**distribution folder**, and the build is pointed at it:
+
+```sh
+ANUBIS_DISTRIBUTION=/abs/path/to/distribution pnpm dev        # or build, dist:linux, dist:dir, …
+```
+
+A relative path is taken from the folder the command runs in. Without the variable the build is this app as it is.
+The folder's `distribution.json` is checked at build time (an error names the field), and everything it names is
+staged into `out/distribution/`. [examples/distribution/](examples/distribution/) is a complete example:
+
+```json
+{
+  "name": "example-dev",
+  "title": "Example Dev",
+  "appId": "com.example.example-dev",
+  "description": "Example Co's terminal workspace for Claude Code sessions",
+  "icon": "icon.png",
+  "about": "Example Co's build of Anubis, with the team's defaults.",
+  "helpUrl": "https://example.com/dev-handbook",
+  "settings": { "workspaceRoots": ["~/dev"], "jiraSite": "your-site.atlassian.net", "autoEnter": true, "defaultPermissionMode": "auto" },
+  "providers": ["providers/hello"],
+  "meta": { "overlay": "meta" }
+}
+```
+
+| Field | What it changes |
+|---|---|
+| `name` (required) | Lower-case words and dashes. The package, product and executable name, the desktop entry's file and window class, and the name of every data folder: userData (`~/.config/<name>`), the hook's folder and the events log (`~/.local/share/<name>/hooks`, `~/.local/state/<name>/events`). The OS secret store keys the Jira token by it too, so keep it stable once people use the build. |
+| `title` | The name people see: window title, desktop entry, dialogs. Default `Anubis`. |
+| `appId`, `description` | The reverse-DNS id (macOS, Windows) and the desktop entry's comment. |
+| `icon` | A square PNG of 256 px or more (512 px or more is best), relative to the folder. |
+| `about`, `helpUrl` | A line and an `https` "Help" link in Settings → General → About. |
+| `settings` | Defaults for a **fresh profile**: `workspaceRoots` (absolute or `~/…`; only folders that exist are used, and with none the first-run dialog asks as usual), `jiraSite`, `autoEnter` ("Press Enter for me"), `defaultPermissionMode` (no bypass modes). A value already stored in the profile always wins, even an empty one. |
+| `providers` | Provider folders shipped inside the build. Settings → Integrations → Providers lists them as trusted ("ships with the app"); they are hashed again at each start, as an update replaces their files, are never made active on their own, and cannot be removed. They live in the app's read-only resources, so a bundled provider must not write its own folder. Linux and macOS only: on Windows the shells (in WSL) cannot reach the app's resources, and they are skipped. |
+| `meta.overlay` | A folder laid over the META template, in the template's own layout. It may only replace or add the template's **code** paths (`providers/meta/MANIFEST.code`), never `.meta-version` or data. Its `config.example.toml` presets every new install's `config.toml` (keep `jira_site = ""`, `workspace_roots = []` and `max_active_projects`: Install META… fills them in from its form). Install and Upgrade then use the overlaid template. |
+
+When `name` differs from `anubis-emu`, Install META… also writes `[paths] events_dir` into the new `config.toml`,
+since META's scripts look for this app's own events log by default. An instance installed by another build needs that
+line added by hand.
+
+Tests: `pnpm test` covers the parsing, staging and presets; `pnpm test:e2e:distribution` builds with the example and
+starts it (the plain `pnpm test:e2e` round builds without one).
+
 ## Using it: what to know
 
 - **A launch types a visible line, then presses Enter.** "New session", a launch card and Resume type the `claude …`

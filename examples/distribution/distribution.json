@@ -1,0 +1,17 @@
+{
+  "name": "example-dev",
+  "title": "Example Dev",
+  "appId": "com.example.example-dev",
+  "description": "Example Co's terminal workspace for Claude Code sessions",
+  "icon": "icon.png",
+  "about": "Example Co's build of Anubis, with the team's defaults.",
+  "helpUrl": "https://example.com/dev-handbook",
+  "settings": {
+    "workspaceRoots": ["~/dev"],
+    "jiraSite": "your-site.atlassian.net",
+    "autoEnter": true,
+    "defaultPermissionMode": "auto"
+  },
+  "providers": ["providers/hello"],
+  "meta": { "overlay": "meta" }
+}

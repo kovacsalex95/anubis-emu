@@ -1,0 +1,35 @@
+# META's settings, preset by Example Co's distribution (examples/distribution/meta/config.example.toml).
+# Install META… fills in jira_site, workspace_roots and max_active_projects from its form. config.toml is data:
+# an upgrade never touches it.
+
+[me]
+jira_site = ""             # e.g. "your-site.atlassian.net"; empty = no Jira links in prompts
+names = []                 # names a waiting_on entry may start with to mean you ("me", "you", "the user" always do)
+language = "en"            # the report's language; /report en always gives English
+
+[capacity]
+max_active_projects = 4    # project orchestrators at once (planning + running)
+max_attention_items = 5    # /next shows at most this many "needs you" items
+stale_wait_days = 14       # a wait older than this shows under "needs you" (chase or close)
+
+[report]
+report_every_days = 14
+default_since = "last-report"   # or an ISO date
+key_pattern = '\b(ABC-\d+)\b'   # the team's ticket keys in commit subjects
+
+[paths]
+workspace_roots = []       # absolute folders holding your repos, e.g. ["/home/you/dev"]
+plans_root = "~/.claude/plans"            # per-ticket plan folders (handoff-*.md files in them)
+claude_projects = "~/.claude/projects"    # transcript folders (names and times only, for the import)
+# events_dir = "~/.local/state/anubis-emu/events"   # Anubis's hook log (the default; macOS: ~/Library/Application Support/anubis-emu/events)
+
+[start]
+orchestrator_model = ""    # an orchestrator repo to name as the model for epics (absolute path), or empty
+
+[shared_resources]         # things two projects must not both mutate at once; extend freely
+staging = "the shared staging stack"
+ci = "a CI budget spent once per merge"
+
+[resource_kinds]           # block = mutable (a collision blocks); warn = budget (a collision warns)
+staging = "block"
+ci = "warn"

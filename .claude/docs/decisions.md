@@ -152,3 +152,19 @@ The page is trusted only because it is our own bundled file under a strict CSP w
 writes any bytes to a shell, which a terminal app must allow, so a compromised page could run commands whatever the
 launch API refuses. The launch validation protects against bad *external input* (launch files written by agents), not
 against a compromised page.
+
+## Distributions are configuration, not plugins
+
+A downstream build (its own name, icon, defaults, bundled providers, a preset META) is made from a folder of data
+given at build time (`ANUBIS_DISTRIBUTION`), never from code loaded at run time. The reasons: the security model
+stays whole (the page loads only our bundle, main runs only our code, providers stay outside programs behind trust
+and hashes); one schema (`src/shared/distribution.ts`) checks everything at build time; and a build without a
+distribution behaves exactly as the app did before, which the unit tests pin.
+
+- The resolved values are compiled in (`define`), not read from a file at start, so a packaged build cannot be
+  re-branded by editing its resources.
+- `name` drives every data folder. The hook recognises any handler in its own hooks folder, so an older build's
+  handler under another file name is replaced rather than doubled.
+- Bundled providers are trusted by the build (re-hashed at each start) but never made active on their own; the
+  user still chooses.
+- A META overlay may replace only the template's code paths; data paths and `.meta-version` stay the app's.

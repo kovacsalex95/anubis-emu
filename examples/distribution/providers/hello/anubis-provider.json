@@ -1,0 +1,10 @@
+{
+  "protocol": 1,
+  "name": "Hello",
+  "description": "An example bundled provider: two fixed projects, read only",
+  "commands": {
+    "snapshot": ["python3", "scripts/provider.py", "snapshot"],
+    "action": ["python3", "scripts/provider.py", "action"]
+  },
+  "capabilities": ["projects", "next"]
+}
