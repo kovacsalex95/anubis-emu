@@ -1,5 +1,5 @@
 import { useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react';
-import { Palette, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Palette, Pencil, Plus, Trash2, ListPlus } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import type { ShortcutId } from '../../../../shared/shortcuts';
 import { TitleSchema, type Workspace } from '../../../../shared/state';
@@ -43,6 +43,7 @@ export function workspaceMenu(ws: Workspace, onRename: () => void, anchor: () =>
       },
     },
     { label: 'Automatic name', checked: ws.titleAuto, testId: 'ws-auto', onSelect: () => st.setWorkspaceAuto(ws.id, !ws.titleAuto) },
+    { label: 'Projects, folders, Jira…', icon: ListPlus, testId: 'ws-items', onSelect: () => useUi.getState().openItems({ workspaceId: ws.id, section: 'projects' }) },
     'separator',
     { label: 'Delete workspace…', icon: Trash2, danger: true, disabled: st.workspaces.length <= 1, testId: 'ws-delete', onSelect: () => deleteWorkspaceAsked(ws.id) },
   ];

@@ -3,6 +3,7 @@ import { useUi } from '../ui';
 import { newShellWindow, newTabWithShell } from '../actions';
 import { Menu, SectionHeader } from '../components/ui';
 import { SessionsTree } from './sessions/SessionsTree';
+import { WorkspaceItemsPanel } from './sessions/WorkspaceItemsPanel';
 import { startReadyJobs } from './sessions/jobs';
 import { labelWithKey } from '../platform';
 
@@ -32,6 +33,7 @@ export function SessionsView() {
           <SquareTerminal size={14} aria-hidden /> Shell
         </button>
       </div>
+      <WorkspaceItemsPanel />
       <SessionsTree />
     </>
   );

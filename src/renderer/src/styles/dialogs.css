@@ -79,3 +79,11 @@
 .diff-add { color: var(--tone-green); }
 .diff-del { color: var(--tone-red); }
 .diff-ctx { color: var(--fg-3); }
+
+/* The workspace items picker. */
+.wi section { display: flex; flex-direction: column; gap: 6px; }
+.wi-list { display: flex; flex-direction: column; max-height: 180px; overflow-y: auto; }
+.form label.wi-row { flex-direction: row; align-items: center; gap: 8px; padding: 2px 0; }
+.wi-row .row-name, .wi-chosen .row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wi-chosen { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.wi-chosen li { display: flex; align-items: center; gap: 8px; font-size: var(--fs-2); }

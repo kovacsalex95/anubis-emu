@@ -6,7 +6,10 @@ export type ColorTarget = { kind: 'win' | 'tab' | 'workspace'; id: string; x: nu
 export type ConfirmAction = { label: string; danger?: boolean; run: () => void };
 export type ConfirmRequest = { title: string; body: string[]; actions: ConfirmAction[] };
 
-export type DialogKind = 'new-session' | 'settings' | 'palette' | 'project' | 'import' | 'provider-import';
+export type DialogKind = 'new-session' | 'settings' | 'palette' | 'project' | 'import' | 'provider-import' | 'workspace-items';
+
+/** The workspace items picker: which workspace, and the section it opens on. */
+export type ItemsTarget = { workspaceId: string; section: 'projects' | 'dirs' | 'jira' };
 
 /** Start's prefill for the New session dialog (repo, name, the project's tab). */
 export type NewSessionPrefill = { cwd: string | null; name: string; key: string };
@@ -26,6 +29,9 @@ type Ui = {
   openNewSession(prefill: NewSessionPrefill | null): void;
   projectDraft: ProjectDraft | null;
   openProject(d: ProjectDraft): void;
+  itemsTarget: ItemsTarget | null;
+  /** The picker for a workspace's projects, folders and Jira issues. */
+  openItems(t: ItemsTarget): void;
   /** The section Settings opens on. */
   settingsSection: SettingsSection;
   openSettings(section?: SettingsSection): void;
@@ -56,6 +62,8 @@ export const useUi = create<Ui>((set) => ({
   openNewSession: (newSessionPrefill) => set({ dialog: 'new-session', newSessionPrefill }),
   projectDraft: null,
   openProject: (projectDraft) => set({ dialog: 'project', projectDraft }),
+  itemsTarget: null,
+  openItems: (itemsTarget) => set({ dialog: 'workspace-items', itemsTarget }),
   settingsSection: 'general',
   openSettings: (section = 'general') => set({ dialog: 'settings', settingsSection: section }),
   colorTarget: null,

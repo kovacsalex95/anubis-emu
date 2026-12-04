@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent } from 'react';
 import { ChevronDown, Download, Plus } from 'lucide-react';
+import { addToWorkspaceMenu } from '../workspaceItems';
 import type { LaunchCard } from '../../../shared/meta';
 import {
   groupProjects,
@@ -210,8 +211,16 @@ function ProjectRow(props: RowProps) {
   const age = ageOf(p, now);
   const reassigned = isReassigned(p);
   const closed = p.status === 'done' || p.status === 'archived';
+  const addToWorkspace: MenuItem = {
+    label: 'Add to workspace…',
+    testId: 'project-add-to-workspace',
+    onSelect: () => {
+      const r = document.querySelector(`[data-testid="project"][data-key="${p.key}"]`)?.getBoundingClientRect();
+      addToWorkspaceMenu('projects', p.key, { x: (r?.right ?? 200) - 180, y: (r?.top ?? 60) + 24 });
+    },
+  };
   const menu: MenuItem[] = closed
-    ? []
+    ? [addToWorkspace]
     : [
         ...orchestratorMenu(ctx).map(
           (o, i): MenuItem => ({
@@ -223,6 +232,8 @@ function ProjectRow(props: RowProps) {
         ...(ctx.orchestrators.length > 0 ? (['separator'] as MenuItem[]) : []),
         ...(can.includes('newOrchestrator') ? [{ label: 'New orchestrator…', onSelect: () => (openDetail(), setLabelling(true)), testId: 'orch-new' } as MenuItem] : []),
         { label: 'New session (no orchestrator)…', onSelect: () => startRawSession(p), testId: 'orch-raw' },
+        'separator',
+        addToWorkspace,
       ];
   return (
     <div className="p-item" data-testid="project" data-key={p.key} data-source={p.source} data-status={p.status} data-reassigned={reassigned || undefined}>

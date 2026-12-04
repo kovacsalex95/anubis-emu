@@ -7,6 +7,7 @@ import { ResumeBanner } from './components/ResumeBanner';
 import { SHORTCUT_ACTIONS } from './commands';
 import { useUi } from './ui';
 import { NewSessionDialog } from './components/NewSessionDialog';
+import { WorkspaceItemsDialog } from './components/WorkspaceItemsDialog';
 import { SettingsDialog } from './components/SettingsDialog';
 import { FirstRunDialog } from './components/settings/FirstRunDialog';
 import { ImportDialog } from './components/projects/ImportDialog';
@@ -37,6 +38,9 @@ function EmptyWorkspace() {
         </button>
         <button className="btn" data-testid="ws-empty-session" onClick={() => useUi.getState().openDialog('new-session')}>
           New session
+        </button>
+        <button className="btn" data-testid="ws-empty-items" onClick={() => useUi.getState().openItems({ workspaceId: useAnubis.getState().activeWorkspaceId, section: 'projects' })}>
+          Add projects, folders, Jira…
         </button>
       </div>
     </div>
@@ -120,6 +124,7 @@ export function App() {
       {dialog === 'project' && <ProjectDialog />}
       {dialog === 'import' && <ImportDialog />}
       {dialog === 'provider-import' && <ProviderImportDialog />}
+      {dialog === 'workspace-items' && <WorkspaceItemsDialog />}
       {noRoots && <FirstRunDialog />}
       <ContextMenuHost />
       <ColorPopover />

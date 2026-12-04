@@ -9,6 +9,7 @@ import { resumableInTab, resumeAllInTab } from './resume';
 import { activeWorkspaceTabs, useAnubis } from './store';
 import { nthWorkspace, sortedWorkspaces, stepWorkspace } from '../../shared/workspaces';
 import { useUi } from './ui';
+import { removeItem } from './workspaceItems';
 
 /** Shows the next (or previous) tab of the shown workspace, in the order the Sessions tree shows them. */
 function cycleTab(step: 1 | -1): void {
@@ -104,6 +105,7 @@ export function commandList(): Command[] {
     { id: 'nextTab', label: 'Next tab', ...k('nextTab') },
     { id: 'prevTab', label: 'Previous tab', ...k('prevTab') },
     { id: 'newWorkspace', label: 'New workspace', run: () => void st.addWorkspace() },
+    { id: 'workspaceItems', label: 'Workspace: add projects, folders, Jira issues…', run: () => useUi.getState().openItems({ workspaceId: st.activeWorkspaceId, section: 'projects' }) },
     { id: 'nextWorkspace', label: 'Next workspace', ...k('nextWorkspace') },
     { id: 'prevWorkspace', label: 'Previous workspace', ...k('prevWorkspace') },
     { id: 'zoomIn', label: 'Terminal: zoom in', ...k('zoomIn') },
@@ -119,6 +121,13 @@ export function commandList(): Command[] {
     ...(i < 9 ? { hint: keyLabel(`workspace${i + 1}` as ShortcutId) } : {}),
     run: () => useAnubis.getState().switchWorkspace(w.id),
   }));
+  // Each item of the shown workspace can be removed from here (its tabs and sessions stay).
+  const shown = st.workspaces.find((w) => w.id === st.activeWorkspaceId);
+  const removals: Command[] = shown
+    ? (['projects', 'jira', 'dirs'] as const).flatMap((kind) =>
+        shown.items[kind].map((v) => ({ id: `remove-item:${kind}:${v}`, label: `Workspace: remove ${v}`, hint: shown.title, run: () => void removeItem(shown.id, kind, v) })),
+      )
+    : [];
   const wsTitle = new Map(st.workspaces.map((w) => [w.id, w.title]));
   const tabWs = new Map(st.tabs.map((t) => [t.id, t.workspaceId]));
   const many = st.workspaces.length > 1;
@@ -127,5 +136,5 @@ export function commandList(): Command[] {
     const ws = wsTitle.get(tabWs.get(w.tabId) ?? '');
     return { id: `focus:${w.id}`, label: `Focus: ${w.title}`, hint: many && ws ? `${ws} › ${tab ?? ''}` : tab, run: () => revealWindow(w.id) };
   });
-  return [...actions, ...workspaces, ...windows];
+  return [...actions, ...workspaces, ...removals, ...windows];
 }

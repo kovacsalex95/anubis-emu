@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { emptyItems, type Color, type ProjectsSettings, type Settings, type Tab, type TerminalSettings, type UiSettings, type Win, type Workspace } from '../../shared/state';
+import { emptyItems, type Color, type WorkspaceItems, type ProjectsSettings, type Settings, type Tab, type TerminalSettings, type UiSettings, type Win, type Workspace } from '../../shared/state';
 import { autoWorkspaceTitle, reorderWorkspaces, sortedWorkspaces, tabsOf } from '../../shared/workspaces';
 import type { StatusMap } from '../../shared/status';
 import { newId } from './ids';
@@ -34,7 +34,11 @@ type AnubisStore = {
   setStatuses(m: StatusMap): void;
 
   load(): Promise<void>;
-  addTab(title?: string, color?: Color, projectKey?: string): string;
+  /**
+   * A new tab, shown at once, in the shown workspace. `opts.workspaceId` makes it in another workspace (shown only when
+   * that one is shown and `opts.activate` is not false).
+   */
+  addTab(title?: string, color?: Color, projectKey?: string, opts?: { workspaceId?: string; activate?: boolean }): string;
   /** Closes the tab's windows (main ends their shells) and removes the tab. */
   closeTab(tabId: string): void;
   /** The user's rename: also stops automatic names for the tab (no-op when the title is unchanged). */
@@ -52,6 +56,10 @@ type AnubisStore = {
   setWorkspaceAuto(id: string, on: boolean): void;
   /** Removes the workspace, its tabs and their windows (main ends the shells). The last workspace stays. */
   deleteWorkspace(id: string): void;
+  /**
+   * Items main accepted (`workspaces.setItems`): stored, and the automatic name follows them.
+   */
+  applyWorkspaceItems(id: string, items: WorkspaceItems): void;
   /** Moves the workspace to `index` in the top bar. */
   moveWorkspace(id: string, index: number): void;
   /** Moves a tab (and its windows) to another workspace; the shown workspace stays. */
@@ -135,6 +143,12 @@ function withOptional<T extends object, K extends keyof T>(obj: T, key: K, value
   return (value === null || value === undefined ? rest : { ...rest, [key]: value }) as T;
 }
 
+/** A project's title by key, for workspace names (set by workspaceItems.ts, which knows the project list). */
+let projectTitle: (key: string) => string | undefined = () => undefined;
+export function setProjectTitleLookup(fn: (key: string) => string | undefined): void {
+  projectTitle = fn;
+}
+
 const TAB_COLORS: Color[] = ['blue', 'teal', 'green', 'yellow', 'orange', 'pink', 'purple', 'red'];
 
 /** `workspaces` with one workspace's `activeTabId` set. */
@@ -170,9 +184,11 @@ export const useAnubis = create<AnubisStore>((set, get) => ({
     return loading;
   },
 
-  addTab(title, color, projectKey) {
+  addTab(title, color, projectKey, opts = {}) {
     const id = newId('t');
     const n = get().tabs.length;
+    const workspaceId = opts.workspaceId && get().workspaces.some((w) => w.id === opts.workspaceId) ? opts.workspaceId : get().activeWorkspaceId;
+    const show = workspaceId === get().activeWorkspaceId && opts.activate !== false;
     const tab: Tab = {
       id,
       title: title ?? `Tab ${n + 1}`,
@@ -180,9 +196,14 @@ export const useAnubis = create<AnubisStore>((set, get) => ({
       titleAuto: title === undefined,
       color: color ?? TAB_COLORS[n % TAB_COLORS.length] ?? 'blue',
       ...(projectKey ? { projectKey } : {}),
-      workspaceId: get().activeWorkspaceId,
+      workspaceId,
     };
-    set((s) => ({ tabs: [...s.tabs, tab], activeTabId: id, workspaces: withWorkspaceTab(s.workspaces, s.activeWorkspaceId, id) }));
+    set((s) => {
+      const wsTab = s.workspaces.find((w) => w.id === workspaceId)?.activeTabId;
+      // A tab made in the background becomes its workspace's selected tab only when that workspace has none.
+      if (!show) return { tabs: [...s.tabs, tab], workspaces: wsTab ? s.workspaces : withWorkspaceTab(s.workspaces, workspaceId, id) };
+      return { tabs: [...s.tabs, tab], activeTabId: id, workspaces: withWorkspaceTab(s.workspaces, workspaceId, id) };
+    });
     schedulePersist();
     return id;
   },
@@ -245,7 +266,7 @@ export const useAnubis = create<AnubisStore>((set, get) => ({
   },
   setWorkspaceAuto(id, on) {
     set((s) => ({
-      workspaces: s.workspaces.map((w) => (w.id !== id ? w : on ? { ...w, titleAuto: true, title: autoWorkspaceTitle(w, s.workspaces) } : { ...w, titleAuto: false })),
+      workspaces: s.workspaces.map((w) => (w.id !== id ? w : on ? { ...w, titleAuto: true, title: autoWorkspaceTitle(w, s.workspaces, projectTitle) } : { ...w, titleAuto: false })),
     }));
     schedulePersist();
   },
@@ -268,6 +289,16 @@ export const useAnubis = create<AnubisStore>((set, get) => ({
       };
     });
     for (const w of gone) reportRefusal(window.anubis.windows.close(w.id));
+    schedulePersist();
+  },
+  applyWorkspaceItems(id, items) {
+    set((s) => ({
+      workspaces: s.workspaces.map((w) => {
+        if (w.id !== id) return w;
+        const next = { ...w, items };
+        return w.titleAuto ? { ...next, title: autoWorkspaceTitle(next, s.workspaces, projectTitle) } : next;
+      }),
+    }));
     schedulePersist();
   },
   moveWorkspace(id, index) {
