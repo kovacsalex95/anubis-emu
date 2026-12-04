@@ -10,16 +10,21 @@
 .tb-stat { display: inline-flex; align-items: center; gap: 4px; padding: 0 4px; color: var(--fg-3); }
 .tb-stat.needs { color: var(--tone-red); }
 .tb-stat .sd { width: 7px; height: 7px; }
-.tb-pop { position: fixed; z-index: 50; max-height: 60vh; overflow: auto; padding: 6px; background: var(--bg-pop); border-radius: var(--r-pop); box-shadow: var(--shadow-pop); }
+.tb-pop { position: fixed; z-index: 50; max-height: 60vh; overflow-x: hidden; overflow-y: auto; padding: 6px; background: var(--bg-pop); border-radius: var(--r-pop); box-shadow: var(--shadow-pop); }
 .tb-list { display: flex; flex-direction: column; gap: 1px; outline: none; }
 .tb-filter { margin-bottom: 4px; }
 .tb-tab { padding: 6px 8px 2px; color: var(--fg-3); font-size: var(--fs-label); text-transform: uppercase; letter-spacing: 0.04em; }
 .tb-item { display: flex; align-items: center; gap: 8px; min-height: 26px; padding: 2px 8px; border-radius: 4px; cursor: pointer; }
 .tb-item.active { background: var(--bg-active); }
-.tb-item-key { color: var(--fg-3); font-family: var(--font-mono); font-size: var(--fs-2); }
+.tb-item-key { flex: none; white-space: nowrap; color: var(--fg-3); font-family: var(--font-mono); font-size: var(--fs-2); }
 .tb-item-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); }
 .tb-item-why { color: var(--fg-3); font-size: var(--fs-label); white-space: nowrap; }
 .tb-item .sd { width: 7px; height: 7px; flex: none; }
+/* Next: key + title on the first line, the reason under them; nothing wraps or pushes the title out. */
+.tb-item.tb-next { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 1px 8px; padding: 5px 8px; }
+.tb-item.tb-next .tb-item-title { flex: none; }
+.tb-item.tb-next .tb-item-why { grid-column: 1 / -1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tb-needs { margin-right: 6px; color: var(--tone-red); font-weight: 600; }
 .sv-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 0 8px 8px; }
 .sv-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
 .btn.sm { height: 22px; padding: 0 8px; font-size: var(--fs-label); }

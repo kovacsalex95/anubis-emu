@@ -32,7 +32,7 @@ export function Toolbar() {
       </span>
       {tab?.projectKey && tab.projectKey !== tab.title && <span className="tb-key">{tab.projectKey}</span>}
       <span className="tb-grow" />
-      <Popover label="Next" testId="tb-next" trigger={<><ListChecks size={14} aria-hidden /> Next</>} title="What to do next">
+      <Popover label="Next" testId="tb-next" trigger={<><ListChecks size={14} aria-hidden /> Next</>} title="What to do next" width={440}>
         {(close) => <NextList close={close} />}
       </Popover>
       <Popover
@@ -121,16 +121,27 @@ function NextList({ close }: { close: () => void }) {
           key={it.id}
           role="option"
           aria-selected={i === nav.active}
-          className={i === nav.active ? 'tb-item active' : 'tb-item'}
+          className={i === nav.active ? 'tb-item tb-next active' : 'tb-item tb-next'}
+          title={it.reason}
           onMouseEnter={() => nav.setActive(i)}
           onClick={() => pick(i)}
           data-testid="next-item"
           data-kind={it.act.kind}
           data-key={it.key ?? undefined}
         >
+          {/* Two lines: key and title, then the reason ("needs you" as its own label), both cut with an ellipsis. */}
           {it.key && <span className="tb-item-key">{it.key}</span>}
           <span className="tb-item-title">{it.title}</span>
-          <span className="tb-item-why">{it.reason}</span>
+          <span className="tb-item-why">
+            {it.reason.startsWith('needs you') ? (
+              <>
+                <span className="tb-needs">needs you</span>
+                {it.reason.slice('needs you'.length).replace(/^:\s*/, '')}
+              </>
+            ) : (
+              it.reason
+            )}
+          </span>
         </div>
       ))}
       {note && <p className="v-note error">{note}</p>}
