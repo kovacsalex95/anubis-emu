@@ -189,6 +189,9 @@ which actions exist (`SourceCan`): what a source cannot do is hidden, never grey
   first orchestrator's window (resuming it when it has ended and can be resumed, else showing it), and with no such
   window asks its source, by status.
 - **Next.** A snapshot ranks by its own needs-you and priority; the built-in list by live windows, then the sprint.
+- **Park.** A snapshot project (META, a provider) offers Park only when it is reassigned, where it is the main action:
+  parking is the planner's call, and a button on every row invited parking by mistake. A built-in project, which has
+  no planner, offers Park whenever it is open.
 
 The collapsed-group setting keeps the built-in list's own ids (`builtin:<group>`), so a choice stored before stays.
 

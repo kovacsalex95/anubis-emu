@@ -129,9 +129,10 @@ test('a built-in and a provider project look the same; New orchestrator… on a 
     expect(await shape(theirs)).toEqual(ownShape);
     await theirs.locator('.p-row').click();
     const theirButtons = await theirs.locator('.p-detail .p-btns button').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-testid')));
-    // The same actions, minus what the fixture cannot do (archive) and what only the built-in store does.
-    expect(theirButtons).toEqual(ownButtons.filter((b) => !['project-archived', 'project-edit', 'project-delete'].includes(b!)));
-    expect(theirButtons).toEqual(['project-start', 'project-done', 'project-parked']);
+    // The same actions, minus what the fixture cannot do (archive), what only the built-in store does, and Park
+    // (a provider's project is parked only when it is reassigned).
+    expect(theirButtons).toEqual(ownButtons.filter((b) => !['project-parked', 'project-archived', 'project-edit', 'project-delete'].includes(b!)));
+    expect(theirButtons).toEqual(['project-start', 'project-done']);
 
     // A raw session, with no orchestrator and no round trip to the provider: New session as `<KEY> · main`.
     await theirs.locator('.p-row').hover();

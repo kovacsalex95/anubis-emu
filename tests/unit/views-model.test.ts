@@ -93,12 +93,12 @@ describe('actions by status', () => {
   const labels = (p: Project, orch: string | null = null) => acts(p, orch).map((a) => `${a.label}${a.primary ? '*' : ''}`);
 
   it('Start on candidate, ready and parked; Continue on planning, running, waiting; Focus with a window; closed: Archive a done one', () => {
-    expect(labels(proj('A-1', 'candidate'))).toEqual(['Start*', 'Done', 'Park', 'Archive']);
-    expect(labels(proj('A-1', 'planning'))).toEqual(['Continue*', 'Done', 'Park', 'Archive']);
+    expect(labels(proj('A-1', 'candidate'))).toEqual(['Start*', 'Done', 'Archive']);
+    expect(labels(proj('A-1', 'planning'))).toEqual(['Continue*', 'Done', 'Archive']);
     expect(labels(proj('A-1', 'parked'))).toEqual(['Start*', 'Done', 'Archive']);
-    expect(labels(proj('A-1', 'running'))).toEqual(['Continue*', 'Done', 'Park', 'Archive']);
-    expect(labels(proj('A-1', 'waiting'), 'w1')).toEqual(['Focus*', 'Done', 'Park', 'Archive']);
-    expect(labels(proj('A-1', 'ready'), 'w1')).toEqual(['Focus*', 'Done', 'Park', 'Archive']);
+    expect(labels(proj('A-1', 'running'))).toEqual(['Continue*', 'Done', 'Archive']);
+    expect(labels(proj('A-1', 'waiting'), 'w1')).toEqual(['Focus*', 'Done', 'Archive']);
+    expect(labels(proj('A-1', 'ready'), 'w1')).toEqual(['Focus*', 'Done', 'Archive']);
     expect(labels(proj('A-1', 'candidate'), 'w1')[0]).toBe('Start*'); // a candidate's old window is not its orchestrator
     expect(labels(proj('A-1', 'done'))).toEqual(['Archive']);
     expect(labels(proj('A-1', 'archived'))).toEqual([]);

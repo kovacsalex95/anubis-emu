@@ -303,8 +303,8 @@ function mainAction(p: Project, ctx: ProjectContext, can: ReadonlySet<SourceCan>
 
 /**
  * One main button per open row: **Focus** when the first orchestrator's window is live, else **Continue** or
- * **Start**; a reassigned project's main action is Park. Then Done, Park, Archive, Reopen, Edit, Delete, as far as
- * the source can. `by` names the source in the tooltips only.
+ * **Start**; a reassigned project's main action is Park. Then Done, Park (built-in only: a snapshot project is
+ * parked only when reassigned), Archive, Reopen, Edit, Delete, as far as the source can. `by` names the source in the tooltips only.
  */
 export function projectActions(p: Project, ctx: ProjectContext, canList: readonly SourceCan[], by = 'META'): ProjectAction[] {
   const can = new Set(canList);
@@ -322,7 +322,8 @@ export function projectActions(p: Project, ctx: ProjectContext, canList: readonl
     const main = mainAction(p, ctx, can, by);
     if (main) out.push({ ...main, primary: !reassigned || !can.has('park') });
     if (can.has('done')) out.push(close('done', 'Done'));
-    if (p.status !== 'parked' && can.has('park') && !out.some((a) => a.id === 'parked')) out.push(close('parked', 'Park'));
+    // A snapshot project (META, a provider) offers Park only when reassigned (above); a built-in one whenever open.
+    if (p.source === 'builtin' && p.status !== 'parked' && can.has('park')) out.push(close('parked', 'Park'));
     if (can.has('archive')) out.push(close('archived', 'Archive'));
     if (p.status === 'parked' && can.has('reopen')) out.push({ id: 'active', label: 'Reopen', primary: false, title: `Make ${p.key} active again` });
   } else {

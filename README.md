@@ -123,7 +123,8 @@ starts it (the plain `pnpm test:e2e` round builds without one).
 - **One kind of project.** Whatever fills the Projects view (the active provider, a META folder, or the app's own
   list), every project looks and behaves the same: a key (a Jira key, or `NOJIRA-<slug>`), its repositories, one or
   more orchestrators, the same groups and the same row. Only the actions its source cannot do are left out (Edit and
-  Delete are the built-in list's; Park, Archive and the rest follow a provider's capabilities).
+  Delete are the built-in list's; Park, Archive and the rest follow a provider's capabilities). A META or provider
+  project offers Park only when it is reassigned (assigned to someone else in Jira); a built-in one whenever open.
 - **Several orchestrators.** `<KEY> · orch` is a project's first orchestrator; more are `<KEY> · orch <label>`, the
   label a short word or number (`api`, `frontend`, `2`). The main button (Focus, Continue, Start) targets the first;
   the small menu beside it lists them all and offers **New orchestrator…**, which asks for the label and starts it like
