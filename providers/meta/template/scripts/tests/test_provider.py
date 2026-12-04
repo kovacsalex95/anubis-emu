@@ -189,6 +189,7 @@ def test_provider_snapshot_shape(cfg, meta_root, add_project, tmp_path):
     assert p1 == {"key": "ABC-1", "title": "title ABC-1", "status": "running", "since": "2026-12-01", "priority": 1,
                   "nextStep": "milestone 2", "waitingOn": ["QA"], "needsYou": None, "assignee": None,
                   "docs": str(tmp_path / "dev" / "back"), "orchestratorSession": "ABC-1 · orch",
+                  "orchestratorSessions": ["ABC-1 · orch"],
                   "repos": [str((tmp_path / "dev" / "back").resolve())]}
     assert by["ABC-2"]["canStart"] == "block" and "same checkout" in by["ABC-2"]["canStartReasons"][0]
     assert "canStart" not in by["ABC-3"]                      # unknown: plan first, never "ok"

@@ -9,7 +9,8 @@ Claude.
 
 Plain actions (add, done, park, archive, the lists) change files here through scripts/meta.py and commit them by
 path. Actions that need Claude (start, continue, newProject's start) answer `type` with `/start <KEY>`: Anubis
-types it into the planner session (the session named in anubis-provider.json).
+types it into the planner session (the session named in anubis-provider.json). `start` with `args.label` asks for a
+further orchestrator: `/start <KEY> <label>`.
 """
 
 from __future__ import annotations
@@ -57,7 +58,7 @@ def project_out(cfg: ml.Config, key: str, p: dict, verdict: dict | None) -> dict
         if path.is_absolute() and path.is_dir():
             repos.append(str(path.resolve()))
     docs = _text(p.get("docs"))
-    sess = _text(p.get("orchestrator_session"))
+    orchs = [s for s in ml.orchestrator_sessions(p) if NAME_RE.fullmatch(s)]
     out = {
         "key": key,
         "title": _text(p.get("title")) or "",
@@ -69,7 +70,9 @@ def project_out(cfg: ml.Config, key: str, p: dict, verdict: dict | None) -> dict
         "needsYou": _text(p.get("needs_you")),
         "assignee": _text(p.get("assignee")),
         "docs": docs if docs and docs.startswith("/") else None,
-        "orchestratorSession": sess if sess and NAME_RE.fullmatch(sess) else None,
+        # the list (protocol 1, additive), and the first one as the older single field
+        "orchestratorSessions": orchs,
+        "orchestratorSession": orchs[0] if orchs else None,
         "repos": list(dict.fromkeys(repos)),
     }
     if isinstance(p.get("reassigned"), bool):
@@ -118,6 +121,15 @@ def checked_key(raw: str) -> str:
     if not meta.KEY_RE.fullmatch(key):
         raise Refused(f"not a project key: {raw!r}")
     return key
+
+
+def start_line(key: str, label: str | None) -> str:
+    """`/start KEY`, or `/start KEY LABEL` for a further orchestrator (`KEY · orch LABEL`)."""
+    if label is None:
+        return f"/start {key}"
+    if not ml.ORCH_LABEL_RE.fullmatch(label):
+        raise Refused("label: a short word or number, ^[a-z0-9-]{1,20}$ (api, frontend, 2)")
+    return f"/start {key} {label}"
 
 
 def _arg(req: dict, name: str) -> str | None:
@@ -391,7 +403,7 @@ def run_action(cfg: ml.Config, req: dict) -> dict:
     a = req["action"]
     try:
         if a in ("start", "continue"):
-            return {"kind": "type", "line": f"/start {_key(req)}"}
+            return {"kind": "type", "line": start_line(_key(req), _arg(req, "label"))}
         if a == "add":
             return act_add(cfg, req)
         if a in CLOSE_FOR:

@@ -10,7 +10,10 @@ always have the same shape.
                                          the file changes of /close: status (+ since), waiting_on emptied (kept for
                                          parked), a note, a journal line, the registry; --commit as for add
     meta.py set KEY field=value …      value: JSON if it parses (["a","b"], 3, true), else text; since=today
-                                         touches.repos=[…] for the [touches] table; setting status also sets since
+                                         touches.repos=[…] for the [touches] table; setting status also sets since;
+                                         orchestrator_session="…" replaces the first (main) orchestrator session
+    meta.py add-orch KEY LABEL          record a further orchestrator, "KEY · orch LABEL" (/start KEY LABEL);
+                                         a project with none gets "KEY · orch" first
     meta.py note KEY "text"             prepend "- <today> · text" to projects/KEY/notes.md
     meta.py journal KIND "text"         append "- HH:MM · KIND · text" to journal/<today>.md
     meta.py ack-inbox KEY=N …           mark the first N inbox lines of KEY as read (N = inbox_total from snapshot)
@@ -61,7 +64,7 @@ def cmd_new(cfg, a) -> str:
         raise SystemExit(f"unknown status {a.status}")
     proj = {"key": key, "title": a.title, "jira": a.jira or ([key] if not key.startswith("NOJIRA-") else []),
             "status": a.status, "since": ml.now().date(), "size": a.size or "", "docs": "",
-            "orchestrator_session": "", "waiting_on": [], "next_step": "", "priority": 0,
+            "orchestrator_sessions": [], "waiting_on": [], "next_step": "", "priority": 0,
             "touches": {"repos": [], "branches": [], "resources": [], "people": []}}
     ml.write_project(cfg, proj)
     notes = cfg.projects_dir / key / "notes.md"
@@ -164,6 +167,14 @@ def cmd_set(cfg, a) -> str:
             raise SystemExit(f"unknown status {val}")
         if field.startswith("touches."):
             proj.setdefault("touches", {})[field.split(".", 1)[1]] = val
+        elif field == "orchestrator_session":     # the older single field: the main orchestrator, first in the list
+            name = str(val).strip()
+            rest = [s for s in proj["orchestrator_sessions"][1:] if s != name]
+            proj["orchestrator_sessions"] = ([name] if name else []) + rest
+        elif field == "orchestrator_sessions":
+            if not isinstance(val, list) or not all(isinstance(s, str) for s in val):
+                raise SystemExit('orchestrator_sessions: a JSON list of session names, ["KEY · orch", …]')
+            proj[field] = [s for i, s in enumerate(val) if s.strip() and s not in val[:i]]
         else:
             proj[field] = val
         changed.append(field)
@@ -171,6 +182,23 @@ def cmd_set(cfg, a) -> str:
         proj["since"] = ml.now().date()
     ml.write_project(cfg, proj)
     return f"{key}: set {', '.join(changed)}"
+
+
+def cmd_add_orch(cfg, a) -> str:
+    key = valid_key(a.key)
+    path = cfg.projects_dir / key / "project.toml"
+    if not path.is_file():
+        raise SystemExit(f"no project {key}")
+    if not ml.ORCH_LABEL_RE.fullmatch(a.label):
+        raise SystemExit("label: a short word or number, ^[a-z0-9-]{1,20}$ (api, frontend, 2)")
+    proj = ml.load_project(path)
+    names = proj["orchestrator_sessions"] or [ml.orch_session_name(key)]
+    name = ml.orch_session_name(key, a.label)
+    if name in names:
+        return f"{key}: {name} already recorded"
+    proj["orchestrator_sessions"] = names + [name]
+    ml.write_project(cfg, proj)
+    return f"{key}: orchestrators {', '.join(proj['orchestrator_sessions'])}"
 
 
 def cmd_note(cfg, a) -> str:
@@ -314,6 +342,7 @@ def main(argv=None) -> int:
     p = sub.add_parser("close"); p.add_argument("key"); p.add_argument("status"); p.add_argument("--reason")
     p.add_argument("--commit", action="store_true"); p.set_defaults(fn=cmd_close)
     p = sub.add_parser("set"); p.add_argument("key"); p.add_argument("pairs", nargs="+"); p.set_defaults(fn=cmd_set)
+    p = sub.add_parser("add-orch"); p.add_argument("key"); p.add_argument("label"); p.set_defaults(fn=cmd_add_orch)
     p = sub.add_parser("note"); p.add_argument("key"); p.add_argument("text"); p.set_defaults(fn=cmd_note)
     p = sub.add_parser("journal"); p.add_argument("kind"); p.add_argument("text"); p.set_defaults(fn=cmd_journal)
     p = sub.add_parser("ack-inbox"); p.add_argument("pairs", nargs="+"); p.set_defaults(fn=cmd_ack)

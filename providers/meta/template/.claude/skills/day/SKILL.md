@@ -64,7 +64,7 @@ assigned to someone else; `jira_done: true` = it is Done in Jira while META stil
   handoffs not consumed (`handoff.consumed == false`) for
   projects not done, parked or archived.
 - **Running:** each project in `planning`, `running` or `waiting`, one line: key, status, session (live name, or
-  "not live: <orchestrator_session>"; "(by cwd)" when mapped by cwd), next step. Also: live sessions that map to no
+  "not live: <orchestrator_sessions>"; "(by cwd)" when mapped by cwd), next step. Also: live sessions that map to no
   project, as one line.
 - **Jira:** the candidates from step 2 (key, summary, status), or the blocked line.
 - **Can start now:** candidates and ready projects in `priorities.md` order (unranked after), **leaving out any
