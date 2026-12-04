@@ -1,5 +1,5 @@
 import type { WorkspaceItems } from '../../shared/state';
-import { projectTabsPlan, withItem, type ItemKind } from '../../shared/workspaceItems';
+import { followTabsPlan, orchestratorsGained, projectTabsPlan, withItem, type ItemKind } from '../../shared/workspaceItems';
 import { sortedWorkspaces } from '../../shared/workspaces';
 import type { MenuItem } from './components/ui/Menu';
 import { useMetaView } from './meta';
@@ -76,8 +76,58 @@ export function openProjectTabs(workspaceId: string, key: string): void {
     useAnubis.getState().moveTabToWorkspace(tabId, workspaceId);
     ids.push(tabId);
   }
-  for (const t of plan.create) ids.push(useAnubis.getState().addTab(t.title, undefined, t.projectKey, { workspaceId, activate: false }));
+  for (const t of plan.create) {
+    ids.push(useAnubis.getState().addTab(t.title, undefined, t.projectKey, { workspaceId, activate: false, ...(t.orchestrator ? { orchestrator: t.orchestrator } : {}) }));
+  }
   if (ids[0] && useAnubis.getState().activeWorkspaceId === workspaceId) useAnubis.getState().setActiveTab(ids[0]);
+}
+
+/* ---- Following new orchestrators ---- */
+
+/** Every orchestrator seen so far per project key (this page's run only: a restart starts from what it finds). */
+let seenOrchestrators = new Map<string, string[]>();
+
+/** Whether the project source has answered once: before that, its list is not the starting point. */
+function sourceLoaded(): boolean {
+  const mode = projectsMode(useAnubis.getState().settings);
+  if (mode === 'builtin') return useProjects.getState().loaded;
+  return useMetaView.getState().view !== null;
+}
+
+/**
+ * A project's orchestrator list grew (its source reported one more, or a window named after one appeared): every
+ * workspace listing the project gets the new orchestrator's tab (decisions.md "Workspaces follow new
+ * orchestrators"). Never a tab twice; never a tab moved or closed. Exported for the tests.
+ */
+export function followOrchestrators(): void {
+  if (!useAnubis.getState().loaded || !sourceLoaded()) return;
+  const projects = allProjects().map((p) => ({ key: p.key, orchestrators: p.orchestrators.map((o) => o.sessionName) }));
+  const { gained, seen } = orchestratorsGained(seenOrchestrators, projects);
+  seenOrchestrators = seen;
+  for (const g of gained) {
+    for (const ws of useAnubis.getState().workspaces) {
+      if (!ws.items.projects.includes(g.key)) continue;
+      const st = useAnubis.getState();
+      const plan = followTabsPlan({ key: g.key, added: g.names, workspaceId: ws.id, tabs: st.tabs, windows: st.windows });
+      for (const c of plan.claim) st.setTabOrchestrator(c.tabId, c.orchestrator);
+      for (const t of plan.create) st.addTab(t.title, undefined, t.projectKey, { workspaceId: ws.id, activate: false, orchestrator: t.orchestrator });
+    }
+  }
+}
+
+/** Watches the project sources and the windows; returns the stop function. */
+export function startFollowingOrchestrators(): () => void {
+  let last: unknown[] = [];
+  const check = () => {
+    const st = useAnubis.getState();
+    const now = [st.windows, st.settings, st.loaded, useMetaView.getState().view, useProjects.getState().list, useProjects.getState().loaded];
+    if (now.length === last.length && now.every((v, i) => v === last[i])) return;
+    last = now;
+    followOrchestrators();
+  };
+  const offs = [useAnubis.subscribe(check), useMetaView.subscribe(check), useProjects.subscribe(check)];
+  check();
+  return () => offs.forEach((off) => off());
 }
 
 /**

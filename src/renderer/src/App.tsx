@@ -23,6 +23,7 @@ import { ActivityBar } from './components/shell/ActivityBar';
 import { Sidebar } from './components/shell/Sidebar';
 import { StatusBar } from './components/shell/StatusBar';
 import { startMetaPolling } from './meta';
+import { startFollowingOrchestrators } from './workspaceItems';
 import { startJiraPolling } from './jira';
 import { shortcutOf } from './platform';
 import { applyTerminalSettings } from './terminals';
@@ -68,6 +69,7 @@ export function App() {
     const stopProjects = startProjectsSync();
     const stopProviders = startProviders();
     const stopAutoNames = startAutoNames();
+    const stopFollow = startFollowingOrchestrators();
     // App shortcuts (src/shared/shortcuts.ts). A focused terminal swallows the same keys (terminals.ts), so none
     // reaches the shell. Copy, paste and find belong to the focused terminal or input and are not handled here.
     const onKey = (e: KeyboardEvent) => {
@@ -91,6 +93,7 @@ export function App() {
       stopProjects();
       stopProviders();
       stopAutoNames();
+      stopFollow();
       window.removeEventListener('keydown', onKey, true);
       offTerminal();
     };

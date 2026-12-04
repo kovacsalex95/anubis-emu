@@ -6,6 +6,9 @@ import {
   jqlText,
   normalizeDir,
   parseJiraRef,
+  followTabsPlan,
+  orchestratorsGained,
+  orchestratorTarget,
   projectTabsPlan,
   searchJqls,
   withItem,
@@ -163,7 +166,11 @@ describe('the tabs a project opens', () => {
       windows: [claude('t-a', 'ABC-1 · orch'), claude('t-b', 'ABC-1 · orch api')],
       listedIn: (ws) => ws === 'ws-shared',
     });
-    expect(plan).toEqual({ move: ['t-a'], create: [{ title: 'ABC-1 · orch api', projectKey: 'ABC-1' }, { title: 'ABC-1 · orch web', projectKey: 'ABC-1' }] });
+    expect(plan).toEqual({ move: ['t-a'], create: [
+        { title: 'ABC-1 · orch api', projectKey: 'ABC-1', orchestrator: 'ABC-1 · orch api' },
+        { title: 'ABC-1 · orch web', projectKey: 'ABC-1', orchestrator: 'ABC-1 · orch web' },
+      ],
+    });
   });
   it('makes nothing for an orchestrator already here, or a placeholder already made', () => {
     const plan = projectTabsPlan({
@@ -181,5 +188,84 @@ describe('the tabs a project opens', () => {
     expect(plan).toEqual({ move: [], create: [{ title: 'NOJIRA-side-tool', projectKey: 'NOJIRA-side-tool' }] });
     const again = projectTabsPlan({ key: 'NOJIRA-side-tool', orchestrators: [], workspaceId: 'ws-1', tabs: [...tabs, { id: 't-e', title: 'NOJIRA-side-tool', projectKey: 'NOJIRA-side-tool', workspaceId: 'ws-1' }], windows: [], listedIn: () => false });
     expect(again.create).toEqual([]);
+  });
+});
+
+describe('a workspace follows new orchestrators', () => {
+  const claude = (tabId: string, name: string) => ({ tabId, claude: { name } as never });
+  const tabs = [
+    { id: 't-1', title: 'ABC-1 · orch', projectKey: 'ABC-1', orchestrator: 'ABC-1 · orch', workspaceId: 'ws-1' },
+    { id: 't-2', title: 'renamed by hand', projectKey: 'ABC-1', orchestrator: 'ABC-1 · orch api', workspaceId: 'ws-1' },
+    { id: 't-3', title: 'loose', workspaceId: 'ws-1' },
+    { id: 't-4', title: 'ABC-1 · orch', projectKey: 'ABC-1', orchestrator: 'ABC-1 · orch', workspaceId: 'ws-2' },
+  ];
+
+  it('gains nothing on first sight, then only the new names, once', () => {
+    const first = orchestratorsGained(new Map(), [{ key: 'ABC-1', orchestrators: ['ABC-1 · orch'] }]);
+    expect(first.gained).toEqual([]);
+    const second = orchestratorsGained(first.seen, [
+      { key: 'ABC-1', orchestrators: ['ABC-1 · orch', 'ABC-1 · orch web', 'ABC-1 · orch web'] },
+      { key: 'ABC-2', orchestrators: ['ABC-2 · orch'] },
+    ]);
+    expect(second.gained).toEqual([{ key: 'ABC-1', names: ['ABC-1 · orch web'] }]);
+    // Gone and back again (a window closed, then reopened) is not new.
+    const gone = orchestratorsGained(second.seen, [{ key: 'ABC-1', orchestrators: ['ABC-1 · orch'] }]);
+    expect(gone.gained).toEqual([]);
+    expect(orchestratorsGained(gone.seen, [{ key: 'ABC-1', orchestrators: ['ABC-1 · orch', 'ABC-1 · orch web'] }]).gained).toEqual([]);
+    // The input map is not changed.
+    expect(first.seen.get('ABC-1')).toEqual(['ABC-1 · orch']);
+  });
+
+  it('makes a tab named after a new orchestrator, unless one holds it or was made for it', () => {
+    const plan = followTabsPlan({
+      key: 'ABC-1',
+      added: ['ABC-1 · orch api', 'ABC-1 · orch web', 'ABC-1 · orch db', 'ABC-1 · orch web'],
+      workspaceId: 'ws-1',
+      tabs,
+      windows: [claude('t-3', 'ABC-1 · orch db')],
+    });
+    // api: made for it (renamed since); db: its window is in a tab here; web: new.
+    expect(plan).toEqual({ claim: [], create: [{ title: 'ABC-1 · orch web', projectKey: 'ABC-1', orchestrator: 'ABC-1 · orch web' }] });
+    // The same tab in another workspace does not count.
+    expect(followTabsPlan({ key: 'ABC-1', added: ['ABC-1 · orch api'], workspaceId: 'ws-2', tabs, windows: [] }).create).toHaveLength(1);
+  });
+
+  it('an older tab without the field counts by its title', () => {
+    const old = [{ id: 't-9', title: 'ABC-1 · orch web', projectKey: 'ABC-1', workspaceId: 'ws-1' }];
+    expect(followTabsPlan({ key: 'ABC-1', added: ['ABC-1 · orch web'], workspaceId: 'ws-1', tabs: old, windows: [] }).create).toEqual([]);
+  });
+
+  it('the first orchestrator takes over the tab made for a project that had none', () => {
+    const ph = [{ id: 't-k', title: 'NOJIRA-side-tool', projectKey: 'NOJIRA-side-tool', workspaceId: 'ws-1' }];
+    const plan = followTabsPlan({ key: 'NOJIRA-side-tool', added: ['NOJIRA-side-tool · orch', 'NOJIRA-side-tool · orch api'], workspaceId: 'ws-1', tabs: ph, windows: [] });
+    expect(plan).toEqual({
+      claim: [{ tabId: 't-k', orchestrator: 'NOJIRA-side-tool · orch' }],
+      create: [{ title: 'NOJIRA-side-tool · orch api', projectKey: 'NOJIRA-side-tool', orchestrator: 'NOJIRA-side-tool · orch api' }],
+    });
+    // A placeholder that already has a window is not taken over.
+    expect(followTabsPlan({ key: 'NOJIRA-side-tool', added: ['NOJIRA-side-tool · orch'], workspaceId: 'ws-1', tabs: ph, windows: [{ tabId: 't-k' }] }).claim).toEqual([]);
+  });
+
+  it('a window opens in its tab in the shown workspace, else the first one listing the project, else nowhere special', () => {
+    const ws = (id: string, projects: string[], order?: number) => ({ id, items: { projects, dirs: [], jira: [] }, ...(order !== undefined ? { order } : {}) });
+    const workspaces = [ws('ws-1', ['ABC-1'], 1), ws('ws-2', ['ABC-1'], 0), ws('ws-3', [])];
+    const base = { key: 'ABC-1', tabs, windows: [], workspaces };
+    expect(orchestratorTarget({ ...base, name: 'ABC-1 · orch api', activeWorkspaceId: 'ws-1' })).toEqual({ kind: 'tab', tabId: 't-2' });
+    // ws-3 is shown but does not list it: the first in the bar's order (ws-2) that does.
+    expect(orchestratorTarget({ ...base, name: 'ABC-1 · orch', activeWorkspaceId: 'ws-3' })).toEqual({ kind: 'tab', tabId: 't-4' });
+    expect(orchestratorTarget({ ...base, name: 'ABC-1 · orch web', activeWorkspaceId: 'ws-1' })).toEqual({
+      kind: 'create',
+      workspaceId: 'ws-1',
+      title: 'ABC-1 · orch web',
+      projectKey: 'ABC-1',
+      orchestrator: 'ABC-1 · orch web',
+    });
+    expect(orchestratorTarget({ ...base, key: 'ABC-2', name: 'ABC-2 · orch', activeWorkspaceId: 'ws-1' })).toBeNull();
+    const ph = [{ id: 't-k', title: 'ABC-2', projectKey: 'ABC-2', workspaceId: 'ws-3' }];
+    expect(orchestratorTarget({ key: 'ABC-2', name: 'ABC-2 · orch', activeWorkspaceId: null, tabs: ph, windows: [], workspaces: [ws('ws-3', ['ABC-2'])] })).toEqual({
+      kind: 'claim',
+      tabId: 't-k',
+      orchestrator: 'ABC-2 · orch',
+    });
   });
 });

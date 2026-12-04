@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { ISSUE_KEY_RE } from './jira';
 import { KEY_RE } from './meta';
 import { posixAbsPath } from './paths';
-import type { Tab, Win, WorkspaceItems } from './state';
+import type { Tab, Win, Workspace, WorkspaceItems } from './state';
 
 /**
  * A workspace's items: the projects, folders and Jira issues it holds (decisions.md "Workspace items"). Pure: the
@@ -179,8 +179,118 @@ export type ProjectTabsPlan = {
   /** Tabs from another workspace that holds the project's orchestrator and no longer lists the project. */
   move: string[];
   /** New tabs (named after the orchestrator, or the key when it has none), which show the project's main button. */
-  create: { title: string; projectKey: string }[];
+  create: { title: string; projectKey: string; orchestrator?: string }[];
 };
+
+type TabLike = Pick<Tab, 'id' | 'title' | 'projectKey' | 'workspaceId' | 'orchestrator'>;
+type WinLike = Pick<Win, 'tabId' | 'claude'>;
+
+/** Whether a tab was made for orchestrator `name` of `key` (an older tab without the field: by its title). */
+function meantFor(t: TabLike, key: string, name: string): boolean {
+  return t.projectKey === key && (t.orchestrator === name || (t.orchestrator === undefined && t.title === name));
+}
+
+/**
+ * The tab of orchestrator `name` (of project `key`) in a workspace: the one holding its window, else the one made for
+ * it. Null when it has none there.
+ */
+export function orchestratorTabIn(input: { key: string; name: string; workspaceId: string; tabs: readonly TabLike[]; windows: readonly WinLike[] }): string | null {
+  const here = input.tabs.filter((t) => t.workspaceId === input.workspaceId);
+  const holding = new Set(input.windows.filter((w) => w.claude?.name === input.name).map((w) => w.tabId));
+  return (here.find((t) => holding.has(t.id)) ?? here.find((t) => meantFor(t, input.key, input.name)))?.id ?? null;
+}
+
+/**
+ * A tab a workspace made for a project that had no orchestrator yet (named after its key, made for none, no window):
+ * the project's first orchestrator takes it over instead of getting a second tab.
+ */
+function keyPlaceholderIn(key: string, workspaceId: string, tabs: readonly TabLike[], windows: readonly WinLike[], taken: ReadonlySet<string>): string | null {
+  const used = new Set(windows.map((w) => w.tabId));
+  return tabs.find((t) => t.workspaceId === workspaceId && t.projectKey === key && t.orchestrator === undefined && t.title === key && !used.has(t.id) && !taken.has(t.id))?.id ?? null;
+}
+
+/** What a project's new orchestrators do to one workspace's tabs: placeholder tabs taken over, and new tabs. */
+export type FollowPlan = {
+  claim: { tabId: string; orchestrator: string }[];
+  create: { title: string; projectKey: string; orchestrator: string }[];
+};
+
+/**
+ * A workspace that lists a project follows its new orchestrators (decisions.md "Workspaces follow new
+ * orchestrators"): each gets the tab `projectTabsPlan` would have made, named after it, unless the workspace already
+ * has a tab holding it or made for it. A tab made for the key while the project had no orchestrator is taken over by
+ * the first. Tabs are only ever made here, never moved or closed.
+ */
+export function followTabsPlan(input: { key: string; added: readonly string[]; workspaceId: string; tabs: readonly TabLike[]; windows: readonly WinLike[] }): FollowPlan {
+  const plan: FollowPlan = { claim: [], create: [] };
+  const taken = new Set<string>();
+  for (const name of unique(input.added)) {
+    if (orchestratorTabIn({ ...input, name })) continue;
+    const ph = keyPlaceholderIn(input.key, input.workspaceId, input.tabs, input.windows, taken);
+    if (ph) {
+      taken.add(ph);
+      plan.claim.push({ tabId: ph, orchestrator: name });
+    } else plan.create.push({ title: name.slice(0, 60), projectKey: input.key, orchestrator: name });
+  }
+  return plan;
+}
+
+/**
+ * The orchestrators each project gained since `seen` (key → every orchestrator seen so far). A project seen for the
+ * first time gains none: its list is the starting point, so a restart (or the first snapshot) follows nothing. An
+ * orchestrator that leaves the list and comes back is not new.
+ */
+export function orchestratorsGained(
+  seen: ReadonlyMap<string, readonly string[]>,
+  projects: readonly { key: string; orchestrators: readonly string[] }[],
+): { gained: { key: string; names: string[] }[]; seen: Map<string, string[]> } {
+  const next = new Map<string, string[]>([...seen].map(([k, v]) => [k, [...v]]));
+  const gained: { key: string; names: string[] }[] = [];
+  for (const p of projects) {
+    const before = next.get(p.key);
+    if (!before) {
+      next.set(p.key, unique(p.orchestrators));
+      continue;
+    }
+    const names = unique(p.orchestrators.filter((n) => !before.includes(n)));
+    if (names.length === 0) continue;
+    gained.push({ key: p.key, names });
+    next.set(p.key, [...before, ...names]);
+  }
+  return { gained, seen: next };
+}
+
+/** Where an orchestrator's new window goes: an existing tab, a placeholder to take over, or a tab to make. */
+export type OrchestratorTarget =
+  | { kind: 'tab'; tabId: string }
+  | { kind: 'claim'; tabId: string; orchestrator: string }
+  | { kind: 'create'; workspaceId: string; title: string; projectKey: string; orchestrator: string };
+
+/**
+ * Where a window of orchestrator `name` (of project `key`) opens (decisions.md "Workspaces follow new orchestrators"):
+ * its tab in the shown workspace when that lists the project, else in the first workspace that does (made there when
+ * missing). Null when no workspace lists the project: the caller then does what it did before.
+ */
+export function orchestratorTarget(input: {
+  key: string;
+  name: string;
+  activeWorkspaceId: string | null;
+  workspaces: readonly Pick<Workspace, 'id' | 'order' | 'items'>[];
+  tabs: readonly TabLike[];
+  windows: readonly WinLike[];
+}): OrchestratorTarget | null {
+  const lists = (w: Pick<Workspace, 'items'>) => w.items.projects.includes(input.key);
+  const shown = input.workspaces.find((w) => w.id === input.activeWorkspaceId);
+  // The bar's order (`sortedWorkspaces`, inlined: workspaces.ts imports this file).
+  const inOrder = input.workspaces.map((w, i) => ({ w, k: w.order ?? i })).sort((a, b) => a.k - b.k).map((x) => x.w);
+  const ws = shown && lists(shown) ? shown : inOrder.find(lists);
+  if (!ws) return null;
+  const tabId = orchestratorTabIn({ ...input, workspaceId: ws.id });
+  if (tabId) return { kind: 'tab', tabId };
+  const ph = keyPlaceholderIn(input.key, ws.id, input.tabs, input.windows, new Set());
+  if (ph) return { kind: 'claim', tabId: ph, orchestrator: input.name };
+  return { kind: 'create', workspaceId: ws.id, title: input.name.slice(0, 60), projectKey: input.key, orchestrator: input.name };
+}
 
 /**
  * One tab per orchestrator (decisions.md "Workspace items"): the tab that holds the orchestrator's window (its
@@ -194,8 +304,8 @@ export function projectTabsPlan(input: {
   /** The project's orchestrators' session names, the main one first. */
   orchestrators: readonly string[];
   workspaceId: string;
-  tabs: readonly Pick<Tab, 'id' | 'title' | 'projectKey' | 'workspaceId'>[];
-  windows: readonly Pick<Win, 'tabId' | 'claude'>[];
+  tabs: readonly TabLike[];
+  windows: readonly WinLike[];
   /** Whether another workspace lists the project among its items. */
   listedIn: (workspaceId: string) => boolean;
 }): ProjectTabsPlan {
@@ -207,13 +317,13 @@ export function projectTabsPlan(input: {
     const tabIds = unique(windows.filter((w) => w.claude?.name === name).map((w) => w.tabId));
     const holding = tabs.filter((t) => tabIds.includes(t.id));
     if (holding.some((t) => t.workspaceId === workspaceId)) continue;
-    if (here.some((t) => t.projectKey === key && t.title === name)) continue;
+    if (here.some((t) => meantFor(t, key, name))) continue;
     const movable = holding.find((t) => t.workspaceId && !input.listedIn(t.workspaceId));
     if (movable) {
       if (!plan.move.includes(movable.id)) plan.move.push(movable.id);
       continue;
     }
-    plan.create.push({ title: name.slice(0, 60), projectKey: key });
+    plan.create.push({ title: name.slice(0, 60), projectKey: key, ...(input.orchestrators.length ? { orchestrator: name } : {}) });
   }
   return plan;
 }
