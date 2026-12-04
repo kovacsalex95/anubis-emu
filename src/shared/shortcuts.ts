@@ -5,6 +5,7 @@
  *
  * On Linux and Windows every shortcut uses Ctrl+Shift (the terminal-emulator convention), so plain Ctrl keys stay the
  * shell's (Ctrl+B for tmux, readline, Claude Code). On macOS the modifier is Cmd, which shells do not use.
+ * Workspace keys are explained in decisions.md "Workspace shortcuts".
  */
 
 export type Platform = 'darwin' | 'linux' | 'win32';
@@ -26,6 +27,17 @@ export const SHORTCUT_IDS = [
   'zoomOut',
   'zoomReset',
   'palette',
+  'nextWorkspace',
+  'prevWorkspace',
+  'workspace1',
+  'workspace2',
+  'workspace3',
+  'workspace4',
+  'workspace5',
+  'workspace6',
+  'workspace7',
+  'workspace8',
+  'workspace9',
 ] as const;
 export type ShortcutId = (typeof SHORTCUT_IDS)[number];
 
@@ -44,10 +56,16 @@ export type ShortcutEvent = {
  * One binding. Letters are matched by `key` (so the user's keyboard layout decides which key is "T"); digits and
  * punctuation by `code`, since Shift changes their `key` ("1" becomes "!").
  */
-type Binding = { key?: string; code?: string; shift: boolean };
+type Binding = { key?: string; code?: string; shift: boolean; alt?: boolean };
 
 const letter = (k: string, shift = true): Binding => ({ key: k, shift });
 const code = (c: string, shift = true): Binding => ({ code: c, shift });
+/** macOS only: Option is never part of a Linux or Windows binding (AltGr is Ctrl+Alt there, and types characters). */
+const optCode = (c: string): Binding => ({ code: c, shift: false, alt: true });
+
+const NINE = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
+type WorkspaceN = `workspace${(typeof NINE)[number]}`;
+const nine = (b: (n: number) => Binding) => Object.fromEntries(NINE.map((n) => [`workspace${n}`, [b(n)]])) as Record<WorkspaceN, Binding[]>;
 
 const PC: Record<ShortcutId, Binding[]> = {
   newSession: [letter('t')],
@@ -66,6 +84,9 @@ const PC: Record<ShortcutId, Binding[]> = {
   zoomOut: [code('Minus')],
   zoomReset: [code('Digit0')],
   palette: [letter('p')],
+  nextWorkspace: [{ key: 'PageDown', shift: true }],
+  prevWorkspace: [{ key: 'PageUp', shift: true }],
+  ...nine((n) => code(`F${n}`)),
 };
 
 const MAC: Record<ShortcutId, Binding[]> = {
@@ -85,20 +106,22 @@ const MAC: Record<ShortcutId, Binding[]> = {
   zoomOut: [code('Minus', false)],
   zoomReset: [code('Digit0', false)],
   palette: [letter('p')],
+  nextWorkspace: [optCode('BracketRight')],
+  prevWorkspace: [optCode('BracketLeft')],
+  ...nine((n) => optCode(`Digit${n}`)),
 };
 
 function table(platform: Platform): Record<ShortcutId, Binding[]> {
   return platform === 'darwin' ? MAC : PC;
 }
 
-/** The modifier the platform's shortcuts use, and none of the others. */
+/** The modifier the platform's shortcuts use, and not the other one (Alt is checked per binding). */
 function modOnly(e: ShortcutEvent, platform: Platform): boolean {
-  if (e.altKey) return false;
   return platform === 'darwin' ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
 }
 
 function matches(b: Binding, e: ShortcutEvent): boolean {
-  if (b.shift !== e.shiftKey) return false;
+  if (b.shift !== e.shiftKey || (b.alt ?? false) !== e.altKey) return false;
   if (b.code !== undefined) return e.code === b.code;
   return e.key.toLowerCase() === b.key!.toLowerCase();
 }
@@ -120,6 +143,7 @@ const CODE_LABEL: Record<string, string> = {
   Minus: '-',
   BracketLeft: '[',
   BracketRight: ']',
+  ...Object.fromEntries(NINE.map((n) => [`Digit${n}`, String(n)])),
 };
 
 function keyLabel(b: Binding): string {
@@ -130,7 +154,7 @@ function keyLabel(b: Binding): string {
 /** The first binding of a shortcut as text: `Ctrl+Shift+T` on Linux and Windows, `⇧⌘D` on macOS. */
 export function shortcutLabel(id: ShortcutId, platform: Platform): string {
   const b = table(platform)[id][0]!;
-  if (platform === 'darwin') return `${b.shift ? '⇧' : ''}⌘${keyLabel(b)}`;
+  if (platform === 'darwin') return `${b.alt ? '⌥' : ''}${b.shift ? '⇧' : ''}⌘${keyLabel(b)}`;
   return `Ctrl+${b.shift ? 'Shift+' : ''}${keyLabel(b)}`;
 }
 

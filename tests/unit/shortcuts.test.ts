@@ -51,6 +51,36 @@ describe('shortcuts on Linux and Windows', () => {
   });
 });
 
+describe('workspace shortcuts', () => {
+  it.each(['linux', 'win32'] as const)('use Ctrl+Shift+PageDown/PageUp and Ctrl+Shift+F1…F9 (%s)', (p) => {
+    expect(matchShortcut(ev({ key: 'PageDown', ctrlKey: true, shiftKey: true }), p)).toBe('nextWorkspace');
+    expect(matchShortcut(ev({ key: 'PageUp', ctrlKey: true, shiftKey: true }), p)).toBe('prevWorkspace');
+    for (let n = 1; n <= 9; n++) expect(matchShortcut(ev({ key: `F${n}`, code: `F${n}`, ctrlKey: true, shiftKey: true }), p)).toBe(`workspace${n}`);
+    // Tab cycling (no Shift) is unchanged; plain or Ctrl-only F-keys stay the shell's.
+    expect(matchShortcut(ev({ key: 'PageDown', ctrlKey: true }), p)).toBe('nextTab');
+    expect(matchShortcut(ev({ key: 'F1', code: 'F1', ctrlKey: true }), p)).toBeNull();
+    expect(matchShortcut(ev({ key: 'F1', code: 'F1' }), p)).toBeNull();
+  });
+  it('never use Alt on Linux and Windows (AltGr is Ctrl+Alt and types characters)', () => {
+    expect(matchShortcut(ev({ key: '~', code: 'Digit1', ctrlKey: true, altKey: true }), 'win32')).toBeNull();
+    expect(matchShortcut(ev({ key: 'F1', code: 'F1', ctrlKey: true, shiftKey: true, altKey: true }), 'linux')).toBeNull();
+  });
+  it('use ⌥⌘ on macOS, matched by code whatever Option makes of the key', () => {
+    expect(matchShortcut(ev({ key: '‘', code: 'BracketRight', metaKey: true, altKey: true }), 'darwin')).toBe('nextWorkspace');
+    expect(matchShortcut(ev({ key: '“', code: 'BracketLeft', metaKey: true, altKey: true }), 'darwin')).toBe('prevWorkspace');
+    expect(matchShortcut(ev({ key: '¡', code: 'Digit1', metaKey: true, altKey: true }), 'darwin')).toBe('workspace1');
+    expect(matchShortcut(ev({ key: 'ª', code: 'Digit9', metaKey: true, altKey: true }), 'darwin')).toBe('workspace9');
+    // ⌘1 without Option is still the Sessions view.
+    expect(matchShortcut(cmd('1', 'Digit1'), 'darwin')).toBe('view1');
+  });
+  it('label them', () => {
+    expect(shortcutLabel('nextWorkspace', 'linux')).toBe('Ctrl+Shift+PageDown');
+    expect(shortcutLabel('workspace3', 'win32')).toBe('Ctrl+Shift+F3');
+    expect(shortcutLabel('workspace3', 'darwin')).toBe('⌥⌘3');
+    expect(shortcutLabel('prevWorkspace', 'darwin')).toBe('⌥⌘[');
+  });
+});
+
 describe('shortcuts on macOS', () => {
   it('use Cmd', () => {
     expect(matchShortcut(cmd('t'), 'darwin')).toBe('newSession');
