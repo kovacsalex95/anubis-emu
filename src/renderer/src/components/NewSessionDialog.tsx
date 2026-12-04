@@ -5,7 +5,8 @@ type Repo = RepoInfo & { root: string };
 import { keyInBranch, NAME_RE, PERMISSION_MODES, suggestSessionName, WORKTREE_RE, type PermissionMode } from '../../../shared/launch';
 import { posixBasename, shortenHome } from '../../../shared/paths';
 import { paletteFilter } from '../../../shared/palette';
-import { useAnubis } from '../store';
+import { useShallow } from 'zustand/react/shallow';
+import { activeWorkspaceTabs, useAnubis } from '../store';
 import { useUi } from '../ui';
 import { launchInNewWindow } from '../launch';
 import { Modal } from './ui';
@@ -16,7 +17,8 @@ const NEW_TAB = '__new__';
 export function NewSessionDialog() {
   const settings = useAnubis((s) => s.settings);
   const home = useAnubis((s) => s.home);
-  const tabs = useAnubis((s) => s.tabs);
+  // The tabs of the shown workspace: a new session lands there.
+  const tabs = useAnubis(useShallow(activeWorkspaceTabs));
   const activeTabId = useAnubis((s) => s.activeTabId);
   // Start on a built-in project opens this dialog with its repo, name and tab.
   const [prefill] = useState(() => useUi.getState().newSessionPrefill);

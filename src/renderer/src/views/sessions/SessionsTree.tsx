@@ -3,14 +3,15 @@ import { ChevronDown, ChevronRight, Columns2, CornerUpLeft, FolderInput, Info, P
 import { TitleSchema, type Tab } from '../../../../shared/state';
 import { buildTree, ghostLabel, type GhostNode, type TabNode, type Tree, type WinNode } from '../../../../shared/sessionsTree';
 import { COLOR_HEX } from '../../colors';
-import { useAnubis } from '../../store';
+import { useShallow } from 'zustand/react/shallow';
+import { activeWorkspaceTabs, useAnubis } from '../../store';
 import { useUi } from '../../ui';
 import { closeTabAsked, closeWindowAsked, newShellWindow } from '../../actions';
 import { canResume, resumeAllInTab, resumeWindow } from '../../resume';
 import { revealWindow } from '../../components/TabView';
 import { Badge, IconButton, KeyTag, Menu, Row, StatusDot, statusText, useNow, type MenuItem } from '../../components/ui';
 import { closedSet, useReadyJobs } from './jobs';
-import { dismissJob, launchJob, moveToNewTab, moveToTab, setParent, showPromptPath, splitAsWorker, writeOrder, writeTabOrder } from './treeActions';
+import { dismissJob, launchJob, moveTabToWorkspaceMenu, moveToNewTab, moveToTab, setParent, showPromptPath, splitAsWorker, writeOrder, writeTabOrder } from './treeActions';
 
 /** A visible row of the tree, in display order (keyboard navigation and ARIA levels). */
 type Item =
@@ -59,7 +60,8 @@ type Drop = { id: string; where: 'before' | 'after' | 'into' } | null;
 
 /** The Sessions tree: tabs → orchestrators → workers, ghosts for ready jobs. */
 export function SessionsTree() {
-  const tabs = useAnubis((s) => s.tabs);
+  // Only the shown workspace's tabs (the one workspace filter; windows follow their tabs).
+  const tabs = useAnubis(useShallow(activeWorkspaceTabs));
   const windows = useAnubis((s) => s.windows);
   const statuses = useAnubis((s) => s.statuses);
   const exited = useAnubis((s) => s.exited);
@@ -373,6 +375,12 @@ function TabRow({
       },
     },
     { label: 'New shell here', icon: SquareTerminal, onSelect: () => newShellWindow(tab.id, 'right') },
+    {
+      label: 'Move to workspace…',
+      icon: FolderInput,
+      testId: 'move-to-workspace',
+      onSelect: () => moveTabToWorkspaceMenu(tab.id, document.querySelector(`[data-testid="tab"][data-tab-id="${tab.id}"]`)?.getBoundingClientRect()),
+    },
     {
       label: resumable ? `Resume all in tab (${resumable})` : 'Resume all in tab',
       icon: RotateCcw,

@@ -1,4 +1,6 @@
 import type { GhostNode } from '../../../../shared/sessionsTree';
+import { sortedWorkspaces } from '../../../../shared/workspaces';
+import type { MenuItem } from '../../components/ui';
 import { persistNow, useAnubis } from '../../store';
 import { newId } from '../../ids';
 import { tabForProjectKey as tabForKey } from '../../tabs';
@@ -102,4 +104,30 @@ export function writeTabOrder(ids: string[]): void {
   ids.forEach((id, i) => {
     if (st.tabs.find((t) => t.id === id)?.order !== i) st.setTabOrder(id, i);
   });
+}
+
+/**
+ * "Move to workspace…": a second menu, at the tab's row, listing the other workspaces and a new one. The tab keeps
+ * its windows and their shells; the shown workspace stays.
+ */
+export function moveTabToWorkspaceMenu(tabId: string, at: DOMRect | undefined): void {
+  const st = useAnubis.getState();
+  const tab = st.tabs.find((t) => t.id === tabId);
+  if (!tab) return;
+  const others = sortedWorkspaces(st.workspaces).filter((w) => w.id !== tab.workspaceId);
+  const items: MenuItem[] = [
+    ...others.map((w): MenuItem => ({ label: w.title, testId: 'move-to-workspace-item', onSelect: () => useAnubis.getState().moveTabToWorkspace(tabId, w.id) })),
+    ...(others.length ? (['separator'] as MenuItem[]) : []),
+    {
+      label: 'New workspace',
+      testId: 'move-to-new-workspace',
+      onSelect: () => {
+        const from = useAnubis.getState().activeWorkspaceId;
+        const id = useAnubis.getState().addWorkspace();
+        useAnubis.getState().moveTabToWorkspace(tabId, id);
+        useAnubis.getState().switchWorkspace(from);
+      },
+    },
+  ];
+  useUi.getState().openContextMenu({ label: `Move “${tab.title}” to workspace`, x: (at?.left ?? 60) + 20, y: (at?.bottom ?? 60) + 2, items });
 }
