@@ -86,6 +86,15 @@ export function deleteWorkspaceAsked(workspaceId: string): void {
 }
 
 /**
+ * Where a new shell opens when no window is its source: the shown workspace's first folder (decisions.md "Workspace
+ * items"), else undefined (main's default, home).
+ */
+export function workspaceHome(): string | undefined {
+  const st = useAnubis.getState();
+  return st.workspaces.find((w) => w.id === st.activeWorkspaceId)?.items.dirs[0];
+}
+
+/**
  * The folder `winId`'s shell is in now, from main (which checks it and stores it as the window's folder); the
  * stored folder when the shell is gone or main refuses (decisions.md "New shells open in the live folder").
  */
@@ -118,7 +127,7 @@ export async function newShellWindow(tabId?: string, direction: SplitDirection =
   const id = newId('w');
   setPendingPlacement(id, direction, focused);
   try {
-    const cwd = from ? await liveCwd(from.id) : undefined;
+    const cwd = from ? await liveCwd(from.id) : workspaceHome();
     return await useAnubis.getState().addWindow(target, { id, ...(cwd ? { cwd } : {}), ...(parentWinId ? { parentWinId } : {}) });
   } catch (err) {
     console.error('new window refused', err);
@@ -128,13 +137,16 @@ export async function newShellWindow(tabId?: string, direction: SplitDirection =
 
 /**
  * New tab: a tab with one shell, in the live folder of the window focused when it was asked for; with none, the
- * active tab's active window; else home.
+ * active tab's active window; else the shown workspace's first folder; else home.
  */
 export async function newTabWithShell(): Promise<string | null> {
   const st = useAnubis.getState();
   const active = st.activeTabId ? dockApis.get(st.activeTabId)?.activePanel?.id : undefined;
-  const from = st.windows.find((w) => w.id === st.activeWinId) ?? st.windows.find((w) => w.id === active && w.tabId === st.activeTabId);
-  const cwd = from ? await liveCwd(from.id) : undefined;
+  // Only a window of the shown workspace counts as "focused": one left focused in another workspace does not.
+  const shownTabs = new Set(st.tabs.filter((t) => t.workspaceId === st.activeWorkspaceId).map((t) => t.id));
+  const focused = st.windows.find((w) => w.id === st.activeWinId && shownTabs.has(w.tabId));
+  const from = focused ?? st.windows.find((w) => w.id === active && w.tabId === st.activeTabId);
+  const cwd = from ? await liveCwd(from.id) : workspaceHome();
   const tabId = useAnubis.getState().addTab();
   try {
     return await useAnubis.getState().addWindow(tabId, cwd ? { cwd } : {});

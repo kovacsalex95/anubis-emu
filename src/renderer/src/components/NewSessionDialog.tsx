@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { RepoInfo } from '../../../shared/api';
 
-type Repo = RepoInfo & { root: string };
+/** `ws`: one of the shown workspace's folders, listed first. */
+type Repo = RepoInfo & { root: string; ws?: boolean };
 import { keyInBranch, NAME_RE, PERMISSION_MODES, suggestSessionName, WORKTREE_RE, type PermissionMode } from '../../../shared/launch';
 import { posixBasename, shortenHome } from '../../../shared/paths';
 import { paletteFilter } from '../../../shared/palette';
@@ -22,6 +23,8 @@ export function NewSessionDialog() {
   const activeTabId = useAnubis((s) => s.activeTabId);
   // Start on a built-in project opens this dialog with its repo, name and tab.
   const [prefill] = useState(() => useUi.getState().newSessionPrefill);
+  // The shown workspace's folders come first, and the first is picked when nothing else is asked for.
+  const wsDirs = useAnubis(useShallow((s) => s.workspaces.find((w) => w.id === s.activeWorkspaceId)?.items.dirs ?? []));
   const [repos, setRepos] = useState<Repo[] | null>(null);
   const [multiRoot, setMultiRoot] = useState(false);
   // A project's repo that is not a git repository directly under a work folder is still offered (main checks it again).
@@ -41,13 +44,14 @@ export function NewSessionDialog() {
   useEffect(() => {
     void window.anubis.repos.list().then((groups) => {
       setMultiRoot(groups.length > 1);
-      const flat = groups.flatMap((g) => g.repos.map((r) => ({ ...r, root: g.root })));
+      const found = groups.flatMap((g) => g.repos.map((r) => ({ ...r, root: g.root })));
+      const flat: Repo[] = [...wsDirs.map((d) => ({ path: d, branch: found.find((r) => r.path === d)?.branch ?? null, root: '', ws: true })), ...found.filter((r) => !wsDirs.includes(r.path))];
       setRepos(flat);
       if (prefill?.cwd && !flat.some((r) => r.path === prefill.cwd)) setOther(prefill.cwd);
     });
   }, []);
 
-  const shown = useMemo(() => paletteFilter(filter, repos ?? [], (r) => `${posixBasename(r.path)} ${r.branch ?? ''}${multiRoot ? ` ${posixBasename(r.root)}` : ''}`), [filter, repos, multiRoot]);
+  const shown = useMemo(() => paletteFilter(filter, repos ?? [], (r) => `${posixBasename(r.path)} ${r.branch ?? ''}${multiRoot && !r.ws ? ` ${posixBasename(r.root)}` : ''}`), [filter, repos, multiRoot]);
 
   /** Picks a folder; the name follows it until the user types one. */
   const choose = (path: string, branch: string | null) => {
@@ -135,7 +139,7 @@ export function NewSessionDialog() {
             <option key={r.path} value={r.path}>
               {posixBasename(r.path)}
               {r.branch ? `  (${r.branch})` : ''}
-              {multiRoot ? `  · ${shortenHome(r.root, home)}` : ''}
+              {r.ws ? '  · workspace' : multiRoot ? `  · ${shortenHome(r.root, home)}` : ''}
             </option>
           ))}
         </select>
