@@ -6,8 +6,6 @@ import { launch, sessionsMenu, tempDir, typeLine, waitForFile } from './helpers'
 const visibleTab = (page: Page) => page.locator('[data-testid="tab-view"]:not(.hidden)');
 const wsTab = (page: Page, title: string) => page.getByTestId('ws-tab').filter({ hasText: title });
 const activeWs = (page: Page) => page.locator('[data-testid="ws-tab"][aria-selected="true"] [data-testid="ws-title"]');
-const tabRow = (page: Page, title: string) => page.getByTestId('tab').filter({ hasText: title });
-
 async function settle(page: Page): Promise<void> {
   await page.waitForTimeout(700); // the layout save is debounced
 }
@@ -65,13 +63,13 @@ test('workspaces: switch, keep shells running, keep the selected tab, move a tab
   await expect(page.getByTestId('ws-tab')).toHaveCount(1);
   await expect(page.getByTestId('win-tab')).toHaveCount(1);
   const mainName = (await activeWs(page).textContent()) ?? '';
-  await sessionsMenu(page, 'new-tab');
-  await sessionsMenu(page, 'new-shell');
+  await sessionsMenu(page, 'new-tab'); // a new tab opens with a shell
   await expect(page.getByTestId('tab')).toHaveCount(2);
   const tabIds = await page.getByTestId('tab').evaluateAll((els) => els.map((e) => e.getAttribute('data-tab-id')!));
 
   // A slow job in the first tab's shell, then select that tab.
-  await tabRow(page, 'Main').first().click();
+  // The first tab's name is automatic (its folder), so find it by id.
+  await page.locator(`[data-testid="tab"][data-tab-id="${tabIds[0]}"]`).click();
   await expect(visibleTab(page)).toHaveAttribute('data-tab-id', tabIds[0]!);
   await page.waitForTimeout(1200);
   await visibleTab(page).locator('.xterm').click();
