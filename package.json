@@ -2,7 +2,8 @@
   "name": "anubis-emu",
   "version": "0.1.0",
   "private": true,
-  "description": "Anubis: a desktop terminal workspace for Claude Code sessions, with orchestrator (META) projects and the Jira sprint",
+  "description": "Anubis: a desktop terminal workspace for Claude Code sessions, with orchestrator (META) projects and the Jira sprint (Linux, macOS; Windows through WSL, experimental)",
+  "desktopName": "anubis-emu.desktop",
   "main": "./out/main/index.js",
   "author": "Alex Kovacs <kovacsalex95@gmail.com>",
   "repository": {
@@ -18,9 +19,13 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:e2e": "electron-vite build && playwright test",
-    "rebuild": "electron-rebuild -f -o node-pty",
-    "postinstall": "electron-rebuild -f -o node-pty",
-    "test:real": "electron-vite build && playwright test -c tests/real/playwright.config.ts"
+    "rebuild": "node scripts/rebuild-pty.cjs --force",
+    "postinstall": "node scripts/rebuild-pty.cjs",
+    "test:real": "electron-vite build && playwright test -c tests/real/playwright.config.ts",
+    "dist:linux": "electron-vite build && electron-builder --linux",
+    "dist:mac": "electron-vite build && electron-builder --mac",
+    "dist:win": "electron-vite build && electron-builder --win",
+    "dist:dir": "electron-vite build && electron-builder --dir"
   },
   "packageManager": "pnpm@11.3.0",
   "dependencies": {

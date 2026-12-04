@@ -1,0 +1,151 @@
+import { execFile } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { homedir, userInfo } from 'node:os';
+import { basename, delimiter, posix } from 'node:path';
+import * as nodePty from 'node-pty';
+import type { IPty } from 'node-pty';
+import type { RootDefaults } from '../../shared/state';
+import { sanitizeEnv } from '../env';
+import { realOrNull } from '../fsutil';
+import { log } from '../log';
+import { LinuxProcSource, PsProcSource, readStat, type ProcessSource } from '../proc';
+import type { ExecOptions, Host } from './types';
+
+const PATH_MARK = '__ANUBIS_PATH__';
+
+/** The user's login shell: $SHELL, else the account's shell, else the platform's default. */
+export function resolveShell(platform: 'linux' | 'darwin', env: NodeJS.ProcessEnv = process.env): string {
+  if (env.SHELL?.startsWith('/')) return env.SHELL;
+  try {
+    const sh = userInfo().shell;
+    if (sh?.startsWith('/')) return sh;
+  } catch {
+    // no passwd entry
+  }
+  return platform === 'darwin' ? '/bin/zsh' : '/bin/bash';
+}
+
+/** The login shell's PATH entries first, then the current ones, without duplicates. */
+export function mergePath(login: string, current: string | undefined): string {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const d of [...login.split(':'), ...(current ?? '').split(delimiter)]) {
+    if (!d || seen.has(d)) continue;
+    seen.add(d);
+    out.push(d);
+  }
+  return out.join(':');
+}
+
+/** The PATH value printed by a login shell after our marker, or null. */
+export function parseLoginPath(stdout: string): string | null {
+  const i = stdout.lastIndexOf(PATH_MARK);
+  if (i < 0) return null;
+  const p = stdout.slice(i + PATH_MARK.length).split('\n')[0]!.trim();
+  return p.includes('/') ? p : null;
+}
+
+function run(cmd: string, args: string[], o: ExecOptions = {}): Promise<string> {
+  return new Promise((resolve, reject) => {
+    execFile(
+      cmd,
+      args,
+      { cwd: o.cwd, timeout: o.timeoutMs ?? 30_000, maxBuffer: o.maxBuffer ?? 8 * 1024 * 1024, env: sanitizeEnv(process.env), windowsHide: true },
+      (err, stdout) => (err ? reject(err) : resolve(String(stdout))),
+    );
+  });
+}
+
+/**
+ * Linux and macOS: the shells run on this machine. Shell paths are the machine's paths. A desktop launch starts the
+ * app with a short PATH (macOS: /usr/bin:/bin:/usr/sbin:/sbin), so `init` takes the login shell's PATH for
+ * everything the app runs itself (`claude`, `python3`).
+ */
+export class PosixHost implements Host {
+  readonly home: string;
+  readonly processes: ProcessSource;
+  readonly supportsWatch = true;
+  private readonly shell: string;
+
+  constructor(readonly kind: 'linux' | 'darwin') {
+    this.home = homedir();
+    this.shell = resolveShell(kind);
+    this.processes = kind === 'linux' ? new LinuxProcSource() : new PsProcSource((c, a) => this.exec(c, a, { timeoutMs: 5000 }));
+  }
+
+  async init(): Promise<void> {
+    try {
+      const out = await run(this.shell, ['-lc', `printf '${PATH_MARK}%s\\n' "$PATH"`], { timeoutMs: 5000, maxBuffer: 256 * 1024 });
+      const p = parseLoginPath(out);
+      if (p) process.env.PATH = mergePath(p, process.env.PATH);
+    } catch {
+      log('warn', 'login PATH not read');
+    }
+  }
+
+  roots(): RootDefaults {
+    return { devRoot: posix.join(this.home, 'dev'), metaRoot: posix.join(this.home, 'dev', 'orchestrator') };
+  }
+
+  spawnShell(o: { winId: string; cwd: string; cols: number; rows: number }): { pty: IPty; shell: string } {
+    const pty = nodePty.spawn(this.shell, ['-l'], { name: 'xterm-256color', cols: o.cols, rows: o.rows, cwd: o.cwd, env: sanitizeEnv(process.env) });
+    return { pty, shell: this.shell };
+  }
+
+  shellPid(_winId: string, pty: IPty): number | undefined {
+    return pty.pid;
+  }
+
+  async isShellIdle(_winId: string, pty: IPty, shell: string): Promise<boolean> {
+    if (this.kind === 'linux') {
+      const st = readStat(pty.pid);
+      if (st?.tpgid !== undefined && st.tpgid > 0) return st.tpgid === pty.pid;
+    }
+    try {
+      return basename(pty.process).replace(/^-/, '') === basename(shell);
+    } catch {
+      return false;
+    }
+  }
+
+  closeShell(pty: IPty): void {
+    pty.kill('SIGHUP');
+  }
+
+  exec(cmd: string, args: string[], o: ExecOptions = {}): Promise<string> {
+    return run(cmd, args, o);
+  }
+
+  async findClaude(): Promise<string | null> {
+    const dirs = [
+      ...(process.env.PATH ?? '').split(delimiter),
+      posix.join(this.home, '.local/bin'),
+      posix.join(this.home, '.claude/local'),
+      '/opt/homebrew/bin',
+      '/usr/local/bin',
+      '/usr/bin',
+    ];
+    for (const d of dirs) {
+      if (!d) continue;
+      const p = posix.join(d, 'claude');
+      if (existsSync(p)) return p;
+    }
+    return null;
+  }
+
+  toHostPath(p: string): string {
+    return p;
+  }
+
+  fromHostPath(p: string): string | null {
+    return p.startsWith('/') ? p : null;
+  }
+
+  realpath(p: string): string | null {
+    return realOrNull(p);
+  }
+
+  secretStoreName(): string {
+    return this.kind === 'darwin' ? 'the macOS Keychain' : 'the system keyring (KWallet or GNOME Keyring)';
+  }
+}

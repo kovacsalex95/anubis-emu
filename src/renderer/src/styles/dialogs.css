@@ -34,3 +34,35 @@
 .swatch { width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15); transition: transform var(--ease); }
 .swatch:hover { transform: scale(1.15); }
 .swatch-none { background: var(--bg-0); color: var(--fg-3); font-size: 11px; }
+
+/* The shared Modal: its <form> must not break the dialog's column layout. */
+.modal-form { display: contents; }
+.modal:focus { outline: none; }
+.grow { flex: 1; min-width: 0; }
+.warn { color: var(--tone-amber); font-size: var(--fs-2); }
+.form label > select[size] { padding: 4px; height: auto; }
+.form label > select[size] option { padding: 3px 6px; border-radius: 4px; }
+
+/* Settings: sections as a segmented control. */
+.settings-modal { width: 620px; }
+.seg { display: flex; gap: 2px; padding: 2px; background: var(--bg-1); border: 1px solid var(--line); border-radius: var(--r-ctl); align-self: flex-start; }
+.seg-btn { height: 26px; padding: 0 12px; border-radius: calc(var(--r-ctl) - 2px); color: var(--fg-2); font-size: var(--fs-2); }
+.seg-btn:hover { background: var(--bg-hover); color: var(--fg); }
+.seg-btn.on { background: var(--bg-active); color: var(--fg); font-weight: 600; }
+
+/* Command palette: near the top, wide, a list under the field. */
+.modal-backdrop:has(.palette) { align-items: flex-start; padding-top: 12vh; }
+.palette { width: 560px; min-width: 0; }
+.palette h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.palette .modal-body { padding: 12px; gap: 8px; }
+.palette input { height: 34px; font-size: var(--fs-ui); }
+.palette-list { max-height: 50vh; overflow: auto; display: flex; flex-direction: column; }
+.palette-item { display: flex; align-items: center; gap: 8px; height: var(--row-h); padding: 0 8px; border-radius: var(--r-ctl); cursor: default; color: var(--fg); }
+.palette-item.on { background: var(--bg-active); }
+
+/* The startup "resume" line above the tabs. */
+.banner {
+  display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--line);
+  background: var(--accent-soft); color: var(--fg); font-size: var(--fs-2);
+}
+.banner .btn { height: 26px; padding: 0 10px; }

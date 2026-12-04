@@ -2,10 +2,9 @@ import { useEffect, useState } from 'react';
 import type { LaunchCard } from '../../../../shared/meta';
 import { launchCard } from '../../meta';
 import { KeyTag, SectionHeader } from '../../components/ui';
+import { posixBasename } from '../../../../shared/paths';
 
-function basename(p: string): string {
-  return p.slice(p.lastIndexOf('/') + 1);
-}
+const basename = posixBasename;
 
 /** The launch cards META's `/start` writes, from main's push. Shared by the group and the row detail. */
 export function useLaunchCards(): LaunchCard[] {
@@ -18,7 +17,7 @@ export function useLaunchCards(): LaunchCard[] {
 }
 
 /**
- * "Ready to launch": META's orchestrator launch cards (moved here from the side panel; behaviour unchanged).
+ * "Ready to launch": META's orchestrator launch cards.
  * Shown only when there is one. Worker jobs live in the Sessions tree.
  */
 export function LaunchCards({ cards }: { cards: LaunchCard[] }) {

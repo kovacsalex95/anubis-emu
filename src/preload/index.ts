@@ -1,9 +1,10 @@
 /// <reference lib="dom" />
 import { contextBridge, ipcRenderer } from 'electron';
 import type { AnubisApi, PtyEvent } from '../shared/api';
-import type { Win } from '../shared/state';
+import type { Settings, Win } from '../shared/state';
 import type { StatusMap } from '../shared/status';
 import type { LaunchCard } from '../shared/meta';
+import { toPlatform } from '../shared/shortcuts';
 import { on } from './on';
 import { sessionsApi } from './sessions';
 import { viewsApi } from './views';
@@ -54,6 +55,10 @@ const api: AnubisApi = {
     save: (layout) => ipcRenderer.invoke('state:save', layout),
     onWindows: (cb) => on<Win[]>('state:windows', cb),
   },
+  windows: {
+    create: (req) => ipcRenderer.invoke('windows:create', req),
+    close: (winId) => ipcRenderer.invoke('windows:close', winId),
+  },
   launch: (winId, spec) => ipcRenderer.invoke('launch', winId, spec),
   repos: { list: () => ipcRenderer.invoke('repos:list') },
   status: {
@@ -61,7 +66,10 @@ const api: AnubisApi = {
     onUpdate: (cb) => on<StatusMap>('status:update', cb),
     onReveal: (cb) => on<string>('window:reveal', cb),
   },
-  dialog: { pickPromptFile: () => ipcRenderer.invoke('dialog:pickPromptFile') },
+  dialog: {
+    pickPromptFile: () => ipcRenderer.invoke('dialog:pickPromptFile'),
+    pickFolder: (start) => ipcRenderer.invoke('dialog:pickFolder', start ?? null),
+  },
   meta: {
     snapshot: (force) => ipcRenderer.invoke('meta:snapshot', force),
     cards: () => ipcRenderer.invoke('meta:cards'),
@@ -82,13 +90,15 @@ const api: AnubisApi = {
   settings: {
     get: () => ipcRenderer.invoke('settings:get'),
     set: (patch) => ipcRenderer.invoke('settings:set', patch),
+    checkFolders: (f) => ipcRenderer.invoke('settings:checkFolders', f),
+    onChanged: (cb) => on<Settings>('settings:changed', cb),
   },
   clipboard: {
     read: () => ipcRenderer.invoke('clipboard:read'),
     write: (text) => ipcRenderer.invoke('clipboard:write', text),
   },
   openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url),
-  app: { info: () => ipcRenderer.invoke('app:info') },
+  app: { info: () => ipcRenderer.invoke('app:info'), platform: toPlatform(process.platform) },
   sessions: sessionsApi,
   views: viewsApi,
 };

@@ -7,7 +7,7 @@ import type { HookEvent } from './events';
 export const NEEDS_YOU_TYPES = new Set(['permission_prompt', 'idle_prompt']);
 export const STARTING_MS = 5000;
 
-/** The needs-you rule: the newest event is a permission/idle notification and the session is not busy. */
+/** decisions.md "Needs-you rule": the newest event is a permission/idle notification and the session is not busy. */
 export function needsYou(last: HookEvent | undefined, agentStatus: string | undefined): boolean {
   if (!last || agentStatus === 'busy') return false;
   return last.event === 'Notification' && NEEDS_YOU_TYPES.has(last.notification_type ?? '');

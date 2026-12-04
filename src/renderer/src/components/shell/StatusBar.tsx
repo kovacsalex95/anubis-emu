@@ -6,6 +6,7 @@ import { useMetaView } from '../../meta';
 import { useJira } from '../../jira';
 import { revealWindow } from '../TabView';
 import { StatusDot } from '../ui';
+import { sortedTabs } from '../../../../shared/sessionsTree';
 
 function hhmm(t: number | string | null | undefined): string | null {
   if (t === null || t === undefined) return null;
@@ -14,10 +15,10 @@ function hhmm(t: number | string | null | undefined): string | null {
   return d.toTimeString().slice(0, 5);
 }
 
-/** The first window (tab order, then window order) whose status is `status`. */
+/** The first window (in the tree's tab order, then window order) whose status is `status`. */
 function firstWith(status: WinStatus): string | null {
   const st = useAnubis.getState();
-  const tabIndex = new Map(st.tabs.map((t, i) => [t.id, i]));
+  const tabIndex = new Map(sortedTabs(st.tabs).map((t, i) => [t.id, i]));
   const wins = st.windows
     .filter((w) => st.statuses[w.id]?.status === status)
     .sort((a, b) => (tabIndex.get(a.tabId) ?? 0) - (tabIndex.get(b.tabId) ?? 0));

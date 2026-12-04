@@ -1,5 +1,6 @@
 import type { WinStatus } from '../../shared/status';
-import { persistNow, useAnubis } from './store';
+import { useAnubis } from './store';
+import { newId } from './ids';
 import { destroy } from './terminals';
 import { useUi } from './ui';
 import type { SplitDirection } from '../../shared/placement';
@@ -57,19 +58,23 @@ export function closeTabAsked(tabId: string): void {
 /**
  * A new shell window, split `right` of or `below` the focused window (dockview's active panel when
  * no window of the tab has had focus), opening in that window's cwd. `fromWinId` (a pane header's
- * split buttons) names the window to split instead. Main still checks the cwd: an absolute path in
- * the saved state, and a directory when the shell opens (else home).
+ * split buttons) names the window to split instead; `parentWinId` makes the new window its child in the tree.
+ * Main still checks the cwd: an absolute path, and a directory when the shell opens (else home).
  */
-export function newShellWindow(tabId?: string, direction: SplitDirection = 'right', fromWinId?: string): string | null {
+export async function newShellWindow(tabId?: string, direction: SplitDirection = 'right', fromWinId?: string, parentWinId?: string): Promise<string | null> {
   const st = useAnubis.getState();
   let target = tabId ?? st.windows.find((w) => w.id === fromWinId)?.tabId ?? st.activeTabId;
   if (!target) target = st.addTab();
   const inTab = (id: string | null | undefined) => st.windows.find((w) => w.id === id && w.tabId === target);
   const focused = inTab(fromWinId)?.id ?? inTab(st.activeWinId)?.id ?? null;
   const from = inTab(focused) ?? inTab(dockApis.get(target)?.activePanel?.id);
-  const id = st.addWindow(target, from ? { cwd: from.cwd } : undefined);
+  const id = newId('w');
   setPendingPlacement(id, direction, focused);
-  void persistNow();
-  return id;
+  try {
+    return await st.addWindow(target, { id, ...(from ? { cwd: from.cwd } : {}), ...(parentWinId ? { parentWinId } : {}) });
+  } catch (err) {
+    console.error('new window refused', err);
+    return null;
+  }
 }
 

@@ -31,6 +31,9 @@ const CACHE_MS = 5 * 60_000;
 const TIMEOUT_MS = 20_000;
 export const SPRINT_JQL = 'assignee = currentUser() AND sprint in openSprints() AND statusCategory != Done ORDER BY Rank';
 const SPRINT_FIELDS = ['summary', 'status', 'priority', 'issuetype', 'parent', 'updated'];
+const PAGE_SIZE = 100;
+/** The sprint list stops here; the view says so (`truncated`). */
+export const MAX_SPRINT_ISSUES = 500;
 const ISSUE_FIELDS = 'summary,description,status,priority,parent,issuelinks';
 
 const T = (max: number) => z.string().transform((s) => (s.length > max ? `${s.slice(0, max)}…` : s));
@@ -60,8 +63,12 @@ const SearchSchema = z
           .strip(),
       )
       .max(1000),
+    /** The enhanced search pages by token; a reply without one is the last page. */
+    nextPageToken: z.string().max(4096).nullish(),
+    isLast: z.boolean().nullish(),
   })
   .strip();
+type SearchIssue = z.infer<typeof SearchSchema>['issues'][number];
 const LinkedSchema = z.object({ key: z.string().regex(ISSUE_KEY_RE), fields: z.object({ summary: T(300).default('') }).strip().nullish() }).strip();
 const IssueSchema = z
   .object({
@@ -158,7 +165,7 @@ export class JiraService {
 
   async setToken(raw: unknown): Promise<SetTokenResult> {
     if (!(await this.canStore())) {
-      return { ok: false, error: `Not stored: the secret store is "${this.deps.crypto.backend()}", which keeps secrets as plain text. Enable KWallet (System Settings → KDE Wallet) and restart the app.` };
+      return { ok: false, error: `Not stored: the secret store is "${this.deps.crypto.backend()}", which keeps secrets as plain text. Enable a keyring (KDE Wallet or GNOME Keyring) and restart the app.` };
     }
     const parsed = TokenSchema.safeParse(raw);
     if (!parsed.success) return { ok: false, error: 'That does not look like an API token.' };
@@ -166,16 +173,16 @@ export class JiraService {
     try {
       cipher = (await this.deps.crypto.encrypt(parsed.data)).toString('base64');
     } catch {
-      return { ok: false, error: 'Not stored: the secret store did not protect the token (no keyring key). Check KWallet, then restart the app.' };
+      return { ok: false, error: 'Not stored: the secret store did not protect the token (no keyring key). Check the keyring (KDE Wallet or GNOME Keyring), then restart the app.' };
     }
-    this.deps.store.update((st) => ({ ...st, secrets: { ...st.secrets, jiraToken: cipher } }));
+    this.deps.store.update((st) => ({ ...st, secrets: { ...st.secrets, jiraToken: cipher } }), { flush: true });
     this.invalidate();
     log('info', 'jira token stored');
     return { ok: true };
   }
 
   clearToken(): void {
-    this.deps.store.update((st) => ({ ...st, secrets: {} }));
+    this.deps.store.update((st) => ({ ...st, secrets: {} }), { flush: true });
     this.invalidate();
     log('info', 'jira token removed');
   }
@@ -268,10 +275,28 @@ export class JiraService {
   async mySprint(force: boolean): Promise<JiraSprint> {
     if (!force && this.sprint && this.now() - this.sprint.at < CACHE_MS) return this.sprint.value;
     const value = await this.guard(async (): Promise<JiraSprint> => {
-      const raw = await this.call('POST', '/rest/api/3/search/jql', { jql: SPRINT_JQL, fields: SPRINT_FIELDS, maxResults: 100 });
-      const p = SearchSchema.safeParse(raw);
-      if (!p.success) throw new JiraError(fail('unavailable', 'source unavailable (unexpected answer)'));
-      const issues: JiraIssueRow[] = p.data.issues.map((i) => ({
+      const found: SearchIssue[] = [];
+      let token: string | null = null;
+      let truncated = false;
+      for (;;) {
+        const raw = await this.call('POST', '/rest/api/3/search/jql', {
+          jql: SPRINT_JQL,
+          fields: SPRINT_FIELDS,
+          maxResults: PAGE_SIZE,
+          ...(token ? { nextPageToken: token } : {}),
+        });
+        const p = SearchSchema.safeParse(raw);
+        if (!p.success) throw new JiraError(fail('unavailable', 'source unavailable (unexpected answer)'));
+        found.push(...p.data.issues);
+        token = p.data.isLast === true ? null : (p.data.nextPageToken ?? null);
+        if (!token) break;
+        if (found.length >= MAX_SPRINT_ISSUES) {
+          truncated = true;
+          break;
+        }
+      }
+      if (found.length > MAX_SPRINT_ISSUES) truncated = true;
+      const issues: JiraIssueRow[] = found.slice(0, MAX_SPRINT_ISSUES).map((i) => ({
         key: i.key,
         summary: i.fields.summary,
         status: i.fields.status?.name ?? '',
@@ -282,7 +307,7 @@ export class JiraService {
         updated: i.fields.updated ?? '',
         url: this.browseUrl(i.key),
       }));
-      return { ok: true, fetchedAt: this.now(), issues };
+      return { ok: true, fetchedAt: this.now(), issues, truncated };
     });
     if (value.ok || value.kind !== 'rate-limited') this.sprint = { at: this.now(), value };
     return value;

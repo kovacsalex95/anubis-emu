@@ -1,4 +1,5 @@
 import type { Tab, Win } from './state';
+import { posixBasename } from './paths';
 import { parseRole, roleOfWin, type ParsedRole, type ReadyJob, type Role } from './sessions';
 
 /**
@@ -134,7 +135,7 @@ export function anchorFor(job: ReadyJob, windows: Win[], tabs: Tab[], closed: Re
 }
 
 /**
- * `after` names a job this one waits for. It is still at work when a window of that job (`<KEY> · w <id>`
+ * `after` (decisions.md "Worker launch files") names a job this one waits for. It is still at work when a window of that job (`<KEY> · w <id>`
  * or `review <id>`) exists and is not closed, or when that job is itself still a ready job (not launched).
  */
 export function isWaiting(job: ReadyJob, windows: Win[], closed: ReadonlySet<string>, jobs: ReadyJob[]): boolean {
@@ -202,5 +203,5 @@ function shortLabel(title: string, tabKey: string | null): string {
 
 /** The ghost's text: the job name without `<KEY> · ` under its project's tab or orchestrator. */
 export function ghostLabel(job: ReadyJob): string {
-  return shortLabel(job.name || job.file.split('/').pop() || job.file, job.key);
+  return shortLabel(job.name || posixBasename(job.file), job.key);
 }

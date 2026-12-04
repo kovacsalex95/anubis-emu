@@ -34,7 +34,7 @@ export function roleOfWin(win: { kind: 'claude' | 'shell'; claude?: { name: stri
   return parseRole(win.claude.name);
 }
 
-/** A worker launch file: META's contract plus the optional `note` (one line, ≤200) and `after`. */
+/** A worker launch file (decisions.md "Worker launch files"): META's contract plus the optional `note` (one line, ≤200) and `after`. */
 export const WorkerLaunchFileSchema = LaunchFileSchema.extend({
   note: z
     .string()

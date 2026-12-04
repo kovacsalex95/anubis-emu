@@ -1,5 +1,6 @@
-import { accessSync, constants, realpathSync, statSync } from 'node:fs';
-import { isAbsolute, sep } from 'node:path';
+import { posix } from 'node:path';
+import { hfs } from '../host/fs';
+import { isWithin } from '../fsutil';
 import { LaunchSpecSchema, type LaunchSpec } from '../../shared/launch';
 import { CONTROL_RE } from './quote';
 
@@ -8,17 +9,6 @@ export type Validated = { ok: true; spec: LaunchSpec } | { ok: false; error: str
 /** Linux refuses a single argument over 128 KiB (MAX_ARG_STRLEN); keep a margin. */
 export const MAX_PROMPT_BYTES = 120 * 1024;
 
-function real(p: string): string | null {
-  try {
-    return realpathSync(p);
-  } catch {
-    return null;
-  }
-}
-
-function within(child: string, root: string): boolean {
-  return child === root || child.startsWith(root.endsWith(sep) ? root : root + sep);
-}
 
 /**
  * Cwd is an existing directory under devRoot; promptPath an existing, readable, regular
@@ -33,27 +23,23 @@ export function validateSpec(raw: unknown, devRoot: string): Validated {
   }
   const spec = { ...parsed.data };
   if (CONTROL_RE.test(spec.cwd)) return { ok: false, error: 'the directory name has control characters' };
-  const root = real(devRoot);
-  const cwd = real(spec.cwd);
+  const root = hfs.real(devRoot);
+  const cwd = hfs.real(spec.cwd);
   if (!root) return { ok: false, error: 'the dev root does not exist' };
-  if (!cwd || !statSync(cwd).isDirectory()) return { ok: false, error: 'the directory does not exist' };
-  if (!within(cwd, root)) return { ok: false, error: 'the directory is not under the dev root' };
+  if (!cwd || !hfs.isDir(cwd)) return { ok: false, error: 'the directory does not exist' };
+  if (!isWithin(cwd, root, { allowEqual: true })) return { ok: false, error: 'the directory is not under the dev root' };
   if (CONTROL_RE.test(cwd)) return { ok: false, error: 'the directory name has control characters' };
   spec.cwd = cwd;
 
   if (spec.promptPath !== undefined) {
-    if (!isAbsolute(spec.promptPath) || CONTROL_RE.test(spec.promptPath)) {
+    if (!posix.isAbsolute(spec.promptPath) || CONTROL_RE.test(spec.promptPath)) {
       return { ok: false, error: 'the prompt path is not a plain absolute path' };
     }
-    const p = real(spec.promptPath);
+    const p = hfs.real(spec.promptPath);
     if (!p || CONTROL_RE.test(p)) return { ok: false, error: 'the prompt file does not exist' };
-    const st = statSync(p);
-    if (!st.isFile()) return { ok: false, error: 'the prompt path is not a regular file' };
-    try {
-      accessSync(p, constants.R_OK);
-    } catch {
-      return { ok: false, error: 'the prompt file is not readable' };
-    }
+    const st = hfs.stat(p);
+    if (!st?.isFile()) return { ok: false, error: 'the prompt path is not a regular file' };
+    if (!hfs.readable(p)) return { ok: false, error: 'the prompt file is not readable' };
     if (st.size === 0) return { ok: false, error: 'the prompt file is empty' };
     if (st.size > MAX_PROMPT_BYTES) return { ok: false, error: 'the prompt file is too large for a command-line argument' };
     spec.promptPath = p;

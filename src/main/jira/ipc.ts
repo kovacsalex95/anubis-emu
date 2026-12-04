@@ -10,9 +10,14 @@ import type { JiraService } from './service';
  */
 export const JIRA_CHANNELS = ['jira:status', 'jira:setSettings', 'jira:setToken', 'jira:clearToken', 'jira:test', 'jira:mySprint', 'jira:issue'] as const;
 
-export function registerJiraIpc(handle: ReturnType<typeof makeHandle>, jira: JiraService): void {
+/** `onSettings`: Jira's settings changed (main pushes the new settings to the page). */
+export function registerJiraIpc(handle: ReturnType<typeof makeHandle>, jira: JiraService, onSettings: () => void = () => {}): void {
   handle('jira:status', [], () => jira.status());
-  handle('jira:setSettings', [JiraSettingsPatchSchema], (patch) => jira.setSettings(patch));
+  handle('jira:setSettings', [JiraSettingsPatchSchema], async (patch) => {
+    const st = await jira.setSettings(patch);
+    onSettings();
+    return st;
+  });
   // The schema is loose here on purpose: a malformed token gets a friendly answer, not "refused: arguments".
   handle('jira:setToken', [z.string().max(4096)], (token) => jira.setToken(token));
   handle('jira:clearToken', [], () => jira.clearToken());

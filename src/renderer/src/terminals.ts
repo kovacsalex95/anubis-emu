@@ -4,8 +4,10 @@ import { WebglAddon } from '@xterm/addon-webgl';
 import { SearchAddon } from '@xterm/addon-search';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import { Unicode11Addon } from '@xterm/addon-unicode11';
-import { useAnubis, whenSaved } from './store';
+import { useAnubis } from './store';
 import { shiftEnterDecision } from '../../shared/keys';
+import { shortcutOf } from './platform';
+import { FONT_SIZE_DEFAULT, type TerminalSettings } from '../../shared/state';
 
 /**
  * One xterm.js instance per window, kept outside React so a window survives dockview moving its
@@ -16,6 +18,11 @@ type Entry = {
   fit: FitAddon;
   search: SearchAddon;
   el: HTMLDivElement;
+  /** The WebGL renderer, loaded only while the window's tab is shown (Chromium keeps ~16 WebGL contexts). */
+  webgl: WebglAddon | null;
+  /** Context losses so far: after the second, the terminal stays on the DOM renderer. */
+  webglLost: number;
+  visible: boolean;
   ptyOpen: boolean;
   opening: boolean;
   offEvent: (() => void) | null;
@@ -52,16 +59,29 @@ export const THEME: ITheme = {
   brightWhite: '#f4f6fa',
 };
 
+const DEFAULT_TERMINAL: TerminalSettings = { fontSize: FONT_SIZE_DEFAULT, fontFamily: 'JetBrains Mono', scrollback: 10_000, copyOnSelect: false };
+
+function terminalSettings(): TerminalSettings {
+  return useAnubis.getState().settings?.terminal ?? DEFAULT_TERMINAL;
+}
+
+/** The user's family first, then the bundled font and the system monospace. */
+function fontStack(family: string): string {
+  const fallbacks = "'JetBrains Mono', 'DejaVu Sans Mono', monospace";
+  return family && family !== 'JetBrains Mono' ? `'${family}', ${fallbacks}` : fallbacks;
+}
+
 function create(winId: string): Entry {
   const api = window.anubis;
   const el = document.createElement('div');
   el.className = 'term-el';
   el.dataset.winId = winId;
+  const ts = terminalSettings();
   const term = new Terminal({
-    scrollback: 10_000,
+    scrollback: ts.scrollback,
     allowProposedApi: true,
-    fontFamily: "'JetBrains Mono', 'DejaVu Sans Mono', monospace",
-    fontSize: 13,
+    fontFamily: fontStack(ts.fontFamily),
+    fontSize: ts.fontSize,
     fontWeightBold: 700,
     cursorBlink: true,
     theme: THEME,
@@ -83,24 +103,21 @@ function create(winId: string): Entry {
       if (entries.get(winId)?.ptyOpen) void api.pty.input(winId, nl.send);
       return false;
     }
-    if (e.type !== 'keydown' || !e.ctrlKey || !e.shiftKey || e.altKey) return true;
-    const key = e.key.toLowerCase();
-    if (key === 'c') {
+    // An app shortcut never reaches the shell: xterm.js ignores preventDefault, so it must be refused here
+    // (the page's own listener runs the action). Copy, paste and find act on this terminal.
+    const id = shortcutOf(e);
+    if (!id) return true;
+    if (id === 'copy') {
       const sel = term.getSelection();
       if (sel) void api.clipboard.write(sel);
-      return false;
-    }
-    if (key === 'v') {
+    } else if (id === 'paste') {
       void api.clipboard.read().then((text) => {
         if (text) term.paste(text);
       });
-      return false;
-    }
-    if (key === 'f') {
+    } else if (id === 'find') {
       useAnubis.getState().setSearchOpen(winId, true);
-      return false;
     }
-    return true;
+    return false;
   });
   term.onData((d) => {
     if (entries.get(winId)?.ptyOpen) void api.pty.input(winId, d);
@@ -109,8 +126,18 @@ function create(winId: string): Entry {
     if (entries.get(winId)?.ptyOpen) void api.pty.resize(winId, cols, rows);
   });
   term.textarea?.addEventListener('focus', () => useAnubis.getState().setActiveWin(winId));
+  // Copy on select (Settings → Terminal): once the selection settles.
+  let selTimer: ReturnType<typeof setTimeout> | null = null;
+  term.onSelectionChange(() => {
+    if (!terminalSettings().copyOnSelect) return;
+    if (selTimer) clearTimeout(selTimer);
+    selTimer = setTimeout(() => {
+      const sel = term.getSelection();
+      if (sel) void api.clipboard.write(sel);
+    }, 150);
+  });
 
-  const entry: Entry = { term, fit, search, el, ptyOpen: false, opening: false, offEvent: null };
+  const entry: Entry = { term, fit, search, el, webgl: null, webglLost: 0, visible: false, ptyOpen: false, opening: false, offEvent: null };
   entries.set(winId, entry);
   return entry;
 }
@@ -128,7 +155,6 @@ async function openPty(winId: string, entry: Entry): Promise<void> {
     }
   });
   try {
-    await whenSaved();
     await window.anubis.pty.open(winId, entry.term.cols, entry.term.rows);
     entry.ptyOpen = true;
     useAnubis.getState().setExited(winId, false);
@@ -147,16 +173,60 @@ export function attach(winId: string, host: HTMLElement): void {
   if (entry.el.parentElement !== host) host.appendChild(entry.el);
   if (fresh) {
     entry.term.open(entry.el);
-    try {
-      const webgl = new WebglAddon();
-      webgl.onContextLoss(() => webgl.dispose());
-      entry.term.loadAddon(webgl);
-    } catch {
-      // DOM renderer fallback.
-    }
+    const win = useAnubis.getState().windows.find((w) => w.id === winId);
+    setVisible(winId, !!win && win.tabId === useAnubis.getState().activeTabId);
   }
   fitNow(winId);
   if (!entry.ptyOpen && !useAnubis.getState().exited[winId]) void openPty(winId, entry);
+}
+
+function loadWebgl(entry: Entry): void {
+  if (entry.webgl || entry.webglLost >= 2) return;
+  try {
+    const webgl = new WebglAddon();
+    webgl.onContextLoss(() => {
+      entry.webglLost++;
+      dropWebgl(entry);
+    });
+    entry.term.loadAddon(webgl);
+    entry.webgl = webgl;
+  } catch {
+    // No WebGL: the DOM renderer draws.
+    entry.webglLost = 2;
+  }
+}
+
+function dropWebgl(entry: Entry): void {
+  try {
+    entry.webgl?.dispose();
+  } catch {
+    // already gone with its context
+  }
+  entry.webgl = null;
+}
+
+/**
+ * A window's tab was shown or hidden. Shown terminals draw with WebGL; hidden ones give their context back, so any
+ * number of windows across tabs stays under Chromium's limit. The buffer is kept either way.
+ */
+export function setVisible(winId: string, visible: boolean): void {
+  const entry = entries.get(winId);
+  if (!entry || !entry.el.isConnected) return;
+  entry.visible = visible;
+  if (visible) loadWebgl(entry);
+  else dropWebgl(entry);
+}
+
+/** Applies Settings → Terminal to every open terminal. */
+export function applyTerminalSettings(ts: TerminalSettings): void {
+  for (const [winId, e] of entries) {
+    const o = e.term.options;
+    if (o.fontSize !== ts.fontSize) o.fontSize = ts.fontSize;
+    const fam = fontStack(ts.fontFamily);
+    if (o.fontFamily !== fam) o.fontFamily = fam;
+    if (o.scrollback !== ts.scrollback) o.scrollback = ts.scrollback;
+    fitNow(winId);
+  }
 }
 
 export function fitNow(winId: string): void {
@@ -198,9 +268,38 @@ export function destroy(winId: string): void {
   void window.anubis.pty.close(winId);
   if (!entry) return;
   entry.offEvent?.();
+  dropWebgl(entry);
   entry.term.dispose();
   entry.el.remove();
   entries.delete(winId);
+}
+
+/** For the terminal's right-click menu. */
+export function selectionOf(winId: string): string {
+  return entries.get(winId)?.term.getSelection() ?? '';
+}
+
+export function copySelection(winId: string): void {
+  const sel = selectionOf(winId);
+  if (sel) void window.anubis.clipboard.write(sel);
+}
+
+export function pasteInto(winId: string): void {
+  const term = entries.get(winId)?.term;
+  if (!term) return;
+  void window.anubis.clipboard.read().then((text) => {
+    if (text) term.paste(text);
+  });
+  term.focus();
+}
+
+export function selectAll(winId: string): void {
+  entries.get(winId)?.term.selectAll();
+}
+
+/** Clears the scrollback and the screen (the shell's own output stays as it is). */
+export function clearTerminal(winId: string): void {
+  entries.get(winId)?.term.clear();
 }
 
 export function hasTerminal(winId: string): boolean {

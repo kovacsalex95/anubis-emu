@@ -52,7 +52,7 @@ test('a launch.json fixture gives a card that launches correctly; a wrong META p
   await expect(page.getByTestId('launch-card')).toContainText('PROJ-7 · orch, ready to launch');
 
   await page.getByTestId('card-launch').click();
-  await page.keyboard.press('Control+1'); // the Sessions view; the shortcut leaves the terminal focused
+  await page.keyboard.press('Control+Shift+Digit1'); // the Sessions view; the shortcut leaves the terminal focused
   await expect(page.locator('.tab-title', { hasText: 'PROJ-7' })).toHaveCount(1);
   await expect(page.locator('.win-title', { hasText: 'PROJ-7 · orch' })).toHaveCount(1);
   await expect(page.getByTestId('launch-card')).toHaveCount(0); // handled

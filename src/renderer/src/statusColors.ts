@@ -1,5 +1,5 @@
 /**
- * One colour map for status chips (META's statuses use it too). A status maps to a
+ * One colour map for status chips (Jira's and META's statuses). A status maps to a
  * tone; `styles.css` defines one `.tone-<tone>` class per tone. Unknown values get `neutral`.
  */
 export const TONES = ['neutral', 'grey', 'blue', 'green', 'amber', 'purple', 'done', 'archived'] as const;

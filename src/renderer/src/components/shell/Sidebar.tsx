@@ -14,7 +14,8 @@ export function Sidebar() {
   const width = useAnubis((s) => s.settings?.ui.sidebarWidth ?? 280);
   const drag = useRef<{ x: number; w: number } | null>(null);
 
-  const setWidth = (w: number) => useAnubis.getState().setUi({ sidebarWidth: Math.round(Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, w))) });
+  const setWidth = (w: number, local = false) =>
+    useAnubis.getState().setUi({ sidebarWidth: Math.round(Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, w))) }, { local });
 
   return (
     <aside className="sidebar" data-testid="sidebar" data-view={view}>
@@ -36,10 +37,12 @@ export function Sidebar() {
           drag.current = { x: e.clientX, w: width };
         }}
         onPointerMove={(e) => {
-          if (drag.current) setWidth(drag.current.w + e.clientX - drag.current.x);
+          if (drag.current) setWidth(drag.current.w + e.clientX - drag.current.x, true);
         }}
         onPointerUp={() => {
+          if (!drag.current) return;
           drag.current = null;
+          useAnubis.getState().commitUi();
         }}
         onKeyDown={(e) => {
           if (e.key === 'ArrowLeft') setWidth(width - 16);

@@ -1,19 +1,27 @@
-import { useEffect, useState } from 'react';
-import { NAME_RE, PERMISSION_MODES, WORKTREE_RE, type PermissionMode } from '../../../shared/launch';
+import { useEffect, useMemo, useState } from 'react';
+import type { RepoInfo } from '../../../shared/api';
+import { keyInBranch, NAME_RE, PERMISSION_MODES, suggestSessionName, WORKTREE_RE, type PermissionMode } from '../../../shared/launch';
+import { posixBasename, shortenHome } from '../../../shared/paths';
+import { paletteFilter } from '../../../shared/palette';
 import { useAnubis } from '../store';
 import { useUi } from '../ui';
 import { launchInNewWindow } from '../launch';
+import { Modal } from './ui';
 
 const NEW_TAB = '__new__';
 
-/** Builds a LaunchSpec; main validates it again and types the line. */
+/** Builds a LaunchSpec; main validates it again (the folder must be under the dev root) and types the line. */
 export function NewSessionDialog() {
   const settings = useAnubis((s) => s.settings);
+  const home = useAnubis((s) => s.home);
   const tabs = useAnubis((s) => s.tabs);
   const activeTabId = useAnubis((s) => s.activeTabId);
-  const [repos, setRepos] = useState<string[] | null>(null);
+  const [repos, setRepos] = useState<RepoInfo[] | null>(null);
+  const [other, setOther] = useState<string | null>(null);
+  const [filter, setFilter] = useState('');
   const [cwd, setCwd] = useState('');
   const [name, setName] = useState('');
+  const [nameTouched, setNameTouched] = useState(false);
   const [promptPath, setPromptPath] = useState('');
   const [worktree, setWorktree] = useState('');
   const [mode, setMode] = useState<PermissionMode>(settings?.defaultPermissionMode ?? 'auto');
@@ -23,11 +31,24 @@ export function NewSessionDialog() {
   const close = () => useUi.getState().openDialog(null);
 
   useEffect(() => {
-    void window.anubis.repos.list().then((r) => {
-      setRepos(r);
-      if (r[0]) setCwd((c) => c || r[0]!);
-    });
+    void window.anubis.repos.list().then(setRepos);
   }, []);
+
+  const shown = useMemo(() => paletteFilter(filter, repos ?? [], (r) => `${posixBasename(r.path)} ${r.branch ?? ''}`), [filter, repos]);
+
+  /** Picks a folder; the name follows it until the user types one. */
+  const choose = (path: string, branch: string | null) => {
+    setCwd(path);
+    if (!nameTouched) setName(suggestSessionName(path, branch));
+  };
+
+  // The first repository (or the first match of the filter) is picked by default.
+  useEffect(() => {
+    if (other) return;
+    const first = shown[0];
+    if (first && !shown.some((r) => r.path === cwd)) choose(first.path, first.branch);
+    // Runs when the shown list changes only (`choose` and `cwd` are read as they are then).
+  }, [shown]);
 
   const nameOk = NAME_RE.test(name);
   const wtOk = worktree === '' || WORKTREE_RE.test(worktree);
@@ -42,13 +63,7 @@ export function NewSessionDialog() {
     if (target === NEW_TAB) target = useAnubis.getState().addTab(key ?? name.slice(0, 30), undefined, key);
     const res = await launchInNewWindow(
       target,
-      {
-        cwd,
-        name,
-        permissionMode: mode,
-        ...(promptPath ? { promptPath } : {}),
-        ...(worktree ? { worktree } : {}),
-      },
+      { cwd, name, permissionMode: mode, ...(promptPath ? { promptPath } : {}), ...(worktree ? { worktree } : {}) },
       key,
     );
     setBusy(false);
@@ -56,109 +71,150 @@ export function NewSessionDialog() {
     else setError(res.error);
   };
 
+  const branchOf = (path: string) => repos?.find((r) => r.path === path)?.branch ?? null;
+
   return (
-    <div className="modal-backdrop" onMouseDown={close}>
-      <form
-        className="modal form"
-        onMouseDown={(e) => e.stopPropagation()}
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submit();
-        }}
-        data-testid="new-session"
-      >
-        <h3>New Claude session</h3>
-        <div className="modal-body">
-        <label>
-          Repository
-          <select value={cwd} onChange={(e) => setCwd(e.target.value)} data-testid="ns-repo">
-            {repos === null && <option>loading…</option>}
-            {repos?.length === 0 && <option value="">no git repositories under {settings?.devRoot}</option>}
-            {repos?.map((r) => (
-              <option key={r} value={r}>
-                {r.split('/').pop()}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Name
-          <input
-            autoFocus
-            value={name}
-            maxLength={60}
-            placeholder="PROJ-123 · orch"
-            onChange={(e) => setName(e.target.value)}
-            className={name && !nameOk ? 'invalid' : ''}
-            data-testid="ns-name"
-          />
-          <small>Letters, digits, space, ·, _, - and . (at most 60). Used as <code>-n</code>.</small>
-        </label>
-        <label>
-          Prompt file (optional)
-          <div className="f-row">
-            <input value={promptPath} placeholder="/abs/path/prompt.md" onChange={(e) => setPromptPath(e.target.value)} data-testid="ns-prompt" />
-            <button
-              type="button"
-              className="btn"
-              onClick={() =>
-                void window.anubis.dialog.pickPromptFile().then((p) => {
-                  if (p) setPromptPath(p);
-                })
-              }
-            >
-              Browse…
-            </button>
-          </div>
-          <small>Only the path is typed: <code>"$(cat '…')"</code>.</small>
-        </label>
-        <div className="f-row">
-          <label>
-            Worktree (optional)
-            <input value={worktree} placeholder="proj-123" onChange={(e) => setWorktree(e.target.value)} className={wtOk ? '' : 'invalid'} />
-          </label>
-          <label>
-            Permission mode
-            <select value={mode} onChange={(e) => setMode(e.target.value as PermissionMode)} data-testid="ns-mode">
-              {PERMISSION_MODES.map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Tab
-            <select value={tabId} onChange={(e) => setTabId(e.target.value)}>
-              {tabs.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.title}
-                </option>
-              ))}
-              <option value={NEW_TAB}>New tab</option>
-            </select>
-          </label>
-        </div>
-        <p className="hint">
-          {settings?.autoEnter
-            ? 'The line is typed and Enter is sent after 300 ms.'
-            : 'The line is typed at the prompt. Read it, then press Enter yourself.'}
-        </p>
-        {error && (
-          <p className="error" data-testid="ns-error">
-            {error}
-          </p>
-        )}
-        </div>
-        <div className="modal-actions">
+    <Modal
+      title="New Claude session"
+      onClose={close}
+      onSubmit={() => void submit()}
+      className="form"
+      testId="new-session"
+      actions={
+        <>
           <button type="button" className="btn" onClick={close}>
             Cancel
           </button>
           <button type="submit" className="btn primary" disabled={!canLaunch} data-testid="ns-launch">
             {busy ? 'Typing…' : 'Type launch line'}
           </button>
+        </>
+      }
+    >
+      <label>
+        Repository
+        <input
+          value={filter}
+          placeholder="Filter repositories"
+          aria-label="Filter repositories"
+          onChange={(e) => {
+            setOther(null);
+            setFilter(e.target.value);
+          }}
+          data-testid="ns-filter"
+          data-autofocus
+        />
+        <select
+          size={Math.min(6, Math.max(2, shown.length + (other ? 1 : 0)))}
+          value={cwd}
+          onChange={(e) => {
+            const p = e.target.value;
+            if (p !== other) setOther(null);
+            choose(p, branchOf(p));
+          }}
+          data-testid="ns-repo"
+          aria-label="Repository"
+        >
+          {repos === null && <option disabled>loading…</option>}
+          {other && <option value={other}>{shortenHome(other, home)}</option>}
+          {repos?.length === 0 && !other && <option disabled>no git repositories under {settings?.devRoot}</option>}
+          {shown.map((r) => (
+            <option key={r.path} value={r.path}>
+              {posixBasename(r.path)}
+              {r.branch ? `  (${r.branch})` : ''}
+            </option>
+          ))}
+        </select>
+        <div className="f-row">
+          <small className="grow">{cwd ? shortenHome(cwd, home) : 'Pick a repository'}{keyInBranch(branchOf(cwd)) ? ` · branch key ${keyInBranch(branchOf(cwd))}` : ''}</small>
+          <button
+            type="button"
+            className="btn"
+            data-testid="ns-other"
+            onClick={() =>
+              void window.anubis.dialog.pickFolder(settings?.devRoot).then((p) => {
+                if (!p) return;
+                setOther(p);
+                choose(p, null);
+              })
+            }
+          >
+            Other folder…
+          </button>
         </div>
-      </form>
-    </div>
+      </label>
+      <label>
+        Name
+        <input
+          value={name}
+          maxLength={60}
+          placeholder="PROJ-123 · orch"
+          onChange={(e) => {
+            setNameTouched(true);
+            setName(e.target.value);
+          }}
+          className={name && !nameOk ? 'invalid' : ''}
+          data-testid="ns-name"
+        />
+        <small>
+          Letters, digits, space, ·, _, - and . (at most 60). Used as <code>-n</code>.
+        </small>
+      </label>
+      <label>
+        Prompt file (optional)
+        <div className="f-row">
+          <input value={promptPath} placeholder="/abs/path/prompt.md" onChange={(e) => setPromptPath(e.target.value)} data-testid="ns-prompt" />
+          <button
+            type="button"
+            className="btn"
+            onClick={() =>
+              void window.anubis.dialog.pickPromptFile().then((p) => {
+                if (p) setPromptPath(p);
+              })
+            }
+          >
+            Browse…
+          </button>
+        </div>
+        <small>
+          Only the path is typed: <code>"$(cat '…')"</code>.
+        </small>
+      </label>
+      <div className="f-row">
+        <label>
+          Worktree (optional)
+          <input value={worktree} placeholder="proj-123" onChange={(e) => setWorktree(e.target.value)} className={wtOk ? '' : 'invalid'} />
+        </label>
+        <label>
+          Permission mode
+          <select value={mode} onChange={(e) => setMode(e.target.value as PermissionMode)} data-testid="ns-mode">
+            {PERMISSION_MODES.map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Tab
+          <select value={tabId} onChange={(e) => setTabId(e.target.value)}>
+            {tabs.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.title}
+              </option>
+            ))}
+            <option value={NEW_TAB}>New tab</option>
+          </select>
+        </label>
+      </div>
+      <p className="hint">
+        {settings?.autoEnter ? 'The line is typed and Enter is sent after 300 ms.' : 'The line is typed at the prompt. Read it, then press Enter yourself.'}
+      </p>
+      {error && (
+        <p className="error" data-testid="ns-error">
+          {error}
+        </p>
+      )}
+    </Modal>
   );
 }

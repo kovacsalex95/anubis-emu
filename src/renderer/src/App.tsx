@@ -1,20 +1,20 @@
 import { useEffect } from 'react';
 import { useAnubis } from './store';
 import { TabView, revealWindow } from './components/TabView';
-import { ColorPopover, ConfirmDialog } from './components/Overlays';
-import { newShellWindow } from './actions';
+import { ColorPopover, ConfirmDialog, ContextMenuHost } from './components/Overlays';
+import { CommandPalette } from './components/CommandPalette';
+import { ResumeBanner } from './components/ResumeBanner';
+import { SHORTCUT_ACTIONS } from './commands';
 import { useUi } from './ui';
 import { NewSessionDialog } from './components/NewSessionDialog';
 import { SettingsDialog } from './components/SettingsDialog';
 import { ActivityBar } from './components/shell/ActivityBar';
 import { Sidebar } from './components/shell/Sidebar';
 import { StatusBar } from './components/shell/StatusBar';
-import { showView, toggleSidebar } from './components/shell/shellActions';
 import { startMetaPolling } from './meta';
 import { startJiraPolling } from './jira';
-import type { View } from '../../shared/state';
-
-const VIEW_KEYS: Record<string, View> = { '1': 'sessions', '2': 'projects', '3': 'jira' };
+import { shortcutOf } from './platform';
+import { applyTerminalSettings } from './terminals';
 
 /** The app shell: activity bar | sidebar | main, and the status bar under all three. */
 export function App() {
@@ -33,37 +33,20 @@ export function App() {
     void window.anubis.status.get().then((m) => useAnubis.getState().setStatuses(m));
     const stopMeta = startMetaPolling();
     const stopJira = startJiraPolling();
+    // App shortcuts (src/shared/shortcuts.ts). A focused terminal swallows the same keys (terminals.ts), so none
+    // reaches the shell. Copy, paste and find belong to the focused terminal or input and are not handled here.
     const onKey = (e: KeyboardEvent) => {
-      if (!e.ctrlKey || e.altKey || e.metaKey) return;
-      const st = useAnubis.getState();
-      const key = e.key.toLowerCase();
-      if (e.shiftKey && key === 't') {
-        // New session moves here (it was New tab, which is now in the Sessions ⋯ menu).
-        e.preventDefault();
-        useUi.getState().openDialog('new-session');
-      } else if (e.shiftKey && (key === 'n' || key === 'e')) {
-        // Ctrl+Shift+N and Ctrl+Shift+E: split right. The terminal's own keys are C, V, F.
-        e.preventDefault();
-        newShellWindow(undefined, 'right');
-      } else if (e.shiftKey && key === 'o') {
-        e.preventDefault();
-        newShellWindow(undefined, 'below');
-      } else if (!e.shiftKey && key === 'b') {
-        e.preventDefault();
-        toggleSidebar();
-      } else if (!e.shiftKey && VIEW_KEYS[e.key]) {
-        e.preventDefault();
-        showView(VIEW_KEYS[e.key]!);
-      } else if (!e.shiftKey && (e.key === 'PageDown' || e.key === 'PageUp')) {
-        const i = st.tabs.findIndex((t) => t.id === st.activeTabId);
-        const next = st.tabs[(i + (e.key === 'PageDown' ? 1 : -1) + st.tabs.length) % st.tabs.length];
-        if (next) {
-          e.preventDefault();
-          st.setActiveTab(next.id);
-        }
-      }
+      const id = shortcutOf(e);
+      if (!id) return;
+      const run = SHORTCUT_ACTIONS[id];
+      if (!run) return;
+      e.preventDefault();
+      run();
     };
     window.addEventListener('keydown', onKey, true);
+    const offTerminal = useAnubis.subscribe((s, prev) => {
+      if (s.settings && s.settings.terminal !== prev.settings?.terminal) applyTerminalSettings(s.settings.terminal);
+    });
     return () => {
       off();
       offStatus();
@@ -71,6 +54,7 @@ export function App() {
       stopMeta();
       stopJira();
       window.removeEventListener('keydown', onKey, true);
+      offTerminal();
     };
   }, []);
 
@@ -84,6 +68,7 @@ export function App() {
       <ActivityBar />
       {sidebarOpen && <Sidebar />}
       <main className="main" data-testid="main">
+        <ResumeBanner />
         <div className="tab-stack">
           {tabs.map((t) => (
             <TabView key={t.id} tabId={t.id} visible={t.id === activeTabId} />
@@ -93,6 +78,8 @@ export function App() {
       <StatusBar />
       {dialog === 'new-session' && <NewSessionDialog />}
       {dialog === 'settings' && <SettingsDialog />}
+      {dialog === 'palette' && <CommandPalette />}
+      <ContextMenuHost />
       <ColorPopover />
       <ConfirmDialog />
     </div>

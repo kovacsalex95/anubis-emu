@@ -4,6 +4,7 @@ import type { LaunchResult } from '../../shared/api';
 import { launchInNewWindow, launchInWindow } from './launch';
 import { useAnubis } from './store';
 import { revealWindow } from './components/TabView';
+import { tabForProjectKey as tabFor } from './tabs';
 
 const REFRESH_MS = 60_000;
 
@@ -37,12 +38,6 @@ export function startMetaPolling(): () => void {
   return () => clearInterval(t);
 }
 
-/** The tab for a project key (created if missing). */
-function tabFor(key: string): string {
-  const st = useAnubis.getState();
-  const tab = st.tabs.find((t) => t.projectKey === key) ?? st.tabs.find((t) => t.title === key);
-  return tab ? tab.id : st.addTab(key, undefined, key === 'META' ? undefined : key);
-}
 
 /** Opens a window in the project's tab and has main type the card's launch line (main re-reads the file). */
 export function launchCard(card: LaunchCard): Promise<LaunchResult> {

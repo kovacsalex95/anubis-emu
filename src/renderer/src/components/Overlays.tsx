@@ -3,6 +3,7 @@ import { COLORS } from '../../../shared/state';
 import { COLOR_HEX } from '../colors';
 import { useAnubis } from '../store';
 import { useUi } from '../ui';
+import { MenuPopup, Modal } from './ui';
 
 export function ColorPopover() {
   const target = useUi((s) => s.colorTarget);
@@ -41,16 +42,13 @@ export function ConfirmDialog() {
   if (!req) return null;
   const close = () => useUi.getState().ask(null);
   return (
-    <div className="modal-backdrop" onMouseDown={close}>
-      <div className="modal" role="dialog" aria-label={req.title} onMouseDown={(e) => e.stopPropagation()} data-testid="confirm">
-        <h3>{req.title}</h3>
-        <div className="modal-body">
-        {req.body.map((line, i) => (
-          <p key={i}>{line}</p>
-        ))}
-        </div>
-        <div className="modal-actions">
-          <button type="button" className="btn" onClick={close}>
+    <Modal
+      title={req.title}
+      onClose={close}
+      testId="confirm"
+      actions={
+        <>
+          <button type="button" className="btn" onClick={close} data-autofocus={req.actions.length === 0 || undefined}>
             {req.actions.length ? 'Cancel' : 'Close'}
           </button>
           {req.actions.map((a) => (
@@ -66,8 +64,19 @@ export function ConfirmDialog() {
               {a.label}
             </button>
           ))}
-        </div>
-      </div>
-    </div>
+        </>
+      }
+    >
+      {req.body.map((line, i) => (
+        <p key={i}>{line}</p>
+      ))}
+    </Modal>
   );
+}
+
+/** The open right-click menu, if any (useUi.openContextMenu). */
+export function ContextMenuHost() {
+  const m = useUi((s) => s.contextMenu);
+  if (!m) return null;
+  return <MenuPopup label={m.label} items={m.items} anchor={{ x: m.x, y: m.y }} onClose={() => useUi.getState().openContextMenu(null)} testId="context" />;
 }

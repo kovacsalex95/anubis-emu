@@ -1,4 +1,4 @@
-# Supply chain: only electron and node-pty may run install scripts.
+# Supply chain (.claude/docs/decisions.md "Supply chain"): only electron and node-pty may run install scripts.
 allowBuilds:
   electron: true
   node-pty: true

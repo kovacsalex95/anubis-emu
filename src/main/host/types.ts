@@ -1,0 +1,44 @@
+import type { IPty } from 'node-pty';
+import type { RootDefaults } from '../../shared/state';
+import type { ProcessSource } from '../proc';
+
+export type HostKind = 'linux' | 'darwin' | 'wsl';
+
+export type ExecOptions = { cwd?: string; timeoutMs?: number; maxBuffer?: number };
+
+/**
+ * Where the shells run, and how main reaches that world. Paths given to and returned from a Host are "shell paths":
+ * POSIX, as the shell and `claude` see them. On Linux and macOS that is the machine itself; on Windows it is a WSL
+ * distro, and `toHostPath` turns a shell path into one the app can open (`\\wsl.localhost\<distro>\…`).
+ */
+export interface Host {
+  readonly kind: HostKind;
+  /** Reads what the Host needs once (login PATH, the shell, WSL's distro and home). Throws when it cannot work. */
+  init(): Promise<void>;
+  /** The user's home in the shell's world. */
+  readonly home: string;
+  /** The default dev and META folders for a fresh state. */
+  roots(): RootDefaults;
+  /** Starts a login shell in `cwd` (a shell path that exists). `shell`: the shell's path in its world. */
+  spawnShell(o: { winId: string; cwd: string; cols: number; rows: number }): { pty: IPty; shell: string };
+  /** The shell's process id in the shell's world (WSL: the Linux pid, found from the window's marker). */
+  shellPid(winId: string, pty: IPty): number | undefined;
+  /** True when the shell sits at its prompt (it is the terminal's foreground process group). */
+  isShellIdle(winId: string, pty: IPty, shell: string): Promise<boolean>;
+  /** Ends a shell: SIGHUP on Linux and macOS, as a terminal closing a tab; ends `wsl.exe` on Windows. */
+  closeShell(pty: IPty): void;
+  /** Runs a program in the shell's world with the login PATH, no shell, and resolves with its stdout. */
+  exec(cmd: string, args: string[], o?: ExecOptions): Promise<string>;
+  /** The `claude` executable (a shell path), or null. */
+  findClaude(): Promise<string | null>;
+  readonly processes: ProcessSource;
+  toHostPath(p: string): string;
+  /** A path the app got from the OS (a file dialog) as a shell path; null when the shell cannot see it. */
+  fromHostPath(p: string): string | null;
+  /** Resolves symlinks of a shell path; null when it does not exist. */
+  realpath(p: string): string | null;
+  /** Whether `fs.watch` reports changes under shell paths. */
+  readonly supportsWatch: boolean;
+  /** Settings text naming the OS secret store. */
+  secretStoreName(): string;
+}

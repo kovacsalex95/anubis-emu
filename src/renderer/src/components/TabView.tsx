@@ -4,7 +4,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useAnubis } from '../store';
 import { TerminalPanel } from './TerminalPanel';
 import { PaneHeader } from './PaneHeader';
-import { focus } from '../terminals';
+import { focus, setVisible } from '../terminals';
 import { newShellWindow } from '../actions';
 import { dockApis as apis, takePendingPlacement } from '../dock';
 import { placement } from '../../../shared/placement';
@@ -81,6 +81,10 @@ export function TabView({ tabId, visible }: { tabId: string; visible: boolean })
     if (apiRef.current) sync(apiRef.current, winIds);
   }, [winIds]);
   useEffect(() => () => void apis.delete(tabId), [tabId]);
+  // WebGL only for the shown tab's terminals (terminals.ts setVisible).
+  useEffect(() => {
+    for (const id of winIds) setVisible(id, visible);
+  }, [visible, winIds]);
 
   return (
     <div className={visible ? 'tab-view' : 'tab-view hidden'} data-testid="tab-view" data-tab-id={tabId}>

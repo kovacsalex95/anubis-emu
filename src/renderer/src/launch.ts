@@ -1,6 +1,6 @@
 import type { LaunchSpec } from '../../shared/launch';
 import type { LaunchResult } from '../../shared/api';
-import { persistNow, useAnubis } from './store';
+import { useAnubis } from './store';
 import { closeWindowNow } from './actions';
 import { focus } from './terminals';
 
@@ -16,8 +16,12 @@ export async function launchInNewWindow(
 ): Promise<LaunchResult> {
   const st = useAnubis.getState();
   st.setActiveTab(tabId);
-  const winId = st.addWindow(tabId, { cwd: spec.cwd, title: spec.name, ...(projectKey ? { projectKey } : {}) });
-  await persistNow();
+  let winId: string;
+  try {
+    winId = await st.addWindow(tabId, { cwd: spec.cwd, title: spec.name, ...(projectKey ? { projectKey } : {}) });
+  } catch {
+    return { ok: false, error: 'the window could not be created' };
+  }
   const res = await run(winId);
   if (!res.ok) closeWindowNow(winId);
   else setTimeout(() => focus(winId), 50);

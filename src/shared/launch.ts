@@ -20,3 +20,17 @@ export const LaunchSpecSchema = z
   })
   .strip();
 export type LaunchSpec = z.infer<typeof LaunchSpecSchema>;
+
+/** A Jira-like key in a branch name (`feature/proj-123-login` → `PROJ-123`), or null. */
+export function keyInBranch(branch: string | null | undefined): string | null {
+  const m = /(?:^|[^A-Za-z0-9])([A-Za-z][A-Za-z0-9]{1,15}-\d{1,9})(?![0-9])/.exec(branch ?? '');
+  return m ? m[1]!.toUpperCase() : null;
+}
+
+/** A session name to start from: the branch's key, else the repository's folder name made to fit `NAME_RE`. */
+export function suggestSessionName(repoPath: string, branch: string | null): string {
+  const key = keyInBranch(branch);
+  if (key && NAME_RE.test(key)) return key;
+  const base = (repoPath.replace(/\/+$/, '').split('/').pop() ?? '').replace(/[^\p{L}\p{N} ·_\-.]/gu, '-').slice(0, 60);
+  return NAME_RE.test(base) ? base : '';
+}

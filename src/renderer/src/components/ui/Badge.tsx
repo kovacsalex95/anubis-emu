@@ -8,7 +8,7 @@ export type BadgeProps = {
   showZero?: boolean;
 };
 
-/** A small round count. Renders nothing for 0 unless `showZero`. */
+/** A small round count Renders nothing for 0 unless `showZero`. */
 export function Badge({ count, tone = 'red', title, testId, showZero }: BadgeProps) {
   if (!count && !showZero) return null;
   return (

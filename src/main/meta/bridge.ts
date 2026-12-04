@@ -1,12 +1,13 @@
-import { execFile } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
-import { join, sep } from 'node:path';
+import { posix } from 'node:path';
+import { host } from '../host';
+import { hfs } from '../host/fs';
+import { isWithin } from '../fsutil';
+import { markHandled, ParseCache, specOf } from '../launchFiles';
 import { KEY_RE, LaunchFileSchema, SnapshotSchema, type LaunchCard, type MetaProject, type MetaView, type Snapshot, type StartViaMetaResult } from '../../shared/meta';
-import type { LaunchSpec } from '../../shared/launch';
 import type { WinStatus } from '../../shared/status';
 import type { LaunchResult } from '../../shared/api';
-import { sanitizeEnv } from '../env';
 import { validateSpec } from '../launch/validate';
+import { CLEAR_LINE } from '../launch/quote';
 import { log, errText } from '../log';
 import type { PtyManager } from '../pty';
 import type { Store } from '../store';
@@ -15,8 +16,7 @@ const SNAPSHOT_TTL_MS = 55_000;
 const SNAPSHOT_TIMEOUT_MS = 30_000;
 const MAX_SNAPSHOT_BYTES = 8 * 1024 * 1024;
 const MAX_LAUNCH_FILE_BYTES = 16 * 1024;
-const CTRL_U = '\x15';
-/** How long a queued `/start` waits for a newly launched META to become idle. */
+/** How long a queued `/start` waits for a newly launched META to become idle (decisions.md "Queued /start"). */
 export const PENDING_START_MS = 10 * 60_000;
 
 type Deps = {
@@ -31,27 +31,13 @@ type Deps = {
   now?: () => number;
 };
 
-function real(p: string): string | null {
-  try {
-    return realpathSync(p);
-  } catch {
-    return null;
-  }
-}
 
-function within(child: string, root: string): boolean {
-  return child.startsWith(root.endsWith(sep) ? root : root + sep);
-}
+const join = posix.join;
+const real = (p: string) => hfs.real(p);
 
+/** `python3 scripts/snapshot.py --json` in META's folder, in the shells' world (WSL on Windows). */
 function defaultRunSnapshot(metaRoot: string): Promise<string> {
-  return new Promise((resolve, reject) => {
-    execFile(
-      'python3',
-      [join(metaRoot, 'scripts', 'snapshot.py'), '--json'],
-      { cwd: metaRoot, timeout: SNAPSHOT_TIMEOUT_MS, maxBuffer: MAX_SNAPSHOT_BYTES, env: sanitizeEnv(process.env) },
-      (err, stdout) => (err ? reject(err) : resolve(stdout)),
-    );
-  });
+  return host().exec('python3', [join(metaRoot, 'scripts', 'snapshot.py'), '--json'], { cwd: metaRoot, timeoutMs: SNAPSHOT_TIMEOUT_MS, maxBuffer: MAX_SNAPSHOT_BYTES });
 }
 
 /** The page's view of a snapshot: projects in priority order, each with its live sessions. */
@@ -98,6 +84,7 @@ export class MetaBridge {
   private gen = 0;
   private lastCards = '';
   private timer: NodeJS.Timeout | null = null;
+  private readonly parsed = new ParseCache<LaunchCard>();
 
   constructor(private readonly deps: Deps) {}
 
@@ -120,6 +107,7 @@ export class MetaBridge {
     this.cache = null;
     this.inflight = null;
     this.lastCards = '';
+    this.parsed.clear();
     this.pollCards();
   }
 
@@ -138,7 +126,7 @@ export class MetaBridge {
   private async readSnapshot(): Promise<MetaView> {
     const root = this.metaRoot();
     const now = Date.now();
-    if (!existsSync(join(root, 'scripts', 'snapshot.py'))) {
+    if (!hfs.exists(join(root, 'scripts', 'snapshot.py'))) {
       return { ok: false, error: `META not found at ${root} (no scripts/snapshot.py). Set META's folder in Settings.`, fetchedAt: now };
     }
     let out: string;
@@ -170,9 +158,10 @@ export class MetaBridge {
     const projectsDir = join(root, 'projects');
     const handled = new Set(st.handledLaunchFiles);
     const out: LaunchCard[] = [];
+    const listed: string[] = [];
     let keys: string[];
     try {
-      keys = readdirSync(projectsDir);
+      keys = hfs.list(projectsDir);
     } catch {
       return [];
     }
@@ -181,16 +170,19 @@ export class MetaBridge {
       const dir = join(projectsDir, key, 'prompts');
       let names: string[];
       try {
-        names = readdirSync(dir).filter((n) => n.endsWith('.launch.json'));
+        names = hfs.list(dir).filter((n) => n.endsWith('.launch.json'));
       } catch {
         continue;
       }
       for (const n of names.sort()) {
         const file = join(dir, n);
         if (handled.has(file)) continue;
-        out.push(this.readCard(file, key, projectsDir, st.settings.devRoot, st.settings.defaultPermissionMode));
+        listed.push(file);
+        const sig = `${key}\0${projectsDir}\0${st.settings.devRoot}\0${st.settings.defaultPermissionMode}`;
+        out.push(this.parsed.get(file, sig, () => this.readCard(file, key, projectsDir, st.settings.devRoot, st.settings.defaultPermissionMode)));
       }
     }
+    this.parsed.keepOnly(listed);
     return out;
   }
 
@@ -208,9 +200,9 @@ export class MetaBridge {
     });
     let raw: unknown;
     try {
-      const st = statSync(file);
-      if (!st.isFile() || st.size > MAX_LAUNCH_FILE_BYTES) return bad('not a small regular file');
-      raw = JSON.parse(readFileSync(file, 'utf8'));
+      const st = hfs.stat(file);
+      if (!st?.isFile() || st.size > MAX_LAUNCH_FILE_BYTES) return bad('not a small regular file');
+      raw = JSON.parse(hfs.readText(file));
     } catch {
       return bad('not valid JSON');
     }
@@ -231,23 +223,14 @@ export class MetaBridge {
     // META writes prompts under its own projects/ folder; a launch file may not point a session at any other file.
     if (f.promptPath) {
       const rp = real(f.promptPath);
-      if (!rp || !within(rp, projectsDir)) return { ...base, error: "the prompt is not in META's projects folder" };
+      if (!rp || !isWithin(rp, projectsDir)) return { ...base, error: "the prompt is not in META's projects folder" };
     }
-    const v = validateSpec(this.specOf(base), devRoot);
+    const v = validateSpec(specOf(base), devRoot);
     if (!v.ok) return { ...base, error: v.error };
     return base;
   }
 
-  private specOf(c: Pick<LaunchCard, 'cwd' | 'name' | 'promptPath' | 'worktree' | 'permissionMode'>): LaunchSpec {
-    return {
-      cwd: c.cwd,
-      name: c.name,
-      ...(c.promptPath ? { promptPath: c.promptPath } : {}),
-      ...(c.worktree ? { worktree: c.worktree } : {}),
-      permissionMode: c.permissionMode as LaunchSpec['permissionMode'],
-    };
-  }
-
+  /** META's cards changed (pushed to the page; the ready jobs follow). */
   private pollCards(): void {
     const cards = this.cards();
     const sig = JSON.stringify(cards);
@@ -257,10 +240,7 @@ export class MetaBridge {
   }
 
   private markHandled(file: string): void {
-    this.deps.store.update((s) => ({
-      ...s,
-      handledLaunchFiles: [...s.handledLaunchFiles.filter((f) => f !== file), file].slice(-5000),
-    }));
+    markHandled(this.deps.store, file);
     this.pollCards();
   }
 
@@ -269,7 +249,7 @@ export class MetaBridge {
     const card = this.cards().find((c) => c.file === file);
     if (!card) return { ok: false, error: 'this launch card is gone' };
     if (card.error) return { ok: false, error: card.error };
-    const res = await this.deps.launch(winId, this.specOf(card));
+    const res = await this.deps.launch(winId, specOf(card));
     if (res.ok) {
       this.markHandled(file);
       log('info', 'launch card used', { key: card.key });
@@ -289,7 +269,7 @@ export class MetaBridge {
   startViaMeta(key: string): StartViaMetaResult {
     if (!KEY_RE.test(key)) return { ok: false, error: 'not a project key' };
     const root = real(this.metaRoot());
-    if (!root || !existsSync(join(root, 'scripts', 'snapshot.py'))) return { ok: false, error: 'META not found (Settings)' };
+    if (!root || !hfs.exists(join(root, 'scripts', 'snapshot.py'))) return { ok: false, error: 'META not found (Settings)' };
     const metaWins = this.deps.store.get().windows.filter((w) => real(w.cwd) === root);
     const running = metaWins.find((w) => w.claude?.name === 'META' && this.isRunning(w.id));
     if (running) {
@@ -306,14 +286,14 @@ export class MetaBridge {
   }
 
   /**
-   * For the META command whitelist (`/close <KEY> done` …): types `line`, without Enter, into the
+   * For the views' META command whitelist (`/close <KEY> done` …): types `line`, without Enter, into the
    * running, idle META session, with the same checks as `/start`. The caller owns the whitelist; this only refuses
    * anything that is not one printable line of at most 200 characters. No queue: with META not running it says so.
    */
   typeMetaLine(line: string): { ok: true; winId: string } | { ok: false; error: string; winId?: string } {
     if (!/^\/[\x20-\x7e]{1,199}$/.test(line)) return { ok: false, error: 'not a META command' };
     const root = real(this.metaRoot());
-    if (!root || !existsSync(join(root, 'scripts', 'snapshot.py'))) return { ok: false, error: 'META not found (Settings)' };
+    if (!root || !hfs.exists(join(root, 'scripts', 'snapshot.py'))) return { ok: false, error: 'META not found (Settings)' };
     const running = this.deps.store
       .get()
       .windows.find((w) => real(w.cwd) === root && w.claude?.name === 'META' && this.isRunning(w.id));
@@ -327,7 +307,7 @@ export class MetaBridge {
     const s = this.deps.statusOf(winId);
     if (s !== 'idle') return { ok: false, error: `META is ${s === 'needs-you' ? 'waiting for you' : (s ?? 'not ready')}; try again when it is idle`, winId };
     if (!this.deps.ptys.has(winId)) return { ok: false, error: 'the META window has no shell', winId };
-    this.deps.ptys.input(winId, `${CTRL_U}${line}`);
+    this.deps.ptys.input(winId, `${CLEAR_LINE}${line}`);
     return { ok: true, winId };
   }
 
@@ -350,7 +330,7 @@ export class MetaBridge {
       .windows.find((w) => real(w.cwd) === root && w.claude?.name === 'META' && this.deps.statusOf(w.id) === 'idle' && this.deps.ptys.has(w.id));
     if (!win) return null;
     this.pending = null;
-    this.deps.ptys.input(win.id, `${CTRL_U}/start ${p.key}`);
+    this.deps.ptys.input(win.id, `${CLEAR_LINE}/start ${p.key}`);
     log('info', 'start via META typed', { key: p.key, queued: true });
     this.deps.reveal?.(win.id);
     return win.id;

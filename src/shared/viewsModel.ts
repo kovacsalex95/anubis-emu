@@ -3,7 +3,7 @@ import type { MetaCommandKind } from './viewsApi';
 
 /**
  * The Projects view's pure logic: groups, order, age and stale, the actions by status. No DOM, no
- * store: unit-tested from a fixture snapshot (tests/unit/r3-views.test.ts; renderer-free so main's tsconfig can check it).
+ * store: unit-tested from a fixture snapshot (tests/unit/views-model.test.ts; renderer-free so main's tsconfig can check it).
  */
 
 export const GROUP_IDS = ['needs', 'running', 'waiting', 'ready', 'parked', 'done', 'archived'] as const;
@@ -27,7 +27,7 @@ export function groupSettingId(g: GroupId): string {
   return `projects:${g}`;
 }
 
-/** Collapsed = the default, flipped when the group's id is in `collapsedGroups`. */
+/** Collapsed = the default, flipped when the group's id is in `collapsedGroups` (decisions.md "Collapsed groups"). */
 export function isCollapsed(g: GroupId, toggled: readonly string[]): boolean {
   return COLLAPSED_BY_DEFAULT.has(g) !== toggled.includes(groupSettingId(g));
 }
@@ -37,7 +37,7 @@ export function isClosed(status: string): boolean {
   return status === 'done' || status === 'archived';
 }
 
-/** `reassigned === true` strictly: missing (null) means nobody looked. */
+/** `reassigned === true` strictly: missing (null) means nobody looked (decisions.md "Reassigned projects"). */
 export function isReassigned(p: Pick<MetaProject, 'reassigned' | 'status'>): boolean {
   return p.reassigned === true && !isClosed(p.status);
 }

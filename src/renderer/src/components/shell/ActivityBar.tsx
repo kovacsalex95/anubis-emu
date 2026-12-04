@@ -4,11 +4,13 @@ import { useAnubis } from '../../store';
 import { useUi } from '../../ui';
 import { Badge } from '../ui';
 import { showView } from './shellActions';
+import { keyLabel } from '../../platform';
+import type { ShortcutId } from '../../../../shared/shortcuts';
 
-const VIEW_ITEMS: { view: View; icon: LucideIcon; label: string; key: string }[] = [
-  { view: 'sessions', icon: ListTree, label: 'Sessions', key: 'Ctrl+1' },
-  { view: 'projects', icon: Folder, label: 'Projects', key: 'Ctrl+2' },
-  { view: 'jira', icon: Ticket, label: 'Jira', key: 'Ctrl+3' },
+const VIEW_ITEMS: { view: View; icon: LucideIcon; label: string; shortcut: ShortcutId }[] = [
+  { view: 'sessions', icon: ListTree, label: 'Sessions', shortcut: 'view1' },
+  { view: 'projects', icon: Folder, label: 'Projects', shortcut: 'view2' },
+  { view: 'jira', icon: Ticket, label: 'Jira', shortcut: 'view3' },
 ];
 
 /**
@@ -28,9 +30,9 @@ export function ActivityBar() {
             key={it.view}
             type="button"
             className={on ? 'act on' : 'act'}
-            aria-label={`${it.label} (${it.key})`}
+            aria-label={`${it.label} (${keyLabel(it.shortcut)})`}
             aria-pressed={on}
-            title={`${it.label} (${it.key})`}
+            title={`${it.label} (${keyLabel(it.shortcut)})`}
             data-testid={`view-${it.view}`}
             onClick={() => showView(it.view, true)}
           >
@@ -47,7 +49,7 @@ export function ActivityBar() {
         aria-label="Settings"
         title="Settings"
         data-testid="open-settings"
-        onClick={() => useUi.getState().openDialog('settings')}
+        onClick={() => useUi.getState().openSettings()}
       >
         <Settings size={18} strokeWidth={1.75} aria-hidden />
       </button>

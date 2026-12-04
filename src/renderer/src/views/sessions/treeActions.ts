@@ -1,16 +1,11 @@
 import type { GhostNode } from '../../../../shared/sessionsTree';
 import { persistNow, useAnubis } from '../../store';
+import { newId } from '../../ids';
+import { tabForProjectKey as tabForKey } from '../../tabs';
 import { useUi } from '../../ui';
 import { closeWindowNow, newShellWindow } from '../../actions';
 import { setPendingPlacement } from '../../dock';
 import { revealWindow } from '../../components/TabView';
-
-/** The project's tab (by key, then by title), created when missing. */
-function tabForKey(key: string): string {
-  const st = useAnubis.getState();
-  const tab = st.tabs.find((t) => t.projectKey === key) ?? st.tabs.find((t) => t.title === key);
-  return tab ? tab.id : st.addTab(key, undefined, key);
-}
 
 /**
  * Launch: a worker job opens a window split right of its orchestrator (the new window's parent), in the
@@ -24,12 +19,14 @@ export async function launchJob(g: GhostNode): Promise<void> {
   const parent = anchor && job.source === 'worker' ? anchor : undefined;
   const tabId = parent ? parent.tabId : job.source === 'meta' ? tabForKey(job.key) : (g.tabId ?? tabForKey(job.key));
   useAnubis.getState().setActiveTab(tabId);
-  const id = useAnubis.getState().addWindow(tabId, { cwd: job.cwd, title: job.name, projectKey: job.key });
-  if (parent) {
-    setPendingPlacement(id, 'right', parent.id);
-    useAnubis.getState().setWinParent(id, parent.id);
+  const id = newId('w');
+  if (parent) setPendingPlacement(id, 'right', parent.id);
+  try {
+    await useAnubis.getState().addWindow(tabId, { id, cwd: job.cwd, title: job.name, projectKey: job.key, ...(parent ? { parentWinId: parent.id } : {}) });
+  } catch {
+    useUi.getState().ask({ title: `“${job.name || 'Ready job'}” was not launched`, body: ['The window could not be created.'], actions: [] });
+    return;
   }
-  await persistNow();
   const res = await window.anubis.sessions.launchJob(id, job.file);
   if (!res.ok) {
     closeWindowNow(id);
@@ -54,8 +51,7 @@ export function showPromptPath(g: GhostNode): void {
 
 /** "Split as worker": a new shell split right of the orchestrator, in its cwd, with the orchestrator as parent. */
 export function splitAsWorker(orchWinId: string): void {
-  const id = newShellWindow(undefined, 'right', orchWinId);
-  if (id) useAnubis.getState().setWinParent(id, orchWinId);
+  void newShellWindow(undefined, 'right', orchWinId, orchWinId);
 }
 
 /** Moves a window to another tab (its pane is taken out of one dockview and added to the other; the shell stays). */
@@ -66,7 +62,7 @@ export function moveToTab(winId: string, tabId: string): void {
       const { parentWinId: _p, order: _o, ...rest } = w;
       return { ...rest, tabId };
     }),
-    // Children left behind keep no parent in another tab (main would drop it anyway).
+    // Children left behind keep no parent in another tab (main would drop it anyway: decisions.md "Parent links are validated by main").
   }));
   useAnubis.setState((s) => ({
     windows: s.windows.map((w) => {

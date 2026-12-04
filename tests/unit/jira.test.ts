@@ -111,7 +111,7 @@ describe('token storage', () => {
   });
   it('stores ciphertext only: not in state.json, not in the log, not in status()', async () => {
     const s = await configured();
-    s.store.flush();
+    s.store.flushNow();
     const disk = readFileSync(s.file, 'utf8');
     expect(disk).not.toContain(TOKEN);
     expect(JSON.parse(disk).secrets.jiraToken).toBeTruthy();
@@ -148,6 +148,7 @@ describe('client', () => {
     expect(res).toEqual({
       ok: true,
       fetchedAt: expect.any(Number),
+      truncated: false,
       issues: [{ key: 'PROJ-1', summary: '<b>x</b>', status: 'In Progress', statusCategory: 'indeterminate', priority: 'High', type: 'Task', parent: 'PROJ-9', updated: '2026-12-01', url: 'https://your-site.atlassian.net/browse/PROJ-1' }],
     });
     const c = s.calls[0]!;
@@ -163,6 +164,29 @@ describe('client', () => {
     s.tick(5 * 60_000 + 1);
     await s.svc.mySprint(false);
     expect(s.calls).toHaveLength(2);
+  });
+  it('follows nextPageToken until the last page, and stops at 500 issues', async () => {
+    const s = await configured();
+    const page = (from: number, n: number, next: string | null) =>
+      new Response(
+        JSON.stringify({
+          issues: Array.from({ length: n }, (_, i) => ({ key: `PROJ-${from + i}`, fields: { summary: 's' } })),
+          ...(next ? { nextPageToken: next } : { isLast: true }),
+        }),
+        { status: 200 },
+      );
+    let n = 0;
+    s.setReply(() => (n++ === 0 ? page(1, 100, 'tok-2') : page(101, 30, null)));
+    const two = await s.svc.mySprint(true);
+    expect(two).toMatchObject({ ok: true, truncated: false });
+    expect(two.ok && two.issues).toHaveLength(130);
+    expect(JSON.parse(String(s.calls[1]!.init.body)).nextPageToken).toBe('tok-2');
+
+    let m = 0;
+    s.setReply(() => page(m * 100 + 1, 100, `tok-${++m}`));
+    const many = await s.svc.mySprint(true);
+    expect(many).toMatchObject({ ok: true, truncated: true });
+    expect(many.ok && many.issues).toHaveLength(500);
   });
   it('gateway mode uses api.atlassian.com/ex/jira/<cloudId>', async () => {
     const s = await configured();
@@ -220,7 +244,7 @@ describe('client', () => {
   });
 });
 
-describe('IPC: no handler returns the token', () => {
+describe('IPC: no handler returns the token ', () => {
   it('calls every Jira channel; none answers with the token or its ciphertext', async () => {
     const s = await configured();
     s.setReply(() => new Response(JSON.stringify({ displayName: 'Jane Doe', issues: [], key: 'PROJ-1', fields: {} }), { status: 200 }));

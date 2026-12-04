@@ -3,7 +3,7 @@ import type { ReadyJob } from '../shared/sessions';
 import type { SessionsApi } from '../shared/sessionsApi';
 import { on } from './on';
 
-/** `window.anubis.sessions`: named, typed functions only. */
+/** `window.anubis.sessions` (the Sessions tree): named, typed functions only. */
 export const sessionsApi: SessionsApi = {
   jobs: () => ipcRenderer.invoke('sessions:jobs'),
   onJobs: (cb) => on<ReadyJob[]>('sessions:jobs', cb),

@@ -1,0 +1,133 @@
+import { join } from 'node:path';
+import type { Win } from '../../shared/state';
+import type { StatusMap } from '../../shared/status';
+import { JiraService, type TokenCrypto } from '../jira/service';
+import { Launcher } from '../launch/launcher';
+import { log } from '../log';
+import { MetaBridge } from '../meta/bridge';
+import { PtyManager } from '../pty';
+import { ReadyJobs } from '../sessions/readyJobs';
+import { StatusEngine } from '../status/engine';
+import { Store } from '../store';
+import type { Host } from '../host';
+import type { Page } from './page';
+
+/** Everything main runs, built once at start. IPC registration and the quit flow take this. */
+export type Services = {
+  store: Store;
+  ptys: PtyManager;
+  status: StatusEngine;
+  launcher: Launcher;
+  meta: MetaBridge;
+  readyJobs: ReadyJobs;
+  jira: JiraService;
+  page: Page;
+  host: Host;
+  /** `claude --version`, read once at start; null when claude is missing or the call failed. */
+  claudeVersion: Promise<string | null>;
+  start(): void;
+  stop(): void;
+};
+
+/** `claude --version` in the shells' world (no shell, 10 s). */
+async function readClaudeVersion(host: Host, claudePath: string | null): Promise<string | null> {
+  if (!claudePath) return null;
+  try {
+    const v = /^\s*(\d+\.\d+[\w.-]*)/.exec(await host.exec(claudePath, ['--version'], { timeoutMs: 10_000, maxBuffer: 64 * 1024 }))?.[1] ?? null;
+    if (!v) log('warn', 'claude --version unreadable');
+    return v;
+  } catch {
+    log('warn', 'claude --version failed');
+    return null;
+  }
+}
+
+export type ServicesOptions = {
+  userData: string;
+  crypto: TokenCrypto;
+  page: Page;
+  /** Initialised, and set as the current Host. */
+  host: Host;
+  /** A window entered needs-you (desktop notification). */
+  onNeedsYou: (win: Win) => void;
+  /** A window's session finished a turn (busy → idle). */
+  onFinished: (win: Win) => void;
+};
+
+export async function createServices(o: ServicesOptions): Promise<Services> {
+  const { page, host } = o;
+  const store = new Store(join(o.userData, 'state.json'), { defaults: host.roots() });
+  const ptys = new PtyManager(() => host);
+  const claudePath = await host.findClaude();
+  if (!claudePath) log('warn', 'claude not found');
+  const pushWindows = (wins: Win[]) => page.send('state:windows', wins);
+
+  // The status engine and META's bridge call each other (a status change may release a queued /start); `meta` is
+  // assigned before the engine starts.
+  let meta: MetaBridge | null = null;
+  let readyJobs: ReadyJobs | null = null;
+  const status = new StatusEngine({
+    store,
+    ptys,
+    claudePath,
+    pushStatuses: (m: StatusMap) => {
+      page.send('status:update', m);
+      meta?.onStatuses();
+    },
+    pushWindows,
+    onNeedsYou: o.onNeedsYou,
+    onFinished: o.onFinished,
+    procs: host.processes,
+    // Each process query on Windows starts wsl.exe: half the pace there.
+    tickMs: host.kind === 'wsl' ? 2000 : 1000,
+  });
+  const launcher = new Launcher({ ptys, store, pushWindows, onTyped: (winId) => status.markTyped(winId) });
+  meta = new MetaBridge({
+    store,
+    ptys,
+    launch: (winId, spec) => launcher.launch(winId, spec),
+    statusOf: (winId) => status.statusOf(winId),
+    pushCards: (cards) => {
+      page.send('meta:cards', cards);
+      readyJobs?.refresh();
+    },
+    reveal: (winId) => page.send('window:reveal', winId),
+  });
+  const bridge = meta;
+  const jobs = new ReadyJobs({
+    store,
+    snapshot: () => bridge.snapshot(false),
+    metaCards: () => bridge.cards(),
+    metaLaunch: (winId, file) => bridge.launchCard(winId, file),
+    metaDismiss: (file) => bridge.dismissCard(file),
+    launch: (winId, spec) => launcher.launch(winId, spec),
+    push: (list) => page.send('sessions:jobs', list),
+  });
+  readyJobs = jobs;
+  const jira = new JiraService({ store, crypto: o.crypto });
+
+  return {
+    store,
+    ptys,
+    status,
+    launcher,
+    meta: bridge,
+    readyJobs: jobs,
+    jira,
+    page,
+    host,
+    claudeVersion: readClaudeVersion(host, claudePath),
+    start() {
+      status.start();
+      bridge.start();
+      jobs.start();
+    },
+    stop() {
+      status.stop();
+      bridge.stop();
+      jobs.stop();
+      store.flushNow();
+      ptys.closeAll();
+    },
+  };
+}

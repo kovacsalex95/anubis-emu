@@ -1,9 +1,5 @@
-import { execFile } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { delimiter, join } from 'node:path';
 import { z } from 'zod';
-import { sanitizeEnv } from '../env';
+import { host } from '../host';
 
 /** Only the fields the app uses; everything else is dropped. */
 export const AgentSchema = z
@@ -23,17 +19,6 @@ export const AgentsSchema = z.array(z.unknown()).transform((items) =>
 );
 export type Agent = z.infer<typeof AgentSchema>;
 
-/** Finds the `claude` binary: PATH, then the installer's ~/.local/bin (a desktop launch has a short PATH). */
-export function findClaude(env: NodeJS.ProcessEnv = process.env): string | null {
-  const dirs = [...(env.PATH ?? '').split(delimiter), join(homedir(), '.local/bin'), '/usr/local/bin', '/usr/bin'];
-  for (const d of dirs) {
-    if (!d) continue;
-    const p = join(d, 'claude');
-    if (existsSync(p)) return p;
-  }
-  return null;
-}
-
 export function parseAgents(stdout: string): Agent[] | null {
   try {
     const parsed = AgentsSchema.safeParse(JSON.parse(stdout));
@@ -43,14 +28,11 @@ export function parseAgents(stdout: string): Agent[] | null {
   }
 }
 
-/** `claude agents --json`: documented "for scripts". Resolves null on any failure (status `unknown`). */
-export function readAgents(claudePath: string, timeoutMs = 10_000): Promise<Agent[] | null> {
-  return new Promise((resolve) => {
-    execFile(
-      claudePath,
-      ['agents', '--json'],
-      { timeout: timeoutMs, maxBuffer: 4 * 1024 * 1024, env: sanitizeEnv(process.env), windowsHide: true },
-      (err, stdout) => resolve(err ? null : parseAgents(stdout)),
-    );
-  });
+/** `claude agents --json`: documented "for scripts". Run in the shells' world; resolves null on any failure (status `unknown`). */
+export async function readAgents(claudePath: string, timeoutMs = 10_000): Promise<Agent[] | null> {
+  try {
+    return parseAgents(await host().exec(claudePath, ['agents', '--json'], { timeoutMs, maxBuffer: 4 * 1024 * 1024 }));
+  } catch {
+    return null;
+  }
 }

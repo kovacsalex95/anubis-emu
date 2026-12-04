@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { IDockviewPanelHeaderProps } from 'dockview-react';
-import { Columns2, Palette, RotateCcw, Rows2, X } from 'lucide-react';
+import { Columns2, FolderInput, Palette, Pencil, RotateCcw, Rows2, SquarePlus, X } from 'lucide-react';
+import type { MenuItem } from './ui';
+import { moveToNewTab, moveToTab } from '../views/sessions/treeActions';
 import { TitleSchema } from '../../../shared/state';
 import { COLOR_HEX } from '../colors';
 import { useAnubis } from '../store';
@@ -8,12 +10,11 @@ import { useUi } from '../ui';
 import { closeWindowAsked, newShellWindow } from '../actions';
 import { canResume, resumeWindow } from '../resume';
 import { IconButton, StatusDot } from './ui';
+import { keyLabel, labelWithKey } from '../platform';
+import { shortenHome } from '../../../shared/paths';
 
 /** `/home/user/dev/x` → `~/dev/x`. */
-export function shortPath(p: string, home: string): string {
-  if (home.length > 1 && (p === home || p.startsWith(`${home}/`))) return `~${p.slice(home.length)}`;
-  return p;
-}
+export const shortPath = shortenHome;
 
 /**
  * The pane header, drawn as dockview's only tab (`singleTabMode="fullwidth"`), so the tab strip
@@ -37,6 +38,28 @@ export function PaneHeader(props: IDockviewPanelHeaderProps) {
     setEditing(false);
   };
   const status = info?.status ?? (win.kind === 'shell' ? 'shell' : 'unknown');
+  const startRename = () => {
+    setDraft(win.title);
+    setEditing(true);
+  };
+  const onContextMenu = (e: React.MouseEvent) => {
+    e.preventDefault();
+    const st = useAnubis.getState();
+    const others = st.tabs.filter((t) => t.id !== win.tabId);
+    const items: MenuItem[] = [
+      { label: 'Rename', icon: Pencil, onSelect: startRename },
+      { label: 'Colour…', icon: Palette, onSelect: () => useUi.getState().openColor({ kind: 'win', id: winId, x: e.clientX, y: e.clientY }) },
+      { label: 'Split right', icon: Columns2, hint: keyLabel('splitRight'), onSelect: () => void newShellWindow(undefined, 'right', winId) },
+      { label: 'Split down', icon: Rows2, hint: keyLabel('splitDown'), onSelect: () => void newShellWindow(undefined, 'below', winId) },
+      ...(resumable ? [{ label: 'Resume', icon: RotateCcw, onSelect: () => void resumeWindow(winId) } as MenuItem] : []),
+      'separator',
+      ...others.map((t): MenuItem => ({ label: `Move to “${t.title}”`, icon: FolderInput, onSelect: () => moveToTab(winId, t.id) })),
+      { label: 'Move to a new tab', icon: SquarePlus, onSelect: () => moveToNewTab(winId) },
+      'separator',
+      { label: 'Close window', icon: X, danger: true, testId: 'ctx-close', onSelect: () => closeWindowAsked(winId) },
+    ];
+    useUi.getState().openContextMenu({ label: win.title, x: e.clientX, y: e.clientY, items });
+  };
   // Clicks on the buttons must not start dockview's tab drag or steal the terminal's focus first.
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 
@@ -45,6 +68,7 @@ export function PaneHeader(props: IDockviewPanelHeaderProps) {
       className={focused ? 'pane-head focused' : 'pane-head'}
       data-testid="win-tab"
       data-win-id={winId}
+      onContextMenu={onContextMenu}
       style={win.color ? ({ '--win-color': COLOR_HEX[win.color] } as React.CSSProperties) : undefined}
     >
       {win.color && <span className="pane-color" title={`colour: ${win.color}`} aria-hidden />}
@@ -69,10 +93,7 @@ export function PaneHeader(props: IDockviewPanelHeaderProps) {
         <span
           className="win-title"
           title="Double-click to rename"
-          onDoubleClick={() => {
-            setDraft(win.title);
-            setEditing(true);
-          }}
+          onDoubleClick={startRename}
         >
           {win.title}
         </span>
@@ -81,8 +102,8 @@ export function PaneHeader(props: IDockviewPanelHeaderProps) {
         {shortPath(win.cwd, home)}
       </span>
       <span className="pane-acts" onPointerDown={stop} onMouseDown={stop}>
-        <IconButton icon={Columns2} size="sm" label="Split right (Ctrl+Shift+E)" testId="split-right" onClick={() => newShellWindow(undefined, 'right', winId)} />
-        <IconButton icon={Rows2} size="sm" label="Split down (Ctrl+Shift+O)" testId="split-down" onClick={() => newShellWindow(undefined, 'below', winId)} />
+        <IconButton icon={Columns2} size="sm" label={labelWithKey('Split right', 'splitRight')} testId="split-right" onClick={() => newShellWindow(undefined, 'right', winId)} />
+        <IconButton icon={Rows2} size="sm" label={labelWithKey('Split down', 'splitDown')} testId="split-down" onClick={() => newShellWindow(undefined, 'below', winId)} />
         {resumable && (
           <IconButton
             icon={RotateCcw}

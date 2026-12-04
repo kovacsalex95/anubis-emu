@@ -82,8 +82,8 @@ export function JiraSettings() {
       </label>
       {!st.canStore && (
         <p className="error">
-          The secret store is “{st.backend}”, which keeps secrets as plain text, so the token cannot be stored. Enable KWallet (System Settings → KDE
-          Wallet), then restart the app.
+          The secret store is “{st.backend}”, which keeps secrets as plain text, so the token cannot be stored. Enable a keyring
+          (KDE Wallet or GNOME Keyring), then restart the app.
         </p>
       )}
       {err && <p className="error">{err}</p>}

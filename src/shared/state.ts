@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { IdSchema } from './ids';
 import { LaunchSpecSchema, PermissionModeSchema, UUID_RE, NAME_RE } from './launch';
+import { posixAbsPath } from './paths';
 
 /** Eight colours readable on the dark theme. */
 export const COLORS = ['blue', 'teal', 'green', 'yellow', 'orange', 'red', 'pink', 'purple'] as const;
@@ -40,7 +41,7 @@ export const ClaudeInfoSchema = z
     seen: z.boolean().optional(),
     /**
      * A turn ran in this session (agents said `busy`, or META's hook wrote a `Stop` for it). Claude Code keeps
-     * no conversation for a session that never had a turn, so Resume needs this.
+     * no conversation for a session that never had a turn, so Resume needs this (decisions.md "Resume needs a turn").
      */
     talked: z.boolean().optional(),
   })
@@ -54,7 +55,7 @@ export const WinSchema = z
     title: TitleSchema,
     color: ColorSchema.optional(),
     kind: z.enum(['claude', 'shell']),
-    cwd: z.string().startsWith('/').max(4096),
+    cwd: posixAbsPath(4096),
     projectKey: z.string().max(40).optional(),
     claude: ClaudeInfoSchema.optional(),
     /**
@@ -119,39 +120,86 @@ export const ProjectsSettingsSchema = z
 export type ProjectsSettings = z.infer<typeof ProjectsSettingsSchema>;
 export const ProjectsSettingsPatchSchema = z.object({ showDone: z.boolean(), showArchived: z.boolean() }).strict();
 
+/** Terminal preferences. Each field falls back to its default on a bad value. */
+export const FONT_SIZE_MIN = 9;
+export const FONT_SIZE_MAX = 28;
+export const FONT_SIZE_DEFAULT = 13;
+export const TerminalSettingsSchema = z
+  .object({
+    fontSize: z.number().int().min(FONT_SIZE_MIN).max(FONT_SIZE_MAX).catch(FONT_SIZE_DEFAULT).default(FONT_SIZE_DEFAULT),
+    /** A font family name; the bundled JetBrains Mono and the system monospace are the fallbacks. */
+    fontFamily: z.string().max(100).regex(/^[\p{L}\p{N} _.-]*$/u).catch('JetBrains Mono').default('JetBrains Mono'),
+    scrollback: z.number().int().min(1000).max(100_000).catch(10_000).default(10_000),
+    copyOnSelect: z.boolean().catch(false).default(false),
+  })
+  .strip();
+export type TerminalSettings = z.infer<typeof TerminalSettingsSchema>;
+
+/** The font size after a zoom step (`0`: back to the default). */
+export function zoomedSize(current: number, step: -1 | 0 | 1): number {
+  if (step === 0) return FONT_SIZE_DEFAULT;
+  return Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, current + step));
+}
+export const TerminalSettingsPatchSchema = z
+  .object({
+    fontSize: z.number().int().min(FONT_SIZE_MIN).max(FONT_SIZE_MAX),
+    fontFamily: z.string().max(100).regex(/^[\p{L}\p{N} _.-]*$/u),
+    scrollback: z.number().int().min(1000).max(100_000),
+    copyOnSelect: z.boolean(),
+  })
+  .strict();
+
+/**
+ * Desktop notifications while the app is not focused: a window needs the user; a session finished a turn (busy →
+ * idle). An older state.json (and a patch) may hold one boolean for both.
+ */
+export const NotificationsSchema = z
+  .object({ needsYou: z.boolean().catch(true).default(true), finished: z.boolean().catch(false).default(false) })
+  .strip();
+export type Notifications = z.infer<typeof NotificationsSchema>;
+const fromBoolean = (v: unknown) => (typeof v === 'boolean' ? { needsYou: v, finished: v } : v);
+export const NotificationsPatchSchema = z.preprocess(fromBoolean, z.object({ needsYou: z.boolean(), finished: z.boolean() }).strict());
+
+/** Windows: the WSL distro the shells run in; empty = WSL's default. Takes effect at the next start. */
+export const WslDistroSchema = z.string().regex(/^(?:[A-Za-z0-9._-]{1,64})?$/);
+
 /** Settings the page may change with `settings:set`. Jira settings go through their own handler. */
 export const SettingsPatchSchema = z
   .object({
-    devRoot: z.string().startsWith('/').max(1024),
-    metaRoot: z.string().startsWith('/').max(1024),
+    devRoot: posixAbsPath(),
+    metaRoot: posixAbsPath(),
     autoEnter: z.boolean(),
     defaultPermissionMode: PermissionModeSchema,
-    notifications: z.boolean(),
+    notifications: NotificationsPatchSchema,
     ui: UiSettingsPatchSchema,
     projects: ProjectsSettingsPatchSchema,
+    terminal: TerminalSettingsPatchSchema,
+    wslDistro: WslDistroSchema,
   })
   .partial()
   .strict();
-export type SettingsPatch = z.infer<typeof SettingsPatchSchema>;
+/** What the page sends (the input side: `notifications` may still be a boolean). */
+export type SettingsPatch = z.input<typeof SettingsPatchSchema>;
 
-/** The user's home directory where it is known (main); the renderer never builds settings from defaults. */
-const HOME = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.HOME || '/home/user';
-export const DEFAULT_DEV_ROOT = `${HOME}/dev`;
-export const DEFAULT_META_ROOT = `${HOME}/dev/orchestrator`;
+/** The folders a fresh state starts with. They depend on the machine, so main supplies them (its Host knows them). */
+export type RootDefaults = { devRoot: string; metaRoot: string };
 
-export const SettingsSchema = z
-  .object({
-    devRoot: z.string().startsWith('/').max(1024).default(DEFAULT_DEV_ROOT),
-    metaRoot: z.string().startsWith('/').max(1024).default(DEFAULT_META_ROOT),
-    autoEnter: z.boolean().default(false),
-    defaultPermissionMode: PermissionModeSchema.default('auto'),
-    notifications: z.boolean().default(true),
-    jira: JiraSettingsSchema.default(() => JiraSettingsSchema.parse({})),
-    ui: UiSettingsSchema.catch(() => UiSettingsSchema.parse({})).default(() => UiSettingsSchema.parse({})),
-    projects: ProjectsSettingsSchema.catch(() => ProjectsSettingsSchema.parse({})).default(() => ProjectsSettingsSchema.parse({})),
-  })
-  .strip();
-export type Settings = z.infer<typeof SettingsSchema>;
+export const makeSettingsSchema = (d: RootDefaults) =>
+  z
+    .object({
+      devRoot: posixAbsPath().default(d.devRoot),
+      metaRoot: posixAbsPath().default(d.metaRoot),
+      autoEnter: z.boolean().default(false),
+      defaultPermissionMode: PermissionModeSchema.default('auto'),
+      notifications: z.preprocess((v) => fromBoolean(v ?? {}), NotificationsSchema).catch(() => NotificationsSchema.parse({})),
+      jira: JiraSettingsSchema.default(() => JiraSettingsSchema.parse({})),
+      ui: UiSettingsSchema.catch(() => UiSettingsSchema.parse({})).default(() => UiSettingsSchema.parse({})),
+      projects: ProjectsSettingsSchema.catch(() => ProjectsSettingsSchema.parse({})).default(() => ProjectsSettingsSchema.parse({})),
+      terminal: TerminalSettingsSchema.catch(() => TerminalSettingsSchema.parse({})).default(() => TerminalSettingsSchema.parse({})),
+      wslDistro: WslDistroSchema.catch('').default(''),
+    })
+    .strip();
+export type Settings = z.infer<ReturnType<typeof makeSettingsSchema>>;
 
 /** What the page may send back: layout, names, colours. `claude` and `kind` are main's (merged in main). */
 export const LayoutSaveSchema = z
@@ -166,21 +214,40 @@ export const LayoutSaveSchema = z
 export type LayoutSave = z.infer<typeof LayoutSaveSchema>;
 
 /** state.json on disk. `secrets` never leaves main. */
-export const PersistedStateSchema = z
+export const makePersistedStateSchema = (d: RootDefaults) => {
+  const settings = makeSettingsSchema(d);
+  return z
+    .object({
+      version: z.literal(1),
+      tabs: z.array(TabSchema).default([]),
+      windows: z.array(WinSchema).default([]),
+      activeTabId: IdSchema.nullable().default(null),
+      settings: settings.default(() => settings.parse({})),
+      handledLaunchFiles: z.array(z.string().max(1024)).max(5000).default([]),
+      secrets: z
+        .object({ jiraToken: z.string().max(10_000).optional() })
+        .strip()
+        .default({}),
+    })
+    .strip();
+};
+export type PersistedState = z.infer<ReturnType<typeof makePersistedStateSchema>>;
+
+/**
+ * A new window, created by main (`windows:create`). The page picks the id (so it can prepare the pane's placement)
+ * and sends the window's tab, which main adds when it does not have it yet.
+ */
+export const WindowCreateSchema = z
   .object({
-    version: z.literal(1),
-    tabs: z.array(TabSchema).default([]),
-    windows: z.array(WinSchema).default([]),
-    activeTabId: IdSchema.nullable().default(null),
-    settings: SettingsSchema.default(() => SettingsSchema.parse({})),
-    handledLaunchFiles: z.array(z.string().max(1024)).max(5000).default([]),
-    secrets: z
-      .object({ jiraToken: z.string().max(10_000).optional() })
-      .strip()
-      .default({}),
+    id: IdSchema,
+    tab: TabSchema.omit({ layout: true }),
+    cwd: posixAbsPath(4096),
+    title: TitleSchema,
+    projectKey: z.string().max(40).optional(),
+    parentWinId: IdSchema.optional(),
   })
-  .strip();
-export type PersistedState = z.infer<typeof PersistedStateSchema>;
+  .strict();
+export type WindowCreate = z.infer<typeof WindowCreateSchema>;
 
 /** What the page gets from `state.get()`. */
 export type PublicState = {

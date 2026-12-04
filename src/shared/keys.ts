@@ -8,7 +8,7 @@ const CLAUDE_RUNNING: ReadonlySet<WinStatus | undefined> = new Set<WinStatus | u
 
 /**
  * ESC CR: what Claude Code reads as Alt+Enter, a newline in the prompt box. The same bytes its
- * `/terminal-setup` binds Shift+Enter to in VS Code.
+ * `/terminal-setup` binds Shift+Enter to in VS Code (decisions.md "Shift+Enter bytes").
  */
 export const SHIFT_ENTER_BYTES = '\x1b\r';
 

@@ -1,80 +1,202 @@
 import { useState } from 'react';
+import type { FolderProblems } from '../../../shared/api';
 import { PERMISSION_MODES, type PermissionMode } from '../../../shared/launch';
+import { FONT_SIZE_MAX, FONT_SIZE_MIN, type Settings, type TerminalSettings } from '../../../shared/state';
+import { PLATFORM } from '../platform';
 import { useAnubis } from '../store';
-import { useUi } from '../ui';
+import { useUi, type SettingsSection } from '../ui';
 import { JiraSettings } from './JiraSettings';
+import { Modal } from './ui';
 
+type Section = SettingsSection;
+type General = Pick<Settings, 'devRoot' | 'metaRoot' | 'autoEnter' | 'defaultPermissionMode' | 'notifications' | 'wslDistro'>;
+
+function generalOf(s: Settings): General {
+  return { devRoot: s.devRoot, metaRoot: s.metaRoot, autoEnter: s.autoEnter, defaultPermissionMode: s.defaultPermissionMode, notifications: s.notifications, wslDistro: s.wslDistro };
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * Settings in three sections. General and Terminal keep a draft and save with their own Save (Enter works too);
+ * closing with unsaved changes asks first. Jira saves itself (its token goes to main once and is never shown).
+ */
 export function SettingsDialog() {
   const settings = useAnubis((s) => s.settings);
-  const [devRoot, setDevRoot] = useState(settings?.devRoot ?? '');
-  const [metaRoot, setMetaRoot] = useState(settings?.metaRoot ?? '');
-  const [autoEnter, setAutoEnter] = useState(settings?.autoEnter ?? false);
-  const [mode, setMode] = useState<PermissionMode>(settings?.defaultPermissionMode ?? 'auto');
-  const [notifications, setNotifications] = useState(settings?.notifications ?? true);
+  const [section, setSection] = useState<Section>(() => useUi.getState().settingsSection);
+  const [general, setGeneral] = useState<General | null>(settings ? generalOf(settings) : null);
+  const [terminal, setTerminal] = useState<TerminalSettings | null>(settings?.terminal ?? null);
+  const [problems, setProblems] = useState<FolderProblems>({});
+  const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
+  if (!settings || !general || !terminal) return null;
+
+  const dirty = !same(general, generalOf(settings)) || !same(terminal, settings.terminal);
   const close = () => useUi.getState().openDialog(null);
+  const requestClose = () => {
+    if (!dirty) return close();
+    useUi.getState().ask({ title: 'Discard changes?', body: ['Some settings are not saved.'], actions: [{ label: 'Discard', danger: true, run: close }] });
+  };
+  const g = (patch: Partial<General>) => {
+    setMsg('');
+    setGeneral({ ...general, ...patch });
+  };
+  const t = (patch: Partial<TerminalSettings>) => {
+    setMsg('');
+    setTerminal({ ...terminal, ...patch });
+  };
 
   const save = async () => {
+    setError('');
+    setMsg('');
     try {
-      const next = await window.anubis.settings.set({ devRoot, metaRoot, autoEnter, defaultPermissionMode: mode, notifications });
-      useAnubis.getState().setSettings(next);
+      if (section === 'general') {
+        const found = await window.anubis.settings.checkFolders({ devRoot: general.devRoot, metaRoot: general.metaRoot });
+        setProblems(found);
+        if (found.devRoot?.error || found.metaRoot?.error) return;
+        useAnubis.getState().setSettings(await window.anubis.settings.set(general));
+        if (found.devRoot?.warning || found.metaRoot?.warning) return setMsg('Saved.');
+      } else if (section === 'terminal') {
+        useAnubis.getState().setTerminal(terminal);
+      }
       close();
     } catch {
-      setError('Not saved: the paths must be absolute.');
+      setError('Not saved: a value is not valid (folders must be absolute paths).');
     }
   };
 
+  const browse = (field: 'devRoot' | 'metaRoot') =>
+    void window.anubis.dialog.pickFolder(general[field]).then((p) => {
+      if (p) g({ [field]: p });
+    });
+
+  const problem = (field: 'devRoot' | 'metaRoot') => {
+    const p = problems[field];
+    if (!p) return null;
+    return <small className={p.error ? 'error' : 'warn'} data-testid={`set-${field}-problem`}>{p.error ?? p.warning}</small>;
+  };
+
   return (
-    <div className="modal-backdrop" onMouseDown={close}>
-      <form
-        className="modal form"
-        onMouseDown={(e) => e.stopPropagation()}
-        onSubmit={(e) => {
-          e.preventDefault();
-          void save();
-        }}
-        data-testid="settings"
-      >
-        <h3>Settings</h3>
-        <div className="modal-body">
-        <h4>General</h4>
-        <label>
-          Dev root (repositories and launch directories)
-          <input value={devRoot} onChange={(e) => setDevRoot(e.target.value)} />
-        </label>
-        <label>
-          META repository
-          <input value={metaRoot} onChange={(e) => setMetaRoot(e.target.value)} />
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={autoEnter} onChange={(e) => setAutoEnter(e.target.checked)} data-testid="set-autoenter" />
-          Press Enter for me after typing a launch line (300 ms)
-        </label>
-        <label>
-          Default permission mode for new sessions
-          <select value={mode} onChange={(e) => setMode(e.target.value as PermissionMode)}>
-            {PERMISSION_MODES.map((m) => (
-              <option key={m}>{m}</option>
-            ))}
-          </select>
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={notifications} onChange={(e) => setNotifications(e.target.checked)} />
-          Desktop notification when a window needs me and the app is not focused
-        </label>
-        {error && <p className="error">{error}</p>}
-        <h4>Jira</h4>
-        <JiraSettings />
-        </div>
-        <div className="modal-actions">
-          <button type="button" className="btn" onClick={close} data-testid="settings-close">
+    <Modal
+      title="Settings"
+      onClose={requestClose}
+      onSubmit={() => void save()}
+      className="form settings-modal"
+      testId="settings"
+      actions={
+        <>
+          {msg && <span className="hint grow" data-testid="settings-msg">{msg}</span>}
+          <button type="button" className="btn" onClick={requestClose} data-testid="settings-close">
             Close
           </button>
-          <button type="submit" className="btn primary" data-testid="settings-save">
-            Save
+          {section !== 'jira' && (
+            <button type="submit" className="btn primary" data-testid="settings-save">
+              Save
+            </button>
+          )}
+        </>
+      }
+    >
+      <div className="seg" role="tablist" aria-label="Settings sections">
+        {(['general', 'terminal', 'jira'] as const).map((s) => (
+          <button key={s} type="button" role="tab" aria-selected={section === s} className={section === s ? 'seg-btn on' : 'seg-btn'} onClick={() => setSection(s)} data-testid={`settings-${s}`}>
+            {s === 'general' ? 'General' : s === 'terminal' ? 'Terminal' : 'Jira'}
           </button>
-        </div>
-      </form>
-    </div>
+        ))}
+      </div>
+
+      {section === 'general' && (
+        <>
+          <label>
+            Dev root (repositories and launch folders)
+            <div className="f-row">
+              <input value={general.devRoot} onChange={(e) => g({ devRoot: e.target.value })} data-testid="set-devroot" />
+              <button type="button" className="btn" onClick={() => browse('devRoot')}>
+                Browse…
+              </button>
+            </div>
+            {problem('devRoot')}
+          </label>
+          <label>
+            META repository
+            <div className="f-row">
+              <input value={general.metaRoot} onChange={(e) => g({ metaRoot: e.target.value })} data-testid="set-metaroot" />
+              <button type="button" className="btn" onClick={() => browse('metaRoot')}>
+                Browse…
+              </button>
+            </div>
+            {problem('metaRoot')}
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={general.autoEnter} onChange={(e) => g({ autoEnter: e.target.checked })} data-testid="set-autoenter" />
+            Press Enter for me after typing a launch line (300 ms)
+          </label>
+          <label>
+            Default permission mode for new sessions
+            <select value={general.defaultPermissionMode} onChange={(e) => g({ defaultPermissionMode: e.target.value as PermissionMode })}>
+              {PERMISSION_MODES.map((m) => (
+                <option key={m}>{m}</option>
+              ))}
+            </select>
+          </label>
+          <h4>Desktop notifications (when the app is not focused)</h4>
+          <label className="check">
+            <input type="checkbox" checked={general.notifications.needsYou} onChange={(e) => g({ notifications: { ...general.notifications, needsYou: e.target.checked } })} data-testid="set-notify-needs" />
+            A window needs me
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={general.notifications.finished} onChange={(e) => g({ notifications: { ...general.notifications, finished: e.target.checked } })} data-testid="set-notify-finished" />
+            A session finished its turn
+          </label>
+          {PLATFORM === 'win32' && (
+            <label>
+              WSL distro (empty: the default one; takes effect after a restart)
+              <input value={general.wslDistro} placeholder="Ubuntu" onChange={(e) => g({ wslDistro: e.target.value.trim() })} data-testid="set-wsl-distro" />
+            </label>
+          )}
+        </>
+      )}
+
+      {section === 'terminal' && (
+        <>
+          <div className="f-row">
+            <label>
+              Font size ({FONT_SIZE_MIN}–{FONT_SIZE_MAX})
+              <input
+                type="number"
+                min={FONT_SIZE_MIN}
+                max={FONT_SIZE_MAX}
+                value={terminal.fontSize}
+                onChange={(e) => t({ fontSize: Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, Math.round(Number(e.target.value) || terminal.fontSize))) })}
+                data-testid="set-font-size"
+              />
+            </label>
+            <label>
+              Scrollback lines
+              <input
+                type="number"
+                min={1000}
+                max={100000}
+                step={1000}
+                value={terminal.scrollback}
+                onChange={(e) => t({ scrollback: Math.min(100_000, Math.max(1000, Math.round(Number(e.target.value) || terminal.scrollback))) })}
+              />
+            </label>
+          </div>
+          <label>
+            Font family (installed fonts; JetBrains Mono is bundled)
+            <input value={terminal.fontFamily} maxLength={100} onChange={(e) => t({ fontFamily: e.target.value.replace(/[^\p{L}\p{N} _.-]/gu, '') })} data-testid="set-font-family" />
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={terminal.copyOnSelect} onChange={(e) => t({ copyOnSelect: e.target.checked })} data-testid="set-copy-on-select" />
+            Copy selected text to the clipboard
+          </label>
+          <p className="hint">Zoom any time with the zoom shortcuts; the size is saved here.</p>
+        </>
+      )}
+
+      {section === 'jira' && <JiraSettings />}
+      {error && <p className="error">{error}</p>}
+    </Modal>
   );
 }

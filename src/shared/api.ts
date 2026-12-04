@@ -1,9 +1,10 @@
-import type { PublicState, Win, LayoutSave, Settings, SettingsPatch } from './state';
+import type { PublicState, Win, LayoutSave, Settings, SettingsPatch, WindowCreate } from './state';
 import type { LaunchSpec } from './launch';
 import type { StatusMap } from './status';
 import type { LaunchCard, MetaView, StartViaMetaResult } from './meta';
 import type { SessionsApi } from './sessionsApi';
 import type { ViewsApi } from './viewsApi';
+import type { Platform } from './shortcuts';
 import type { JiraIssueResult, JiraSettingsPatch, JiraSprint, JiraStatus, JiraTestResult, SetTokenResult } from './jira';
 
 export type LaunchResult = { ok: true; sessionId: string } | { ok: false; error: string };
@@ -27,16 +28,28 @@ export interface AnubisApi {
     /** Main changed windows (launch, session id follow). */
     onWindows(cb: (windows: Win[]) => void): () => void;
   };
+  /** Main creates and removes windows; the page owns their layout (`state.save`). */
+  windows: {
+    /** A new shell window (and its tab, if main does not have it yet). Resolves with main's copy. */
+    create(req: WindowCreate): Promise<Win>;
+    /** Removes the window and ends its shell. */
+    close(winId: string): Promise<void>;
+  };
   /** Validates the spec and types the command line into the window's shell. Never takes a string command. */
   launch(winId: string, spec: LaunchSpec): Promise<LaunchResult>;
-  repos: { list(): Promise<string[]> };
+  /** Git repositories directly under the dev root, with their current branch (null: detached or unreadable). */
+  repos: { list(): Promise<RepoInfo[]> };
   status: {
     get(): Promise<StatusMap>;
     onUpdate(cb: (m: StatusMap) => void): () => void;
     /** A notification was clicked: show that window. */
     onReveal(cb: (winId: string) => void): () => void;
   };
-  dialog: { pickPromptFile(): Promise<string | null> };
+  dialog: {
+    pickPromptFile(): Promise<string | null>;
+    /** A folder, as a shell path; null when cancelled or the shells cannot see it. */
+    pickFolder(start?: string): Promise<string | null>;
+  };
   /** META (metaBridge): read-only. A card is launched by its file path; main re-reads the file. */
   meta: {
     snapshot(force: boolean): Promise<MetaView>;
@@ -60,19 +73,27 @@ export interface AnubisApi {
   settings: {
     get(): Promise<Settings>;
     set(patch: SettingsPatch): Promise<Settings>;
+    /** Problems with the given folders, by field (an empty object: all fine). Settings checks before saving. */
+    checkFolders(f: { devRoot?: string; metaRoot?: string }): Promise<FolderProblems>;
+    /** Main changed the settings (from any call): the whole new object. */
+    onChanged(cb: (s: Settings) => void): () => void;
   };
   clipboard: {
     read(): Promise<string>;
     write(text: string): Promise<void>;
   };
   openExternal(url: string): Promise<void>;
-  /** Read-only facts about the machine, read once at start. */
-  app: { info(): Promise<AppInfo> };
+  /** Read-only facts about the machine: `info` is read once at start by main; `platform` is a constant. */
+  app: { info(): Promise<AppInfo>; platform: Platform };
   /** The Sessions tree's calls (src/shared/sessionsApi.ts, src/preload/sessions.ts). */
   sessions: SessionsApi;
   /** The Projects and Jira views' calls (src/shared/viewsApi.ts, src/preload/views.ts). */
   views: ViewsApi;
 }
+
+export type RepoInfo = { path: string; branch: string | null };
+/** `error`: cannot be used; `warning`: can be saved, but something will not work. */
+export type FolderProblems = { devRoot?: { error?: string; warning?: string }; metaRoot?: { error?: string; warning?: string } };
 
 /** `claudeVersion`: the first word of `claude --version` (e.g. `2.1.335`), or null when it could not be read. */
 export type AppInfo = { claudeVersion: string | null };

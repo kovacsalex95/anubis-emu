@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { shQuote } from '../../src/main/launch/quote';
+import { fishQuote, quoteFor, shellFamily, shQuote } from '../../src/main/launch/quote';
 import { buildCommand } from '../../src/main/launch/command';
 import { validateSpec } from '../../src/main/launch/validate';
 
@@ -137,5 +137,50 @@ describe('buildCommand, executed by a real bash against a fake claude', () => {
     const line = buildCommand({ cwd: root, name: 'a b', promptPath: prompt }, SID);
     // eslint-disable-next-line no-control-regex -- the test looks for control characters
     expect(line).not.toMatch(/[\u0000-\u001f]/);
+  });
+});
+
+describe('shell families', () => {
+  it('knows bash, zsh, sh and fish, and nothing else', () => {
+    expect(shellFamily('/bin/bash')).toBe('posix');
+    expect(shellFamily('-zsh')).toBe('posix');
+    expect(shellFamily('/usr/bin/dash')).toBe('posix');
+    expect(shellFamily('/usr/bin/fish')).toBe('fish');
+    expect(shellFamily('/usr/bin/nu')).toBeNull();
+    expect(shellFamily('')).toBeNull();
+  });
+  it('quotes for fish: only \\\' and \\\\ are escapes inside single quotes', () => {
+    expect(fishQuote("it's")).toBe("'it\\'s'");
+    expect(fishQuote('a\\b')).toBe("'a\\\\b'");
+    expect(quoteFor('posix', "it's")).toBe(shQuote("it's"));
+    expect(() => fishQuote('a\nb')).toThrow();
+  });
+  it('builds a fish line with fish quoting', () => {
+    const line = buildCommand({ cwd: '/x', name: 'a b', promptPath: "/tmp/it's.md" }, SID, 'fish');
+    expect(line).toBe(`claude --session-id ${SID} -n 'a b' "$(cat '/tmp/it\\'s.md')"`);
+  });
+  it.runIf(existsSync('/usr/bin/fish'))('fish reads the line as the same arguments', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'anubis-fish-'));
+    const prompt = join(dir, "it's $x `y`.md");
+    writeFileSync(prompt, 'hello\n');
+    const out = join(dir, 'argv');
+    const line = buildCommand({ cwd: dir, name: 'a b', promptPath: prompt }, SID, 'fish');
+    execFileSync('/usr/bin/fish', ['--no-config', '-c', `function claude; printf '%s\\0' $argv > ${fishQuote(out)}; end\n${line}`]);
+    expect(readFileSync(out, 'utf8').split('\0').slice(0, -1)).toEqual(['--session-id', SID, '-n', 'a b', 'hello']);
+  });
+});
+
+describe('session name suggestions', async () => {
+  const { keyInBranch, suggestSessionName } = await import('../../src/shared/launch');
+  it('takes a Jira-like key from the branch', () => {
+    expect(keyInBranch('feature/proj-123-login')).toBe('PROJ-123');
+    expect(keyInBranch('PROJ-12')).toBe('PROJ-12');
+    expect(keyInBranch('main')).toBeNull();
+    expect(keyInBranch(null)).toBeNull();
+    expect(suggestSessionName('/home/a/dev/api', 'fix/ABC-7-crash')).toBe('ABC-7');
+  });
+  it('else the folder name, made to fit', () => {
+    expect(suggestSessionName('/home/a/dev/my-api', 'main')).toBe('my-api');
+    expect(suggestSessionName('/home/a/dev/a+b (old)/', null)).toBe('a-b -old-');
   });
 });

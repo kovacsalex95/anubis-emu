@@ -10,7 +10,7 @@ import { toView } from '../../src/main/meta/bridge';
 
 vi.mock('../../src/main/log', () => ({ log: () => {}, errText: () => '' }));
 
-/** An older state.json: none of the new fields. */
+/** An older state.json: none of the newer fields. */
 const OLD = {
   version: 1,
   tabs: [{ id: 't-1', title: 'A', color: 'blue', projectKey: 'PROJ-1', layout: { grid: {} } }],
@@ -43,8 +43,11 @@ describe('schema defaults', () => {
     expect(s.activeTabId).toBe('t-1');
     expect(s.handledLaunchFiles).toEqual(OLD.handledLaunchFiles);
     expect(s.secrets).toEqual(OLD.secrets);
-    const { ui, projects, jira, ...rest } = s.settings;
-    const { jira: oldJira, ...oldRest } = OLD.settings;
+    const { ui, projects, jira, terminal, wslDistro, notifications, ...rest } = s.settings;
+    expect(wslDistro).toBe('');
+    expect(terminal.fontSize).toBe(13);
+    expect(notifications).toEqual({ needsYou: false, finished: false }); // the old boolean, for both kinds
+    const { jira: oldJira, notifications: _n, ...oldRest } = OLD.settings;
     expect(rest).toEqual(oldRest);
     expect(jira).toEqual({ ...oldJira, hidden: [] });
     expect(ui).toEqual({ view: 'sessions', sidebarWidth: 280, sidebarOpen: true, collapsedGroups: [] });
@@ -126,7 +129,10 @@ describe('the parent check in main', () => {
       ],
       activeTabId: 't-1',
     });
-    const next = mergeLayout(freshState(), save);
+    const cur = freshState();
+    cur.tabs = save.tabs;
+    cur.windows = save.windows.map((w) => ({ ...w, kind: 'shell' as const }));
+    const next = mergeLayout(cur, save);
     expect(next.windows.map((w) => w.parentWinId)).toEqual([undefined, 'w-o', undefined, undefined]);
     expect(next.windows[0]?.order).toBe(3);
     expect(next.tabs[0]?.order).toBe(0);

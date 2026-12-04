@@ -1,5 +1,7 @@
-import { closeSync, openSync, readSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { posix } from 'node:path';
+import { hfs } from '../host/fs';
+
+const join = posix.join;
 import { z } from 'zod';
 
 /** META's hook line; only the fields the app uses. */
@@ -40,8 +42,8 @@ export class EventsTailer {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
-  /** Reads whatever is new. Returns true when any session's last event changed. */
-  poll(): boolean {
+  /** Reads whatever is new (asynchronously). Resolves true when any session's last event changed. */
+  async poll(): Promise<boolean> {
     const file = eventsFile(this.metaRoot(), this.now());
     if (file !== this.file) {
       this.file = file;
@@ -52,12 +54,12 @@ export class EventsTailer {
     let size: number;
     let ino: number;
     try {
-      const st = statSync(file);
+      const st = await hfs.statAsync(file);
       size = st.size;
       ino = st.ino;
     } catch {
       // A new month's file may not exist yet: keep what we know from the previous month.
-      this.available = this.last.size > 0 && this.metaRootExists();
+      this.available = this.last.size > 0 && (await this.metaRootExists());
       return false;
     }
     this.available = true;
@@ -70,11 +72,11 @@ export class EventsTailer {
     if (size === this.offset) return false;
     const len = Math.min(size - this.offset, 8 * MAX_BACKLOG);
     const buf = Buffer.alloc(len);
-    const fd = openSync(file, 'r');
+    const fh = await hfs.openAsync(file);
     try {
-      readSync(fd, buf, 0, len, this.offset);
+      await fh.read(buf, 0, len, this.offset);
     } finally {
-      closeSync(fd);
+      await fh.close();
     }
     this.offset += len;
     const text = this.partial + buf.toString('utf8');
@@ -98,9 +100,9 @@ export class EventsTailer {
     return changed;
   }
 
-  private metaRootExists(): boolean {
+  private async metaRootExists(): Promise<boolean> {
     try {
-      return statSync(join(this.metaRoot(), 'state')).isDirectory();
+      return (await hfs.statAsync(join(this.metaRoot(), 'state'))).isDirectory();
     } catch {
       return false;
     }

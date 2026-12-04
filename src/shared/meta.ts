@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { PermissionModeSchema } from './launch';
 
-/** A project key: a Jira key (`PROJ-123`, `XY-9A7B`) or META's `NOJIRA-<slug>`. */
+/** A project key: a Jira key (`PROJ-123`, `XY-9A7B`) or META's `NOJIRA-<slug>` (decisions.md "Project keys"). */
 export const KEY_RE = /^(?:NOJIRA-[a-z0-9][a-z0-9-]{0,60}|[A-Z][A-Z0-9]{0,15}-[0-9A-Z]{1,20})$/;
 export const KeySchema = z.string().regex(KEY_RE);
 

@@ -1,5 +1,9 @@
-import { lstatSync, readdirSync, readFileSync, realpathSync, watch, type FSWatcher } from 'node:fs';
-import { join, sep } from 'node:path';
+import type { FSWatcher } from 'node:fs';
+import { posix } from 'node:path';
+import { host } from '../host';
+import { hfs } from '../host/fs';
+import { isWithin } from '../fsutil';
+import { markHandled, ParseCache, specOf } from '../launchFiles';
 import type { LaunchSpec } from '../../shared/launch';
 import type { LaunchCard, MetaView } from '../../shared/meta';
 import type { LaunchResult } from '../../shared/api';
@@ -15,25 +19,16 @@ export const MAX_FILES = 500;
 export const MAX_DIRS = 2000;
 export const SKIP_DIRS = new Set(['.git', 'node_modules']);
 const MAX_LAUNCH_FILE_BYTES = 16 * 1024;
-const RESCAN_MS = 60_000;
-const POLL_MS = 3000;
+/** A full rescan; with no change notifications (WSL) it is the only way to see new files, so it runs more often. */
+const rescanMs = () => (host().supportsWatch ? 60_000 : 10_000);
+const join = posix.join;
+const real = (p: string) => hfs.real(p);
 const WATCH_DEBOUNCE_MS = 300;
 /** Projects whose `docs` are searched: the ones with an orchestrator at work. */
 export const ACTIVE_STATUSES = new Set(['running', 'waiting']);
 
 export type DocsProject = { key: string; docs: string; orchestratorSession: string | null };
 
-function real(p: string): string | null {
-  try {
-    return realpathSync(p);
-  } catch {
-    return null;
-  }
-}
-
-function within(child: string, root: string): boolean {
-  return child.startsWith(root.endsWith(sep) ? root : root + sep);
-}
 
 /**
  * Every `*.launch.json` under `root` (a real path), at most `MAX_DEPTH` folders down, skipping `.git`,
@@ -54,7 +49,7 @@ export function findLaunchFiles(root: string, limits = { depth: MAX_DEPTH, files
     dirs.push(dir);
     let entries;
     try {
-      entries = readdirSync(dir, { withFileTypes: true });
+      entries = hfs.entries(dir);
     } catch {
       continue;
     }
@@ -77,7 +72,7 @@ export function findLaunchFiles(root: string, limits = { depth: MAX_DEPTH, files
 }
 
 /**
- * A worker launch file is valid only if its key is the project's, its name starts
+ * decisions.md "Worker launch files": a worker launch file is valid only if its key is the project's, its name starts
  * with `<KEY> · `, its real prompt path is under the project's real `docs` path, and the spec passes `validateSpec`
  * (cwd under devRoot, the prompt a readable regular file). A bad file becomes a job with an error (dismiss only).
  */
@@ -98,9 +93,9 @@ export function readWorkerJob(file: string, project: { key: string; docsReal: st
   };
   let raw: unknown;
   try {
-    const st = lstatSync(file);
-    if (!st.isFile() || st.size > MAX_LAUNCH_FILE_BYTES) return { ...empty, error: 'not a small regular file' };
-    raw = JSON.parse(readFileSync(file, 'utf8'));
+    const st = hfs.lstat(file);
+    if (!st?.isFile() || st.size > MAX_LAUNCH_FILE_BYTES) return { ...empty, error: 'not a small regular file' };
+    raw = JSON.parse(hfs.readText(file));
   } catch {
     return { ...empty, error: 'not valid JSON' };
   }
@@ -123,20 +118,10 @@ export function readWorkerJob(file: string, project: { key: string; docsReal: st
   if (!f.name.startsWith(`${project.key} · `)) return { ...job, error: `the name does not start with “${project.key} · ”` };
   if (!f.promptPath) return { ...job, error: 'no prompt path' };
   const rp = real(f.promptPath);
-  if (!rp || !within(rp, project.docsReal)) return { ...job, error: "the prompt is not under the project's docs folder" };
+  if (!rp || !isWithin(rp, project.docsReal)) return { ...job, error: "the prompt is not under the project's docs folder" };
   const v = validateSpec(specOf(job), devRoot);
   if (!v.ok) return { ...job, error: v.error };
   return job;
-}
-
-export function specOf(c: Pick<ReadyJob, 'cwd' | 'name' | 'promptPath' | 'worktree' | 'permissionMode'>): LaunchSpec {
-  return {
-    cwd: c.cwd,
-    name: c.name,
-    ...(c.promptPath ? { promptPath: c.promptPath } : {}),
-    ...(c.worktree ? { worktree: c.worktree } : {}),
-    permissionMode: c.permissionMode as LaunchSpec['permissionMode'],
-  };
 }
 
 /** The projects whose `docs` are searched, from a META view. */
@@ -182,48 +167,35 @@ type Deps = {
 /**
  * Ready jobs: worker launch files under each running or waiting project's `docs`, plus META's own
  * cards. Found by a walk at start, on every `fs.watch` event in a walked folder, and every 60 s (which also picks up
- * new projects from the snapshot). Pushed to the page when the list changes.
+ * new projects from the snapshot); `refresh()` runs when META's cards change. Pushed to the page when the list
+ * changes. Parsed files are cached (ParseCache), so a refresh re-reads only files that changed.
  */
 export class ReadyJobs {
   private projects: (DocsProject & { docsReal: string; files: string[] })[] = [];
   private watchers = new Map<string, FSWatcher>();
   private rescanTimer: NodeJS.Timeout | null = null;
-  private pollTimer: NodeJS.Timeout | null = null;
   private debounce: NodeJS.Timeout | null = null;
   private last = '';
-  /** META's and the dev root's paths at the last rescan: a change in Settings rescans at the next poll. */
-  private roots = '';
+  private readonly parsed = new ParseCache<ReadyJob>();
 
   constructor(private readonly deps: Deps) {}
 
   start(): void {
     void this.rescan();
-    this.rescanTimer = setInterval(() => void this.rescan(), RESCAN_MS);
-    // META's cards have no watcher of their own (the bridge polls them): follow them at the same pace.
-    this.pollTimer = setInterval(() => {
-      if (this.rootsSig() !== this.roots) void this.rescan();
-      else this.publish();
-    }, POLL_MS);
+    this.rescanTimer = setInterval(() => void this.rescan(), rescanMs());
     this.rescanTimer.unref?.();
-    this.pollTimer.unref?.();
   }
 
   stop(): void {
     if (this.rescanTimer) clearInterval(this.rescanTimer);
-    if (this.pollTimer) clearInterval(this.pollTimer);
     if (this.debounce) clearTimeout(this.debounce);
     for (const w of this.watchers.values()) w.close();
     this.watchers.clear();
   }
 
-  /** Re-reads the project list from the snapshot and walks every project's `docs`. */
-  private rootsSig(): string {
-    const s = this.deps.store.get().settings;
-    return `${s.metaRoot}\0${s.devRoot}`;
-  }
-
+  /** Re-reads the project list from the snapshot and walks every project's `docs` (also after a Settings change). */
   async rescan(): Promise<void> {
-    this.roots = this.rootsSig();
+    this.parsed.clear();
     let view: MetaView | null = null;
     try {
       view = await this.deps.snapshot();
@@ -258,16 +230,14 @@ export class ReadyJobs {
     }
     for (const dir of wanted) {
       if (this.watchers.has(dir)) continue;
-      try {
-        const w = watch(dir, { persistent: false }, () => this.onChange());
-        w.on('error', () => {
-          w.close();
-          this.watchers.delete(dir);
-        });
-        this.watchers.set(dir, w);
-      } catch {
-        // A folder that vanished: the next rescan drops it.
-      }
+      // null: no change notifications on this Host (the rescan finds new files), or a folder that vanished.
+      const w = hfs.watch(dir, () => this.onChange());
+      if (!w) continue;
+      w.on('error', () => {
+        w.close();
+        this.watchers.delete(dir);
+      });
+      this.watchers.set(dir, w);
     }
   }
 
@@ -293,13 +263,25 @@ export class ReadyJobs {
       }
     }
     const out: ReadyJob[] = [];
+    const { devRoot, defaultPermissionMode } = st.settings;
     for (const [file, ps] of claims) {
-      const reads = ps.map((p) => readWorkerJob(file, p, st.settings.devRoot, st.settings.defaultPermissionMode));
-      out.push(reads.find((j) => !j.error?.startsWith('the key is not')) ?? reads[0]!);
+      const sig = `${devRoot}\0${defaultPermissionMode}\0${ps.map((p) => `${p.key}\0${p.docsReal}\0${p.orchestratorSession ?? ''}`).join('\0')}`;
+      out.push(
+        this.parsed.get(file, sig, () => {
+          const reads = ps.map((p) => readWorkerJob(file, p, devRoot, defaultPermissionMode));
+          return reads.find((j) => !j.error?.startsWith('the key is not')) ?? reads[0]!;
+        }),
+      );
     }
+    this.parsed.keepOnly(claims.keys());
     const seen = new Set(out.map((j) => j.file));
     for (const c of this.deps.metaCards()) if (!seen.has(c.file)) out.push(fromCard(c));
     return out;
+  }
+
+  /** Re-lists (cheap: unchanged files come from the cache) and pushes when the list changed. */
+  refresh(): void {
+    this.publish();
   }
 
   private publish(): void {
@@ -311,10 +293,7 @@ export class ReadyJobs {
   }
 
   private markHandled(file: string): void {
-    this.deps.store.update((s) => ({
-      ...s,
-      handledLaunchFiles: [...s.handledLaunchFiles.filter((f) => f !== file), file].slice(-5000),
-    }));
+    markHandled(this.deps.store, file);
     this.publish();
   }
 

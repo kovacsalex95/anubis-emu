@@ -1,17 +1,16 @@
 import { randomUUID } from 'node:crypto';
-import { realpathSync } from 'node:fs';
+import { hfs } from '../host/fs';
 import type { LaunchSpec } from '../../shared/launch';
 import type { Win } from '../../shared/state';
 import { log, errText } from '../log';
-import { childrenOf, processTable } from '../proc';
 import type { PtyManager } from '../pty';
 import type { Store } from '../store';
 import { buildCommand } from './command';
+import { CLEAR_LINE } from './quote';
 import { validateSpec } from './validate';
 
 export type LaunchResult = { ok: true; sessionId: string } | { ok: false; error: string };
 
-const CTRL_U = '\x15';
 const ENTER_DELAY_MS = 300;
 
 type Deps = {
@@ -21,19 +20,13 @@ type Deps = {
   pushWindows: (wins: Win[]) => void;
   /** Called after a launch line was typed (status engine: `starting`). */
   onTyped?: (winId: string, sessionId: string) => void;
-  hasChildren?: (pid: number) => boolean;
+  /** True when the window's shell is at its prompt (tests replace it). */
+  isShellIdle?: (winId: string) => Promise<boolean>;
 };
 
-function defaultHasChildren(pid: number): boolean {
-  return childrenOf(pid, processTable()).length > 0;
-}
-
 function sameDir(a: string, b: string): boolean {
-  try {
-    return realpathSync(a) === realpathSync(b);
-  } catch {
-    return false;
-  }
+  const ra = hfs.real(a);
+  return ra !== null && ra === hfs.real(b);
 }
 
 /** Validates a LaunchSpec and types the command line, visibly, into the window's shell. */
@@ -57,18 +50,19 @@ export class Launcher {
     try {
       if (!(await ptys.waitOpen(winId, 10_000))) return { ok: false, error: 'the window has no shell' };
       await ptys.whenReady(winId, 1500);
-      const pid = ptys.pid(winId);
-      const hasChildren = this.deps.hasChildren ?? defaultHasChildren;
-      if (pid === undefined || hasChildren(pid)) return { ok: false, error: 'this window is busy, open a new one' };
+      const idle = this.deps.isShellIdle ?? ((id: string) => ptys.isIdle(id));
+      if (!(await idle(winId))) return { ok: false, error: 'this window is busy, open a new one' };
+      const family = ptys.family(winId);
+      if (!family) return { ok: false, error: 'launch lines need bash, zsh or fish (set $SHELL to one of them)' };
 
       const sessionId = spec.resume ?? randomUUID();
       let line: string;
       try {
-        line = buildCommand(spec, sessionId);
+        line = buildCommand(spec, sessionId, family);
       } catch (err) {
         return { ok: false, error: errText(err) };
       }
-      ptys.input(winId, CTRL_U + line);
+      ptys.input(winId, CLEAR_LINE + line);
       if (settings.autoEnter) {
         setTimeout(() => {
           if (ptys.has(winId)) ptys.input(winId, '\r');

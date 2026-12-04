@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import type { IDockviewPanelProps } from 'dockview-react';
 import { useAnubis } from '../store';
-import { attach, clearSearch, fitNow, focus, restartShell, searchNext } from '../terminals';
+import { attach, clearSearch, clearTerminal, copySelection, fitNow, focus, pasteInto, restartShell, searchNext, selectAll, selectionOf } from '../terminals';
+import { useUi } from '../ui';
+import { keyLabel } from '../platform';
 import { closeWindowNow } from '../actions';
 import { canResume, resumeWindow } from '../resume';
-import { ArrowDown, ArrowUp, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ClipboardPaste, Copy, Eraser, Search, TextSelect, X } from 'lucide-react';
 import { IconButton } from './ui';
 
 export function TerminalPanel(props: IDockviewPanelProps) {
@@ -34,7 +36,27 @@ export function TerminalPanel(props: IDockviewPanelProps) {
 
   return (
     <div className="term-panel" data-testid="term-panel" data-win-id={winId}>
-      <div className="term-host" ref={hostRef} />
+      <div
+        className="term-host"
+        ref={hostRef}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          const hasSel = selectionOf(winId) !== '';
+          useUi.getState().openContextMenu({
+            label: 'Terminal',
+            x: e.clientX,
+            y: e.clientY,
+            items: [
+              { label: 'Copy', icon: Copy, hint: keyLabel('copy'), disabled: !hasSel, testId: 'ctx-copy', onSelect: () => copySelection(winId) },
+              { label: 'Paste', icon: ClipboardPaste, hint: keyLabel('paste'), testId: 'ctx-paste', onSelect: () => pasteInto(winId) },
+              { label: 'Select all', icon: TextSelect, onSelect: () => selectAll(winId) },
+              'separator',
+              { label: 'Find…', icon: Search, hint: keyLabel('find'), onSelect: () => useAnubis.getState().setSearchOpen(winId, true) },
+              { label: 'Clear scrollback', icon: Eraser, testId: 'ctx-clear', onSelect: () => clearTerminal(winId) },
+            ],
+          });
+        }}
+      />
       {searchOpen && <SearchBar winId={winId} />}
       {resumable && <ResumeBar winId={winId} />}
       {exited && (

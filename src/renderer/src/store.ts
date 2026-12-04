@@ -1,7 +1,16 @@
 import { create } from 'zustand';
-import type { Color, ProjectsSettings, Settings, Tab, UiSettings, Win } from '../../shared/state';
+import type { Color, ProjectsSettings, Settings, Tab, TerminalSettings, UiSettings, Win } from '../../shared/state';
 import type { StatusMap } from '../../shared/status';
 import { newId } from './ids';
+
+export type NewWindow = {
+  /** Picked by the caller when it must prepare the pane's placement first; generated otherwise. */
+  id?: string;
+  title?: string;
+  cwd?: string;
+  projectKey?: string;
+  parentWinId?: string;
+};
 
 type AnubisStore = {
   loaded: boolean;
@@ -19,38 +28,48 @@ type AnubisStore = {
 
   load(): Promise<void>;
   addTab(title?: string, color?: Color, projectKey?: string): string;
+  /** Closes the tab's windows (main ends their shells) and removes the tab. */
   closeTab(tabId: string): void;
   renameTab(tabId: string, title: string): void;
   setTabColor(tabId: string, color: Color): void;
   setActiveTab(tabId: string): void;
   setLayout(tabId: string, layout: unknown): void;
-  addWindow(tabId: string, opts?: { title?: string; cwd?: string; projectKey?: string }): string;
+  /** Main creates the window (its shell opens when the pane mounts); resolves with its id. */
+  addWindow(tabId: string, opts?: NewWindow): Promise<string>;
+  /** Main removes the window and ends its shell. */
   closeWindow(winId: string): void;
   renameWindow(winId: string, title: string): void;
   setWindowColor(winId: string, color: Color | undefined): void;
   setExited(winId: string, exited: boolean): void;
   setSearchOpen(winId: string, open: boolean): void;
   setActiveWin(winId: string | null): void;
+  /** Main's settings (an answer or a `settings:changed` push). */
   setSettings(settings: Settings): void;
   mergeMainWindows(windows: Win[]): void;
 
-  // For the Sessions tree and the views. Layout-like fields are saved with the layout.
   /** Sets or clears a window's parent. Main drops a parent that is missing, in another tab, or makes a cycle. */
   setWinParent(winId: string, parentWinId: string | null): void;
   setWinOrder(winId: string, order: number | null): void;
   setTabOrder(tabId: string, order: number | null): void;
   setTabCollapsed(tabId: string, collapsed: boolean): void;
-  /** `settings.ui` (view, sidebar, collapsed groups): applied at once, saved to main after 300 ms. */
-  setUi(patch: Partial<UiSettings>): void;
+  /**
+   * `settings.ui` (view, sidebar, collapsed groups): applied at once and sent to main. `local`: not sent yet (a
+   * sidebar drag sends once, on release, with `commitUi`).
+   */
+  setUi(patch: Partial<UiSettings>, opts?: { local?: boolean }): void;
+  commitUi(): void;
   /** `settings.projects` (the Projects view's filters). */
   setProjectsSettings(patch: Partial<ProjectsSettings>): void;
   /** `settings.jira.hidden` (the Jira view): the whole list, at most 500 issue keys. */
   setJiraHidden(keys: string[]): void;
+  /** `settings.terminal` (font, scrollback, copy on select; zoom). */
+  setTerminal(patch: Partial<TerminalSettings>): void;
 };
 
 let loading: Promise<void> | null = null;
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
-let lastSave: Promise<void> = Promise.resolve();
+/** A `ui` change not sent to main yet (a sidebar drag): a push from main does not undo it. */
+let uiPending = false;
 
 function snapshot(s: AnubisStore) {
   return {
@@ -60,52 +79,30 @@ function snapshot(s: AnubisStore) {
   };
 }
 
-/** Saves now; resolves when main has the new state (needed before a new window's shell opens). */
+/** Sends the layout (tabs, names, colours, tree order) now. */
 export function persistNow(): Promise<void> {
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = null;
   const s = useAnubis.getState();
-  if (!s.loaded) return lastSave;
-  lastSave = window.anubis.state.save(snapshot(s)).catch((err: unknown) => {
+  if (!s.loaded) return Promise.resolve();
+  return window.anubis.state.save(snapshot(s)).catch((err: unknown) => {
     console.error('state save refused', err);
   });
-  return lastSave;
-}
-
-export function whenSaved(): Promise<void> {
-  return lastSave;
-}
-
-/** One debounce per settings part: the page owns `ui`, `projects` and `jira.hidden`, main stores them. */
-const settingsTimers = new Map<string, ReturnType<typeof setTimeout>>();
-function scheduleSettings(part: 'ui' | 'projects' | 'jiraHidden'): void {
-  const t = settingsTimers.get(part);
-  if (t) clearTimeout(t);
-  settingsTimers.set(
-    part,
-    setTimeout(() => {
-      settingsTimers.delete(part);
-      const st = useAnubis.getState().settings;
-      if (!st) return;
-      const done =
-        part === 'ui'
-          ? window.anubis.settings.set({ ui: st.ui })
-          : part === 'projects'
-            ? window.anubis.settings.set({ projects: st.projects })
-            : window.anubis.jira.setSettings({ hidden: st.jira.hidden });
-      done.catch((err: unknown) => console.error('settings save refused', err));
-    }, 300),
-  );
-}
-
-function withOptional<T extends object, K extends keyof T>(obj: T, key: K, value: T[K] | null | undefined): T {
-  const { [key]: _old, ...rest } = obj;
-  return (value === null || value === undefined ? rest : { ...rest, [key]: value }) as T;
 }
 
 function schedulePersist(): void {
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(() => void persistNow(), 300);
+}
+
+/** Logs a call main refused (settings, window close); the page keeps its own state. */
+function reportRefusal(p: Promise<unknown>): void {
+  p.catch((err: unknown) => console.error('settings save refused', err));
+}
+
+function withOptional<T extends object, K extends keyof T>(obj: T, key: K, value: T[K] | null | undefined): T {
+  const { [key]: _old, ...rest } = obj;
+  return (value === null || value === undefined ? rest : { ...rest, [key]: value }) as T;
 }
 
 const TAB_COLORS: Color[] = ['blue', 'teal', 'green', 'yellow', 'orange', 'pink', 'purple', 'red'];
@@ -144,11 +141,13 @@ export const useAnubis = create<AnubisStore>((set, get) => ({
     return id;
   },
   closeTab(tabId) {
+    const gone = get().windows.filter((w) => w.tabId === tabId);
     set((s) => {
       const tabs = s.tabs.filter((t) => t.id !== tabId);
       const activeTabId = s.activeTabId === tabId ? (tabs[tabs.length - 1]?.id ?? null) : s.activeTabId;
       return { tabs, windows: s.windows.filter((w) => w.tabId !== tabId), activeTabId };
     });
+    for (const w of gone) reportRefusal(window.anubis.windows.close(w.id));
     schedulePersist();
   },
   renameTab(tabId, title) {
@@ -167,24 +166,25 @@ export const useAnubis = create<AnubisStore>((set, get) => ({
     set((s) => ({ tabs: s.tabs.map((t) => (t.id === tabId ? { ...t, layout } : t)) }));
     schedulePersist();
   },
-  addWindow(tabId, opts) {
-    const id = newId('w');
+  async addWindow(tabId, opts = {}) {
+    const tab = get().tabs.find((t) => t.id === tabId);
+    if (!tab) throw new Error('no such tab');
+    const { layout: _l, ...tabInfo } = tab;
     const n = get().windows.filter((w) => w.tabId === tabId).length;
-    const win: Win = {
-      id,
-      tabId,
-      title: opts?.title ?? `shell ${n + 1}`,
-      kind: 'shell',
-      cwd: opts?.cwd ?? get().home,
-      ...(opts?.projectKey ? { projectKey: opts.projectKey } : {}),
-    };
-    set((s) => ({ windows: [...s.windows, win] }));
-    void persistNow();
-    return id;
+    const win = await window.anubis.windows.create({
+      id: opts.id ?? newId('w'),
+      tab: tabInfo,
+      title: opts.title ?? `shell ${n + 1}`,
+      cwd: opts.cwd ?? get().home,
+      ...(opts.projectKey ? { projectKey: opts.projectKey } : {}),
+      ...(opts.parentWinId ? { parentWinId: opts.parentWinId } : {}),
+    });
+    set((s) => (s.windows.some((w) => w.id === win.id) ? {} : { windows: [...s.windows, win] }));
+    return win.id;
   },
   closeWindow(winId) {
     set((s) => ({ windows: s.windows.filter((w) => w.id !== winId) }));
-    schedulePersist();
+    reportRefusal(window.anubis.windows.close(winId));
   },
   renameWindow(winId, title) {
     set((s) => ({ windows: s.windows.map((w) => (w.id === winId ? { ...w, title } : w)) }));
@@ -210,13 +210,7 @@ export const useAnubis = create<AnubisStore>((set, get) => ({
     set({ activeWinId: winId });
   },
   setSettings(settings) {
-    // The page owns ui, projects and jira.hidden: an answer from main (e.g. Settings' Save) does not undo a
-    // change of them still waiting in its debounce.
-    set((s) => ({
-      settings: s.settings
-        ? { ...settings, ui: s.settings.ui, projects: s.settings.projects, jira: { ...settings.jira, hidden: s.settings.jira.hidden } }
-        : settings,
-    }));
+    set((s) => ({ settings: uiPending && s.settings ? { ...settings, ui: s.settings.ui } : settings }));
   },
   setWinParent(winId, parentWinId) {
     set((s) => ({ windows: s.windows.map((w) => (w.id === winId ? withOptional(w, 'parentWinId', parentWinId) : w)) }));
@@ -234,18 +228,30 @@ export const useAnubis = create<AnubisStore>((set, get) => ({
     set((s) => ({ tabs: s.tabs.map((t) => (t.id === tabId ? withOptional(t, 'collapsed', collapsed || null) : t)) }));
     schedulePersist();
   },
-  setUi(patch) {
+  setUi(patch, opts = {}) {
     set((s) => (s.settings ? { settings: { ...s.settings, ui: { ...s.settings.ui, ...patch } } } : {}));
-    scheduleSettings('ui');
+    if (opts.local) uiPending = true;
+    else get().commitUi();
+  },
+  commitUi() {
+    uiPending = false;
+    const ui = get().settings?.ui;
+    if (ui) reportRefusal(window.anubis.settings.set({ ui }));
   },
   setProjectsSettings(patch) {
     set((s) => (s.settings ? { settings: { ...s.settings, projects: { ...s.settings.projects, ...patch } } } : {}));
-    scheduleSettings('projects');
+    const projects = get().settings?.projects;
+    if (projects) reportRefusal(window.anubis.settings.set({ projects }));
+  },
+  setTerminal(patch) {
+    set((s) => (s.settings ? { settings: { ...s.settings, terminal: { ...s.settings.terminal, ...patch } } } : {}));
+    const terminal = get().settings?.terminal;
+    if (terminal) reportRefusal(window.anubis.settings.set({ terminal }));
   },
   setJiraHidden(keys) {
     const hidden = [...new Set(keys)].slice(0, 500);
     set((s) => (s.settings ? { settings: { ...s.settings, jira: { ...s.settings.jira, hidden } } } : {}));
-    scheduleSettings('jiraHidden');
+    reportRefusal(window.anubis.jira.setSettings({ hidden }));
   },
   /** Windows main changed (launch, session-id follow): main's copy wins for title, kind, cwd and claude. */
   mergeMainWindows(mainWins) {
@@ -263,6 +269,7 @@ export const useAnubis = create<AnubisStore>((set, get) => ({
 
 async function loadOnce(): Promise<void> {
   const { getState: get, setState: set } = useAnubis;
+  window.anubis.settings.onChanged((s) => get().setSettings(s));
   const st = await window.anubis.state.get();
   set({
     loaded: true,
@@ -274,7 +281,7 @@ async function loadOnce(): Promise<void> {
   });
   if (st.tabs.length === 0) {
     const tabId = get().addTab('Main');
-    get().addWindow(tabId);
+    await get().addWindow(tabId);
     await persistNow();
   }
 }

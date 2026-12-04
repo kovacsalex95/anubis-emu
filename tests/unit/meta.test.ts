@@ -159,7 +159,7 @@ describe('start via META', () => {
     t.statuses['w-m'] = 'idle';
     expect(t.bridge.startViaMeta('PROJ-7; rm -rf ~')).toEqual({ ok: false, error: 'not a project key' });
     expect(t.bridge.startViaMeta('PROJ-7')).toEqual({ ok: true, winId: 'w-m' });
-    expect(t.typed).toEqual(['\x15/start PROJ-7']);
+    expect(t.typed).toEqual(['\x05\x15/start PROJ-7']);
     t.statuses['w-m'] = 'exited';
     expect(t.bridge.startViaMeta('PROJ-7')).toEqual({ ok: false, needLaunch: true, spec: { cwd: t.metaRoot, name: 'META' }, winId: 'w-m' });
   });
@@ -175,7 +175,7 @@ describe('start via META', () => {
     expect(t.bridge.typeMetaLine('close PROJ-7')).toEqual({ ok: false, error: 'not a META command' });
     expect(t.bridge.typeMetaLine(`/${'x'.repeat(200)}`)).toEqual({ ok: false, error: 'not a META command' });
     expect(t.bridge.typeMetaLine('/close PROJ-7 done')).toEqual({ ok: true, winId: 'w-m' });
-    expect(t.typed).toEqual(['\x15/close PROJ-7 done']);
+    expect(t.typed).toEqual(['\x05\x15/close PROJ-7 done']);
   });
   it('with no META running, queues /start and types it (no Enter) once the launched META is idle', () => {
     const t = setup();
@@ -189,7 +189,7 @@ describe('start via META', () => {
     expect(t.typed).toEqual([]);
     t.statuses['w-m'] = 'idle';
     expect(t.bridge.onStatuses()).toBe('w-m');
-    expect(t.typed).toEqual(['\x15/start PROJ-7']);
+    expect(t.typed).toEqual(['\x05\x15/start PROJ-7']);
     expect(t.revealed).toEqual(['w-m']);
     expect(t.bridge.onStatuses()).toBeNull(); // typed once only
     expect(t.typed).toHaveLength(1);

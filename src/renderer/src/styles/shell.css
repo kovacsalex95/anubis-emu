@@ -76,8 +76,8 @@ button.link:hover { text-decoration: underline; }
 .view-body { flex: 1; overflow: auto; padding: 2px 6px 10px; }
 
 /* ---- main ---- */
-.main { position: relative; background: var(--bg-2); }
-.tab-stack { position: absolute; inset: 0; }
+.main { position: relative; background: var(--bg-2); display: flex; flex-direction: column; }
+.tab-stack { position: relative; flex: 1; min-height: 0; }
 .tab-view { position: absolute; inset: 0; }
 .tab-view.hidden { visibility: hidden; pointer-events: none; }
 

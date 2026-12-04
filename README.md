@@ -4,41 +4,44 @@ An Electron app that holds terminal windows for Claude Code sessions, launches t
 command, shows each session's status, and puts an orchestrator's (META's) projects and your Jira sprint beside them.
 It reads the META orchestrator repo and never writes it.
 
-Linux only (developed on Fedora/KDE). Needs `pnpm` 11 (`corepack enable`), `claude` on the `PATH`, and KWallet (or
-another Secret Service) for the Jira token.
+## Platforms
 
-## Run it
+| Platform | Status | Shells run in | Secret store (Jira token) |
+|---|---|---|---|
+| Linux | primary (developed on Fedora/KDE) | your login shell | KWallet or GNOME Keyring (plain-text storage is refused) |
+| macOS | supported, unsigned build | your login shell (zsh by default) | the macOS Keychain |
+| Windows | **experimental** | a login shell in **WSL 2** | Windows (DPAPI) |
+
+Shells must be bash, zsh or fish for launch lines (other shells work as plain terminals).
+
+**Windows:** every window is a shell in your WSL distro (the default one, or the one set in Settings → General), and
+Claude Code runs there, so install `claude` (and `python3` for META) **inside the distro**. Folders in Settings are
+Linux paths (`/home/you/dev`). Without WSL the app says so and quits.
+
+## Install
+
+Builds are made on each platform for itself (the terminal library is native):
 
 ```sh
-pnpm install          # also rebuilds node-pty for Electron (postinstall)
-pnpm dev              # development: Vite dev server + Electron, hot reload
+pnpm install          # Linux: also rebuilds node-pty for Electron; macOS/Windows use node-pty's prebuilds
+pnpm dist:linux       # release/*.rpm, release/*.deb and release/linux-unpacked/ (rpm needs rpmbuild)
+pnpm dist:mac         # release/*.dmg (x64 and arm64), unsigned
+pnpm dist:win         # release/*-experimental-setup.exe, unsigned
 ```
 
-The everyday app is the packaged one:
+- **Linux:** install the rpm (`sudo dnf install release/anubis-emu-*.rpm`) or deb (`sudo apt install ./release/anubis-emu_*.deb`).
+  The package adds a desktop entry. `pnpm dist:dir` builds only `release/linux-unpacked/` (to run in place; the
+  template `build/anubis-emu.desktop` points a desktop entry at it).
+- **macOS:** open the dmg and drag the app to Applications. The first start needs right-click → Open (unsigned).
+- **Windows:** run the installer; SmartScreen asks first (More info → Run anyway).
+
+Only one instance runs at a time: starting a second one focuses the first.
+
+## Develop
 
 ```sh
-pnpm build && pnpm exec electron-builder --dir
-release/linux-unpacked/anubis-emu
-```
-
-Only one instance runs at a time: starting a second one focuses the first (`pnpm dev` and the packaged app share it).
-
-### Desktop entry
-
-`build/anubis-emu.desktop` is a template. Edit its `Exec=` and `TryExec=` lines to point at your
-`release/linux-unpacked/anubis-emu`, then:
-
-```sh
-cp build/anubis-emu.desktop ~/.local/share/applications/
-update-desktop-database ~/.local/share/applications 2>/dev/null || true
-```
-
-Rebuild with the two commands above after pulling changes. To remove the entry, delete
-`~/.local/share/applications/anubis-emu.desktop` and run `update-desktop-database` again.
-
-## Checks
-
-```sh
+pnpm install
+pnpm dev              # Vite dev server + Electron, hot reload
 pnpm typecheck
 pnpm lint             # includes the "no HTML from outside" rules
 pnpm test             # unit tests
@@ -50,31 +53,65 @@ pnpm audit --prod     # the shipped dependencies
 and spends usage: it is not part of the normal round. The META e2e test runs only when a META repo exists at
 `~/dev/orchestrator` (or `ANUBIS_META_ROOT`).
 
+There is no CI for macOS and Windows: before a release run
+[.claude/docs/manual-test-checklist.md](.claude/docs/manual-test-checklist.md) on each. The work plan and the reasons
+behind the less obvious rules are in [.claude/docs/](.claude/docs/README.md).
+
 ## Using it: what to know
 
-- **A launch types a line; Enter is yours.** "New session", a launch card and Resume all type the `claude …` line
-  into the window's shell and stop. You read it and press Enter (Settings → "Press Enter for me" changes this).
-- **Ctrl+U comes first.** Before typing, the app sends Ctrl+U (readline's kill-line), so anything half-typed at that
-  prompt is cleared and cannot merge into the command. It only types into a shell with no program running in it.
-- **The default permission mode is `auto`**, not Claude Code's `default`. The New session dialog offers default /
-  acceptEdits / auto / plan; bypass modes can never be chosen. Change the default in Settings.
+- **A launch types a line; Enter is yours.** "New session", a launch card and Resume type the `claude …` line into the
+  window's shell and stop. You read it and press Enter (Settings → "Press Enter for me" changes this).
+- **The line is cleared first.** Before typing, the app sends Ctrl+E, Ctrl+U, so anything half-typed at that prompt
+  cannot merge into the command. It only types into a shell sitting at its prompt (a background job is fine).
+- **The default permission mode is `auto`**, not Claude Code's `default`. New session offers default / acceptEdits /
+  auto / plan; bypass modes can never be chosen. Change the default in Settings.
 - **Folders.** Repos are looked up under the dev root (default `~/dev`) and META under the META root (default
-  `~/dev/orchestrator`). Both are changed in Settings.
-- **Quitting ends the shells.** If a session is busy or waiting for you, quitting asks first. After the next start
-  every Claude window offers **Resume** (and the tab "Resume all in tab"); nothing resumes on its own.
-- **Jira** is read-only. The token goes into Settings → Jira, is stored encrypted by the system keyring, and is
-  refused when no keyring is available.
+  `~/dev/orchestrator`). Both are set in Settings → General.
+- **Quitting ends the shells.** If a session is busy or waiting for you, quitting asks first. After the next start a
+  banner offers to resume every Claude session that was running (each window also offers **Resume**); nothing resumes on
+  its own.
+- **Notifications** (when the app is not focused): a window needs you, and, if enabled, a session finished its turn.
+- **Jira** is read-only. The token goes into Settings → Jira, is stored encrypted by the OS secret store, and is
+  refused on Linux when only plain-text storage is available.
+- **Right-click** a terminal (copy, paste, select all, find, clear) or a pane header (rename, colour, split, resume,
+  move to a tab, close). **The command palette** lists every action and window.
+
+### Keyboard
+
+App shortcuts never reach the shell. On Linux and Windows they all use Ctrl+Shift, so plain Ctrl keys stay the
+shell's (Ctrl+B for tmux, readline and Claude Code); on macOS they use Cmd.
+
+| Action | Linux, Windows | macOS |
+|---|---|---|
+| New Claude session | Ctrl+Shift+T | ⌘T |
+| Split right / down (new shell) | Ctrl+Shift+E / Ctrl+Shift+O | ⌘D / ⇧⌘D |
+| Sessions / Projects / Jira view | Ctrl+Shift+1 / 2 / 3 | ⌘1 / 2 / 3 |
+| Show or hide the sidebar | Ctrl+Shift+B | ⌘B |
+| Next / previous tab | Ctrl+PageDown / Ctrl+PageUp | ⇧⌘] / ⇧⌘[ |
+| Copy / paste in a terminal | Ctrl+Shift+C / Ctrl+Shift+V | ⌘C / ⌘V |
+| Find in a terminal | Ctrl+Shift+F | ⌘F |
+| Zoom in / out / reset | Ctrl+Shift+= / Ctrl+Shift+- / Ctrl+Shift+0 | ⌘= / ⌘- / ⌘0 |
+| Command palette | Ctrl+Shift+P | ⇧⌘P |
+| Newline in Claude's prompt | Shift+Enter | Shift+Enter |
 
 ## Where data lives
 
-| What | Where |
-|---|---|
-| Layout, windows, session ids, settings, the encrypted Jira token | `~/.config/anubis-emu/state.json` |
-| Logs (lifecycle and errors only, never terminal content) | `~/.config/anubis-emu/logs/` |
-| Chromium's own caches | the rest of `~/.config/anubis-emu/` |
-| The Jira token's key | KWallet ("Electron" safe-storage entry, created by the app) |
+| What | Linux | macOS | Windows |
+|---|---|---|---|
+| Layout, windows, session ids, settings, the encrypted Jira token (`state.json`) | `~/.config/anubis-emu/` | `~/Library/Application Support/anubis-emu/` | `%APPDATA%\anubis-emu\` |
+| Logs (lifecycle and errors only, never terminal content) | `…/logs/` in the same folder | same | same |
 
-Deleting `~/.config/anubis-emu` resets the app (layout, settings and the stored token).
+Deleting that folder resets the app (layout, settings and the stored token).
+
+## Security model
+
+- The page is our own bundled file under a strict CSP (no remote content, no inline scripts); Electron's sandbox,
+  context isolation and fuses are on; navigation and new windows are blocked; every IPC call checks its sender and
+  validates its arguments.
+- A terminal must accept any keystroke (`pty:input`), so the real boundary is that the page cannot be taken over. The
+  launch validation (folders under the dev root, prompt files by path, no control characters, whitelisted META
+  commands) protects against bad **external** input: launch files written by agents, META's snapshot, Jira text.
+- Text from META, Jira and launch files is only ever rendered as text.
 
 ## Updating Electron (at least monthly)
 
@@ -84,9 +121,9 @@ Each Electron major line gets security fixes for a limited time, and the page ru
 pnpm update electron                 # newest release in the current major that is at least 7 days old
 # or, for a new major: pnpm add -D electron@<major>
 pnpm update                          # the rest, same 7-day rule (pnpm-workspace.yaml minimumReleaseAge)
-pnpm install                         # rebuilds node-pty for the new Electron (postinstall)
+pnpm install                         # Linux: rebuilds node-pty for the new Electron (postinstall)
 pnpm typecheck && pnpm lint && pnpm test && pnpm test:e2e && pnpm audit --prod
-pnpm exec electron-builder --dir
+pnpm dist:dir
 ```
 
 Then a smoke test in the packaged app:
@@ -95,9 +132,9 @@ Then a smoke test in the packaged app:
 2. `vi` and `htop` draw correctly (full screen, colours), and quitting them leaves the prompt clean.
 3. Resizing the app window (and dragging a split) re-flows the terminal; `htop` follows the new size.
 
-If node-pty fails to load after an update, run `pnpm run rebuild` (it runs `electron-rebuild` for node-pty). After a
-major update also re-run `pnpm exec electron-fuses read --app release/linux-unpacked/anubis-emu` and check the fuses
-set in `build/afterPack.cjs`.
+If node-pty fails to load after an update, run `pnpm run rebuild` (it forces `electron-rebuild` for node-pty). After a major
+update also re-run `pnpm exec electron-fuses read --app release/linux-unpacked/anubis-emu` and check the fuses set in
+`build/afterPack.cjs`.
 
 ## License
 

@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { mergeLayout } from '../../src/main/stateMerge';
-import { atomicWrite, freshState, loadState } from '../../src/main/store';
+import { closeWindow, createWindow, mergeLayout } from '../../src/main/stateMerge';
+import { atomicWrite, freshState, loadState, Store } from '../../src/main/store';
 import type { PersistedState } from '../../src/shared/state';
 
 vi.mock('../../src/main/log', () => ({ log: () => {}, errText: () => '' }));
@@ -35,26 +35,87 @@ describe('mergeLayout', () => {
     expect(next.windows[0]?.title).toBe('new name');
     expect(next.windows[0]?.color).toBe('green');
   });
-  it('makes new windows shells and drops windows of unknown tabs and duplicates', () => {
-    const next = mergeLayout(freshState(), {
+  it('ignores windows main did not create, and duplicates', () => {
+    const next = mergeLayout(withClaude(), {
       tabs: [{ id: 't-1', title: 'A', color: 'red' }],
       windows: [
-        { id: 'w-1', tabId: 't-1', title: 'x', cwd: '/h', kind: 'claude' },
+        { id: 'w-1', tabId: 't-1', title: 'x', cwd: '/h', kind: 'shell' },
         { id: 'w-1', tabId: 't-1', title: 'dup', cwd: '/h' },
-        { id: 'w-2', tabId: 't-9', title: 'orphan', cwd: '/h' },
+        { id: 'w-2', tabId: 't-1', title: 'invented', cwd: '/h' },
       ],
       activeTabId: 't-9',
     });
-    expect(next.windows).toHaveLength(1);
-    expect(next.windows[0]?.kind).toBe('shell');
-    expect(next.windows[0]?.claude).toBeUndefined();
+    expect(next.windows.map((w) => [w.id, w.title, w.kind])).toEqual([['w-1', 'x', 'claude']]);
     expect(next.activeTabId).toBe('t-1');
+  });
+  it('keeps a window the save does not mention (created after the save was sent), drops one whose tab is gone', () => {
+    const cur = withClaude();
+    cur.windows.push({ id: 'w-2', tabId: 't-1', title: 'new', kind: 'shell', cwd: '/h' });
+    const kept = mergeLayout(cur, { tabs: [{ id: 't-1', title: 'A', color: 'blue' }], windows: [], activeTabId: 't-1' });
+    expect(kept.windows.map((w) => w.id)).toEqual(['w-1', 'w-2']);
+    const gone = mergeLayout(cur, { tabs: [], windows: [], activeTabId: null });
+    expect(gone.windows).toEqual([]);
   });
   it('never touches secrets', () => {
     const cur = freshState();
     cur.secrets.jiraToken = 'cipher';
     const next = mergeLayout(cur, { tabs: [], windows: [], activeTabId: null });
     expect(next.secrets.jiraToken).toBe('cipher');
+  });
+});
+
+describe('createWindow and closeWindow', () => {
+  const tab = { id: 't-2', title: 'B', color: 'teal' as const };
+  it('adds a shell window, and its tab when main does not have it yet', () => {
+    const res = createWindow(withClaude(), { id: 'w-9', tab, cwd: '/srv', title: 'shell 1' }, '/home/u');
+    if (!res.ok) throw new Error('refused');
+    expect(res.win).toEqual({ id: 'w-9', tabId: 't-2', title: 'shell 1', kind: 'shell', cwd: '/srv' });
+    expect(res.state.tabs.map((t) => t.id)).toEqual(['t-1', 't-2']);
+  });
+  it('refuses an id that exists, and drops a parent in another tab', () => {
+    expect(createWindow(withClaude(), { id: 'w-1', tab, cwd: '/', title: 'x' }, '/h')).toEqual({ ok: false, error: 'exists' });
+    const res = createWindow(withClaude(), { id: 'w-9', tab, cwd: '/', title: 'x', parentWinId: 'w-1' }, '/h');
+    expect(res.ok && res.win.parentWinId).toBeUndefined();
+    const same = createWindow(withClaude(), { id: 'w-9', tab: { id: 't-1', title: 'A', color: 'blue' }, cwd: '/', title: 'x', parentWinId: 'w-1' }, '/h');
+    expect(same.ok && same.win.parentWinId).toBe('w-1');
+  });
+  it('closing a window frees its children', () => {
+    const s = withClaude();
+    s.windows.push({ id: 'w-2', tabId: 't-1', title: 'worker', kind: 'shell', cwd: '/h', parentWinId: 'w-1' });
+    const next = closeWindow(s, 'w-1');
+    expect(next.windows).toEqual([{ id: 'w-2', tabId: 't-1', title: 'worker', kind: 'shell', cwd: '/h' }]);
+  });
+});
+
+describe('Store writes', () => {
+  it('writes a burst of updates once, in the background; flushNow writes at once', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'anubis-store-'));
+    const file = join(dir, 'state.json');
+    const store = new Store(file, { writeDelayMs: 20 });
+    for (let i = 0; i < 10; i++) store.update((s) => ({ ...s, handledLaunchFiles: [...s.handledLaunchFiles, `/f${i}`] }));
+    expect(readdirSync(dir)).toEqual([]);
+    await new Promise((r) => setTimeout(r, 60));
+    await store.settled();
+    expect(JSON.parse(readFileSync(file, 'utf8')).handledLaunchFiles).toHaveLength(10);
+    store.update((s) => ({ ...s, handledLaunchFiles: [] }), { flush: true });
+    expect(JSON.parse(readFileSync(file, 'utf8')).handledLaunchFiles).toEqual([]);
+    expect(readdirSync(dir)).toEqual(['state.json']);
+  });
+  it('a background write that ends after flushNow does not bring back the older state', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'anubis-store-'));
+    const file = join(dir, 'state.json');
+    const store = new Store(file, { writeDelayMs: 0 });
+    store.update((s) => ({ ...s, handledLaunchFiles: ['/old'] }));
+    await new Promise((r) => setTimeout(r, 1)); // the background write has started
+    store.update((s) => ({ ...s, handledLaunchFiles: ['/new'] }), { flush: true });
+    await store.settled();
+    expect(JSON.parse(readFileSync(file, 'utf8')).handledLaunchFiles).toEqual(['/new']);
+    expect(readdirSync(dir)).toEqual(['state.json']);
+  });
+  it('uses the defaults it is given for a fresh state', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'anubis-store-'));
+    const store = new Store(join(dir, 'state.json'), { defaults: { devRoot: '/x/dev', metaRoot: '/x/meta' } });
+    expect(store.get().settings).toMatchObject({ devRoot: '/x/dev', metaRoot: '/x/meta' });
   });
 });
 
@@ -77,5 +138,28 @@ describe('state.json', () => {
   it('fills defaults, including auto as the launch permission mode', () => {
     expect(freshState().settings.defaultPermissionMode).toBe('auto');
     expect(freshState().settings.autoEnter).toBe(false);
+  });
+});
+
+describe('terminal settings', async () => {
+  const { TerminalSettingsSchema, TerminalSettingsPatchSchema, zoomedSize } = await import('../../src/shared/state');
+  it('defaults, and falls back field by field on bad values', () => {
+    expect(freshState().settings.terminal).toEqual({ fontSize: 13, fontFamily: 'JetBrains Mono', scrollback: 10_000, copyOnSelect: false });
+    expect(TerminalSettingsSchema.parse({ fontSize: 99, fontFamily: "x'; }", scrollback: 5, copyOnSelect: true })).toEqual({
+      fontSize: 13,
+      fontFamily: 'JetBrains Mono',
+      scrollback: 10_000,
+      copyOnSelect: true,
+    });
+  });
+  it('a patch is refused, not reset, and a family cannot carry quotes', () => {
+    expect(TerminalSettingsPatchSchema.safeParse({ fontSize: 14, fontFamily: 'Fira Code', scrollback: 5000, copyOnSelect: false }).success).toBe(true);
+    expect(TerminalSettingsPatchSchema.safeParse({ fontSize: 14, fontFamily: "a', b", scrollback: 5000, copyOnSelect: false }).success).toBe(false);
+  });
+  it('zooms within bounds', () => {
+    expect(zoomedSize(13, 1)).toBe(14);
+    expect(zoomedSize(28, 1)).toBe(28);
+    expect(zoomedSize(9, -1)).toBe(9);
+    expect(zoomedSize(20, 0)).toBe(13);
   });
 });

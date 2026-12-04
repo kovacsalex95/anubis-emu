@@ -62,12 +62,13 @@ export function JiraView() {
           <p className={sprint.kind === 'not-configured' ? 'v-note' : 'v-note error'} data-testid="jira-error">
             {sprint.error}{' '}
             {(sprint.kind === 'not-configured' || sprint.kind === 'token-rejected') && (
-              <button type="button" className="link" onClick={() => useUi.getState().openDialog('settings')}>
+              <button type="button" className="link" onClick={() => useUi.getState().openSettings('jira')}>
                 Settings
               </button>
             )}
           </p>
         )}
+        {sprint?.ok && sprint.truncated && <p className="v-note">Showing the first {sprint.issues.length} issues of the sprint.</p>}
         {sprint?.ok && sprint.issues.length === 0 && <p className="v-note">No open issues assigned to you in an open sprint.</p>}
         {split && split.shown.length === 0 && split.hidden.length > 0 && <p className="v-note">Every issue is hidden.</p>}
         {split?.shown.map((i) => row(i, false))}

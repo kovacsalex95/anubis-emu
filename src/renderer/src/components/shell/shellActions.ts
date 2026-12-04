@@ -3,7 +3,7 @@ import { useAnubis } from '../../store';
 
 /**
  * Shows a view in the sidebar. `toggle`: when that view is already open, collapse the sidebar instead (the
- * activity bar's click; Ctrl+1/2/3 only show).
+ * activity bar's click; the view shortcuts only show).
  */
 export function showView(view: View, toggle = false): void {
   const st = useAnubis.getState();
