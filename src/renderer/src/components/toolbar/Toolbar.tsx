@@ -154,12 +154,16 @@ function RunningList({ close }: { close: () => void }) {
   const windows = useAnubis((s) => s.windows);
   const statuses = useAnubis((s) => s.statuses);
   const exited = useAnubis((s) => s.exited);
+  const workspaces = useAnubis((s) => s.workspaces);
   const now = useNow();
   const [filter, setFilter] = useState('');
+  // Global: every workspace's sessions; each tab row names its workspace.
   const rows = useMemo(() => {
     const tree = buildTree({ tabs, windows, closed: closedSet({ windows, statuses, exited }), jobs: [] });
-    return runningRows(tree, (id) => statuses[id]?.status, filter);
-  }, [tabs, windows, statuses, exited, filter]);
+    const wsTitle = new Map(workspaces.map((w) => [w.id, w.title]));
+    const tabWs = new Map(tabs.map((t) => [t.id, wsTitle.get(t.workspaceId ?? '') ?? '']));
+    return runningRows(tree, (id) => statuses[id]?.status, filter, (tabId) => tabWs.get(tabId) ?? '');
+  }, [tabs, windows, statuses, exited, workspaces, filter]);
   const wins = rows.filter((r): r is Extract<RunningRow, { kind: 'win' }> => r.kind === 'win');
   const pick = (i: number) => {
     const r = wins[i];
@@ -186,7 +190,8 @@ function RunningList({ close }: { close: () => void }) {
         {rows.map((r) => {
           if (r.kind === 'tab') {
             return (
-              <div key={`t:${r.tabId}`} className="tb-tab" role="presentation">
+              <div key={`t:${r.tabId}`} className="tb-tab" role="presentation" data-testid="running-tab">
+                {r.workspace && <span className="tb-ws" data-testid="running-ws">{r.workspace} › </span>}
                 {r.title}
               </div>
             );

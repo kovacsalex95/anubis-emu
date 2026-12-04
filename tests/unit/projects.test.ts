@@ -374,5 +374,10 @@ describe('Running sessions', () => {
     expect(rows.map((r) => (r.kind === 'tab' ? `# ${r.title}` : `${'  '.repeat(r.depth)}${r.name}`))).toEqual(['# ABC-1', '  ABC-1 · orch', '    ABC-1 · w 1']);
     expect(runningRows(tree, st, 'w 1').map((r) => (r.kind === 'tab' ? `# ${r.title}` : `${r.depth}:${r.name}`))).toEqual(['# ABC-1', '1:ABC-1 · w 1']);
     expect(runningRows(tree, st, 'nothing')).toEqual([]);
+    // Every workspace's sessions are listed; each tab row names its workspace, and the filter matches it.
+    const ws = (tabId: string) => (tabId === 't1' ? 'Example project' : 'Main');
+    expect(runningRows(tree, st, '', ws)[0]).toMatchObject({ kind: 'tab', title: 'ABC-1', workspace: 'Example project' });
+    expect(runningRows(tree, st, 'example', ws).filter((r) => r.kind === 'win')).toHaveLength(2);
+    expect(runningRows(tree, st, 'main', ws)).toEqual([]);
   });
 });

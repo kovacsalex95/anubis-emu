@@ -275,3 +275,4 @@ button.sh-toggle:hover { color: var(--fg-2); }
 .ws-edit { width: 140px; }
 .ws-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--fg-3); }
 .ws-empty-actions { display: flex; gap: 8px; }
+.tb-ws { color: var(--fg-3); font-weight: normal; }
