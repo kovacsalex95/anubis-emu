@@ -1,0 +1,20 @@
+# What an upgrade of a META instance may change.
+# "code <path>": copied from template/ over the instance; a path ending in "/" is a folder, replaced whole (a file
+#   in it that the template does not have is removed, and the upgrade lists it first).
+# "data <path>": the user's; never read, written or removed by an upgrade.
+# A path in neither list (an instance's own plan/ or research/ folder, say) is left alone.
+code CLAUDE.md
+code README.md
+code .claude/skills/
+code .claude/settings.json
+code scripts/
+code anubis-provider.json
+code config.example.toml
+code .gitignore
+code .meta-version
+data projects/
+data journal/
+data inbox/
+data reports/
+data state/
+data config.toml

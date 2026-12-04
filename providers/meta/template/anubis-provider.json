@@ -1,0 +1,16 @@
+{
+  "protocol": 1,
+  "name": "META",
+  "description": "Plans projects, writes orchestrator prompts, keeps a journal",
+  "commands": {
+    "snapshot": ["python3", "scripts/provider.py", "snapshot"],
+    "action": ["python3", "scripts/provider.py", "action"]
+  },
+  "planner": {
+    "sessionName": "META",
+    "cwd": ".",
+    "typePatterns": ["^/start [A-Z][A-Z0-9]{0,15}-[0-9A-Z]{1,20}$", "^/start NOJIRA-[a-z0-9][a-z0-9-]{0,60}$",
+                     "^/next$", "^/day$", "^/report( [0-9-]{10})?( en)?$"]
+  },
+  "capabilities": ["projects", "readyJobs", "start", "continue", "add", "done", "park", "archive", "next", "newProject", "import"]
+}

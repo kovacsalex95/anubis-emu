@@ -84,6 +84,11 @@ behind the less obvious rules are in [.claude/docs/](.claude/docs/README.md).
   output cap, where the shells run (inside WSL on Windows). One provider is active at a time; its snapshot fills the
   Projects view. Lines it asks to type go only to its own planner session (`claude -n "<its session name>"`, opened on
   demand in its folder), only when they match the patterns it declared, and only while that session is idle.
+- **The META template** (`providers/meta/template/`) is a ready-made provider: a Claude Code "meta-orchestrator"
+  folder with skills (`/day`, `/next`, `/start`, `/add`, `/close`, `/prio`, `/log`, `/report`) and standard-library
+  Python scripts that track your projects in plain files, write each project's opening prompt and launch file, and
+  answer Anubis's provider protocol (`scripts/provider.py`). English by default (`[me] language` in its
+  `config.toml`). Its tests: `pnpm test:meta` (makes a venv with pytest).
 - **The toolbar** above the terminals shows the active tab, **Next** (what needs you, then what to continue or start)
   and **Running** (every live Claude session as a tree; Enter or a click focuses it).
 - **Quitting ends the shells.** If a session is busy or waiting for you, quitting asks first. After the next start a

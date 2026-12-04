@@ -22,6 +22,7 @@
     "rebuild": "node scripts/rebuild-pty.cjs --force",
     "postinstall": "node scripts/rebuild-pty.cjs",
     "test:real": "electron-vite build && playwright test -c tests/real/playwright.config.ts",
+    "test:meta": "V=${TMPDIR:-/tmp}/anubis-meta-venv; [ -x $V/bin/pytest ] || { python3 -m venv $V && $V/bin/pip -q install pytest; } && $V/bin/pytest -q -p no:cacheprovider providers/meta/template/scripts/tests",
     "dist:linux": "electron-vite build && electron-builder --linux",
     "dist:mac": "electron-vite build && electron-builder --mac",
     "dist:win": "electron-vite build && electron-builder --win",

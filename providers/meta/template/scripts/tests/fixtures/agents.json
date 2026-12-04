@@ -1,0 +1,12 @@
+[
+  {"pid": 1001, "cwd": "/DEV/app-orchestrator", "kind": "interactive", "startedAt": 1796130137077,
+   "sessionId": "s-orch", "name": "ABC-0001 · orch", "status": "idle"},
+  {"pid": 1002, "cwd": "/DEV/backend/.claude/worktrees/w12", "kind": "interactive", "startedAt": 1796225560683,
+   "sessionId": "s-worker", "name": "backend-d3", "status": "busy"},
+  {"pid": 1003, "cwd": "/DEV/shared-mono", "kind": "interactive", "startedAt": 1796284939289,
+   "sessionId": "s-stray", "name": "shared-mono-66", "status": "idle"},
+  {"pid": 1004, "cwd": "/META", "kind": "interactive", "startedAt": 1796286673915,
+   "sessionId": "s-meta", "name": "META", "status": "busy"},
+  {"pid": 1005, "cwd": "/DEV/elsewhere", "kind": "interactive", "startedAt": 1796286673999,
+   "sessionId": "s-perm", "name": "s-perm-name", "status": "waiting"}
+]
