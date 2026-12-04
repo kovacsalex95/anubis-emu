@@ -109,7 +109,7 @@ test('a built-in and a provider project look the same; New orchestrator… on a 
     await own.locator('.p-row').hover();
     await own.getByTestId('row-orchs').click();
     const items = page.getByRole('menuitem');
-    await expect(items).toHaveText(['Start orch', 'New orchestrator…', 'New session (no orchestrator)…']);
+    await expect(items).toHaveText(['Start orch', 'New orchestrator…', 'New session (no orchestrator)…', 'Add to workspace…']);
     await page.getByTestId('orch-new').click();
     await own.getByTestId('new-orch-label').fill('API x');
     await expect(own.getByTestId('new-orch-start')).toBeDisabled();
