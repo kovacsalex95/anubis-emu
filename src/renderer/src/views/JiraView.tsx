@@ -12,6 +12,9 @@ import { RefreshButton } from '../components/ui/RefreshButton';
 import { useProjects } from '../projects';
 import { useProjectsMode } from '../providers';
 import { pruneHidden, splitHidden } from '../../../shared/viewsModel';
+import { rawSessionName } from '../../../shared/projectModel';
+import { addToWorkspaceMenu, shownWorkspaceDirs } from '../workspaceItems';
+import { useShallow } from 'zustand/react/shallow';
 
 type SprintIssue = { key: string; summary: string; status: string; statusCategory: string; url: string };
 
@@ -57,6 +60,7 @@ export function JiraView() {
     <>
       <SectionHeader title="Jira" />
       <div className="view-body" data-testid="jira-panel">
+        <WorkspaceIssues open={open} setOpen={setOpen} />
         <SectionHeader variant="group" title="Sprint" count={split?.shown.length}>
           <RefreshButton
             label="Refresh Jira"
@@ -96,6 +100,39 @@ export function JiraView() {
   );
 }
 
+/**
+ * The shown workspace's Jira issues, even those outside the sprint: each read with `jira.issue` (cached by main), shown
+ * as text only. Empty (and hidden) when the workspace holds none.
+ */
+function WorkspaceIssues({ open, setOpen }: { open: string | null; setOpen: (k: string | null) => void }) {
+  const keys = useAnubis(useShallow((s) => s.workspaces.find((w) => w.id === s.activeWorkspaceId)?.items.jira ?? []));
+  const rev = useJira((s) => s.syncedAt);
+  const [found, setFound] = useState<Record<string, JiraIssueResult>>({});
+  useEffect(() => {
+    let live = true;
+    for (const k of keys) void window.anubis.jira.issue(k).then((r) => live && setFound((f) => ({ ...f, [k]: r })));
+    return () => {
+      live = false;
+    };
+  }, [keys.join(' '), rev]);
+  if (keys.length === 0) return null;
+  return (
+    <>
+      <SectionHeader variant="group" title="Workspace" count={keys.length} />
+      <div data-testid="jira-workspace">
+        {keys.map((k) => {
+          const r = found[k];
+          const i: SprintIssue = r?.ok
+            ? { key: k, summary: r.issue.summary, status: r.issue.status, statusCategory: '', url: r.issue.url }
+            : { key: k, summary: r ? r.error : 'Loading…', status: '', statusCategory: '', url: '' };
+          const id = `ws:${k}`;
+          return <IssueRow key={k} i={i} hidden={false} metaStatus={undefined} open={open === id} onToggle={() => setOpen(open === id ? null : id)} onHide={null} />;
+        })}
+      </div>
+    </>
+  );
+}
+
 function IssueRow({
   i,
   hidden,
@@ -109,7 +146,8 @@ function IssueRow({
   metaStatus: string | undefined;
   open: boolean;
   onToggle: () => void;
-  onHide: () => void;
+  /** Null: no Hide button (the workspace's own issues). */
+  onHide: (() => void) | null;
 }) {
   const onKey = (e: KeyboardEvent) => {
     if (e.target !== e.currentTarget) return;
@@ -129,22 +167,26 @@ function IssueRow({
         onKeyDown={onKey}
         className="p-row"
         actions={
-          <IconButton
-            icon={hidden ? Eye : EyeOff}
-            size="sm"
-            label={hidden ? `Unhide ${i.key}` : `Hide ${i.key}`}
-            testId={hidden ? 'jira-unhide' : 'jira-hide'}
-            onClick={(e) => {
-              e.stopPropagation();
-              onHide();
-            }}
-          />
+          onHide && (
+            <IconButton
+              icon={hidden ? Eye : EyeOff}
+              size="sm"
+              label={hidden ? `Unhide ${i.key}` : `Hide ${i.key}`}
+              testId={hidden ? 'jira-unhide' : 'jira-hide'}
+              onClick={(e) => {
+                e.stopPropagation();
+                onHide();
+              }}
+            />
+          )
         }
       >
         <KeyTag>{i.key}</KeyTag>
-        <Chip tone={jiraTone(i.statusCategory)} title={`Jira status (category: ${i.statusCategory || 'unknown'})`} testId="jira-status">
-          {i.status}
-        </Chip>
+        {i.status && (
+          <Chip tone={jiraTone(i.statusCategory)} title={`Jira status (category: ${i.statusCategory || 'unknown'})`} testId="jira-status">
+            {i.status}
+          </Chip>
+        )}
         <span className="row-name" title={i.summary}>
           {i.summary}
         </span>
@@ -203,6 +245,20 @@ function IssueDetail({ issueKey, url, summary }: { issueKey: string; url: string
           </button>
         )}
         {builtin && inProjects && <span className="p-sub">In projects as {inProjects}</span>}
+        <button type="button" className="btn" data-testid="jira-start-session" title={`New session for ${issueKey}, in the workspace's first folder`} onClick={() => startIssueSession(issueKey)}>
+          Start session
+        </button>
+        <button
+          type="button"
+          className="btn"
+          data-testid="jira-add-to-workspace"
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            addToWorkspaceMenu('jira', issueKey, { x: r.left, y: r.bottom + 2 });
+          }}
+        >
+          Add to workspace…
+        </button>
         {url && (
           <button type="button" className="btn" onClick={() => void window.anubis.openExternal(url)}>
             Open in Jira
@@ -212,4 +268,13 @@ function IssueDetail({ issueKey, url, summary }: { issueKey: string; url: string
       {note && <div className="p-sub">{note}</div>}
     </div>
   );
+}
+
+/**
+ * "Start session" for an issue: New session, prefilled with the issue's key as the session's project, the name
+ * `<KEY> · main` (`· main 2`, … when taken) and the shown workspace's first folder (else the dialog's first repository).
+ */
+function startIssueSession(key: string): void {
+  const names = useAnubis.getState().windows.flatMap((w) => (w.claude ? [w.claude.name] : []));
+  useUi.getState().openNewSession({ cwd: shownWorkspaceDirs()[0] ?? null, name: rawSessionName(key, names), key });
 }
