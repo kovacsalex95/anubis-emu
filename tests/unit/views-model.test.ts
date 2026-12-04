@@ -1,12 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { MetaProject } from '../../src/shared/meta';
+import type { Win } from '../../src/shared/state';
 import { metaCommandLine, parseMetaCommand } from '../../src/shared/viewsApi';
 import { metaCommand } from '../../src/main/views/ipc';
-import { actionsFor, ageOf, groupProjects, isCollapsed, pruneHidden, reassignedTitle, splitHidden } from '../../src/shared/viewsModel';
+import { ageOf, pruneHidden, reassignedTitle, splitHidden } from '../../src/shared/viewsModel';
+import { META_CAN, fromSnapshot, groupProjects, isCollapsed, projectActions, type Project, type ProjectContext } from '../../src/shared/projectModel';
 
 vi.mock('../../src/main/log', () => ({ log: () => {}, errText: () => '' }));
 
-function proj(key: string, status: string, extra: Partial<MetaProject> = {}): MetaProject {
+function proj(key: string, status: string, extra: Partial<MetaProject> = {}): Project {
+  return fromSnapshot(meta(key, status, extra), 'meta');
+}
+function meta(key: string, status: string, extra: Partial<MetaProject> = {}): MetaProject {
   return {
     key,
     title: `title ${key}`,
@@ -19,14 +24,14 @@ function proj(key: string, status: string, extra: Partial<MetaProject> = {}): Me
     inboxNew: 0,
     sessions: [],
     docs: null,
-    orchestratorSession: null,
+    orchestratorSessions: [],
     assignee: null,
     reassigned: null,
     ...extra,
   };
 }
 
-const FIXTURE: MetaProject[] = [
+const FIXTURE: Project[] = [
   proj('PROJ-1', 'candidate', { rank: 3 }),
   proj('PROJ-2', 'planning'),
   proj('PROJ-3', 'ready', { rank: 1 }),
@@ -46,10 +51,11 @@ describe('grouping and ordering', () => {
   const keys = Object.fromEntries(groups.map((g) => [g.id, g.projects.map((p) => p.key)]));
 
   it('puts every status in its group, in the group order', () => {
-    expect(groups.map((g) => g.id)).toEqual(['needs', 'running', 'waiting', 'ready', 'parked', 'done', 'archived']);
+    expect(groups.map((g) => g.id)).toEqual(['needs', 'running', 'active', 'waiting', 'ready', 'parked', 'done', 'archived']);
     expect(keys).toEqual({
       needs: ['PROJ-5'],
       running: ['PROJ-11', 'PROJ-4'],
+      active: [], // the built-in list's status
       waiting: ['PROJ-6'],
       ready: ['PROJ-3', 'PROJ-1', 'PROJ-2'], // rank 1, rank 3, then unranked
       parked: ['PROJ-10', 'PROJ-7'], // the reassigned one leads Parked, whatever its META status
@@ -67,37 +73,57 @@ describe('grouping and ordering', () => {
     expect(isCollapsed('parked', ['projects:parked'])).toBe(false);
     expect(isCollapsed('running', [])).toBe(false);
     expect(isCollapsed('running', ['projects:running'])).toBe(true);
+    // The built-in list keeps its own stored ids.
+    expect(isCollapsed('parked', ['builtin:parked'], 'builtin')).toBe(false);
+    expect(isCollapsed('parked', ['projects:parked'], 'builtin')).toBe(true);
   });
 });
 
 describe('actions by status', () => {
-  const labels = (p: MetaProject, orch: string | null = null) => actionsFor(p, orch).map((a) => `${a.label}${a.primary ? '*' : ''}`);
+  /** A context whose first orchestrator has a window (`orch`, not live: META's Focus does not need it live). */
+  const ctx = (orch: string | null): ProjectContext => ({
+    orch: null,
+    orchWin: orch ? ({ id: orch } as Win) : null,
+    live: null,
+    resumable: null,
+    needsYou: false,
+    orchestrators: [],
+  });
+  const acts = (p: Project, orch: string | null = null) => projectActions(p, ctx(orch), META_CAN);
+  const labels = (p: Project, orch: string | null = null) => acts(p, orch).map((a) => `${a.label}${a.primary ? '*' : ''}`);
 
-  it('Start on candidate, ready and parked; Continue on planning, running, waiting; Focus with a window; none when closed', () => {
-    expect(labels(proj('A-1', 'candidate'))).toEqual(['Start*', 'Done', 'Archive']);
-    expect(labels(proj('A-1', 'planning'))).toEqual(['Continue*', 'Done', 'Archive']);
+  it('Start on candidate, ready and parked; Continue on planning, running, waiting; Focus with a window; closed: Archive a done one', () => {
+    expect(labels(proj('A-1', 'candidate'))).toEqual(['Start*', 'Done', 'Park', 'Archive']);
+    expect(labels(proj('A-1', 'planning'))).toEqual(['Continue*', 'Done', 'Park', 'Archive']);
     expect(labels(proj('A-1', 'parked'))).toEqual(['Start*', 'Done', 'Archive']);
-    expect(labels(proj('A-1', 'running'))).toEqual(['Continue*', 'Done', 'Archive']);
-    expect(labels(proj('A-1', 'waiting'), 'w1')).toEqual(['Focus*', 'Done', 'Archive']);
-    expect(labels(proj('A-1', 'ready'), 'w1')).toEqual(['Focus*', 'Done', 'Archive']);
-    expect(labels(proj('A-1', 'done'))).toEqual([]);
+    expect(labels(proj('A-1', 'running'))).toEqual(['Continue*', 'Done', 'Park', 'Archive']);
+    expect(labels(proj('A-1', 'waiting'), 'w1')).toEqual(['Focus*', 'Done', 'Park', 'Archive']);
+    expect(labels(proj('A-1', 'ready'), 'w1')).toEqual(['Focus*', 'Done', 'Park', 'Archive']);
+    expect(labels(proj('A-1', 'candidate'), 'w1')[0]).toBe('Start*'); // a candidate's old window is not its orchestrator
+    expect(labels(proj('A-1', 'done'))).toEqual(['Archive']);
     expect(labels(proj('A-1', 'archived'))).toEqual([]);
+  });
+
+  it('only what the source can do: a provider without park and archive shows neither', () => {
+    expect(projectActions(proj('A-1', 'running'), ctx(null), ['start', 'continue', 'done']).map((a) => a.label)).toEqual(['Continue', 'Done']);
+    expect(projectActions(proj('A-1', 'running'), ctx(null), []).map((a) => a.label)).toEqual([]);
   });
 
   it('no "META" on a button; the provider is named in the tooltip', () => {
     for (const st of ['candidate', 'running', 'waiting']) {
-      for (const a of actionsFor(proj('A-1', st), null)) {
+      for (const a of acts(proj('A-1', st))) {
         expect(a.label).not.toMatch(/META/);
         expect(a.title).toMatch(/META/);
       }
     }
-    expect(actionsFor(proj('A-1', 'running'), null)[0]).toMatchObject({ id: 'continue', cmd: 'start' });
+    expect(acts(proj('A-1', 'running'))[0]).toMatchObject({ id: 'continue' });
+    expect(acts(proj('A-1', 'running'))[0]!.winId).toBeUndefined();
   });
 
   it('a reassigned project offers Park first; an already parked one does not', () => {
     const r = proj('A-1', 'running', { reassigned: true, assignee: 'Bob' });
     expect(labels(r, 'w1')).toEqual(['Park*', 'Focus', 'Done', 'Archive']);
-    expect(actionsFor(r, null)[0]).toMatchObject({ kind: 'meta', cmd: 'parked' });
+    expect(acts(r)[0]).toMatchObject({ id: 'parked', primary: true });
     expect(labels(proj('A-1', 'parked', { reassigned: true }))).toEqual(['Start', 'Done', 'Archive']);
     expect(reassignedTitle(r)).toBe('assigned to Bob in Jira; META still says running');
   });
@@ -120,13 +146,17 @@ describe('age and stale', () => {
 });
 
 describe('META command whitelist', () => {
-  it('accepts exactly the four forms', () => {
-    for (const line of ['/start PROJ-123', '/close PROJ-123 done', '/close PROJ-123 parked', '/close NOJIRA-side-tool archived', '/close XY-9A7B done']) {
+  it('accepts exactly the four forms, and /start with an orchestrator label', () => {
+    for (const line of ['/start PROJ-123', '/start PROJ-123 api', '/start NOJIRA-side-tool 2', '/close PROJ-123 done', '/close PROJ-123 parked', '/close NOJIRA-side-tool archived', '/close XY-9A7B done']) {
       expect(parseMetaCommand(line), line).not.toBeNull();
     }
     expect(metaCommandLine('start', 'PROJ-1')).toBe('/start PROJ-1');
     expect(metaCommandLine('parked', 'PROJ-1')).toBe('/close PROJ-1 parked');
     expect(parseMetaCommand('/close PROJ-1 archived')).toEqual({ kind: 'archived', key: 'PROJ-1' });
+    expect(metaCommandLine('start', 'PROJ-1', 'api')).toBe('/start PROJ-1 api');
+    expect(parseMetaCommand('/start PROJ-1 front-end')).toEqual({ kind: 'start', key: 'PROJ-1', label: 'front-end' });
+    expect(metaCommandLine('done', 'PROJ-1', 'api')).toBeNull(); // a label only on /start
+    for (const bad of ['API', 'a b', 'a;b', 'x'.repeat(21), '']) expect(metaCommandLine('start', 'PROJ-1', bad), bad).toBeNull();
   });
 
   it('refuses a bad key and any other command', () => {
@@ -139,7 +169,9 @@ describe('META command whitelist', () => {
       '/close PROJ-1 done\r',
       '/close PROJ-1 running',
       '/close PROJ-1',
-      '/start PROJ-1 done',
+      '/start PROJ-1 Done',
+      '/start PROJ-1 api x',
+      '/start PROJ-1 a_b',
       '/start proj-1',
       '/day',
       '/next',

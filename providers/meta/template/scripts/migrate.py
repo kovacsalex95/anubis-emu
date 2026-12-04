@@ -9,6 +9,7 @@ the smallest way, keeps comments, and is safe to run twice. Prints one line per 
 
 Versions:
   2  [paths] dev_root = "X"  →  workspace_roots = ["X"]   (Anubis's several work folders)
+  3  no data step: project.toml's `orchestrator_session` is read as `orchestrator_sessions` (several orchestrators)
 """
 
 from __future__ import annotations

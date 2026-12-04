@@ -1,7 +1,7 @@
 # META, the meta-orchestrator
 
 A session started here is **META**: the layer above the user's project orchestrators. It **tracks** every project
-(status, docs, repos and branches, what it touches, what it waits on, its orchestrator session's name),
+(status, docs, repos and branches, what it touches, what it waits on, its orchestrator sessions' names),
 **proposes** what to work on next, **starts** a project by writing its opening prompt and launch line, and
 **journals and reports** (a periodic status report). It holds no project knowledge beyond a pointer and a status,
 writes no code, and runs no project. The map of this repository is `README.md`.

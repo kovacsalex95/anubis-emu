@@ -41,6 +41,8 @@ def snapshot():
             {"key": "FIX-1", "title": "Ready thing", "status": "ready", "priority": 1, "canStart": "ok"},
             {"key": "NOJIRA-fixture-run", "title": "Running thing", "status": "running", "priority": 2,
              "orchestratorSession": "NOJIRA-fixture-run · orch"},
+            {"key": "FIX-2", "title": "Two orchestrators", "status": "running", "priority": 3,
+             "orchestratorSessions": ["FIX-2 · orch", "FIX-2 · orch api"]},
             {"key": "bad key", "title": "dropped", "status": "ready"},
         ],
         "errors": [],
@@ -57,7 +59,8 @@ def action():
         return
     a, key = req.get("action"), req.get("key", "")
     if a in ("start", "continue"):
-        print(json.dumps({"kind": "type", "line": f"/start {key}"}))
+        label = (req.get("args") or {}).get("label")
+        print(json.dumps({"kind": "type", "line": f"/start {key} {label}" if label else f"/start {key}"}))
     elif a in ("done", "park"):
         print(json.dumps({"kind": "done", "message": f"{key}: {a}", "refresh": True}))
     elif a == "next":

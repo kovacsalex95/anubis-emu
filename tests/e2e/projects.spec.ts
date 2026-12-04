@@ -49,7 +49,7 @@ exec sleep 600
     await form.locator(`[data-testid=pd-repo][data-repo="${join(dev, 'demo-app')}"]`).check();
     await form.getByTestId('pd-save').click();
     await expect(form).toHaveCount(0);
-    const row = page.locator('[data-testid=builtin-project][data-key="NOJIRA-demo-thing"]');
+    const row = page.locator('[data-testid=project][data-key="NOJIRA-demo-thing"]');
     await expect(row).toBeVisible();
     const disk = JSON.parse(readFileSync(join(userData, 'projects.json'), 'utf8'));
     expect(disk.projects).toEqual([expect.objectContaining({ key: 'NOJIRA-demo-thing', title: 'Demo thing', repos: [join(dev, 'demo-app')], status: 'active' })]);

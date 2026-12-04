@@ -11,9 +11,9 @@ test('with META present, the projects show with their statuses', async () => {
   const dir = realpathSync(tempDir('anubis-meta-'));
   const { app, page } = await launch(join(dir, 'userData'));
   await page.getByTestId('view-projects').click();
-  await expect(page.getByTestId('meta-project').first()).toBeVisible({ timeout: 30_000 });
-  const n = await page.getByTestId('meta-project').count();
-  const statuses = await page.getByTestId('meta-status').allTextContents();
+  await expect(page.getByTestId('project').first()).toBeVisible({ timeout: 30_000 });
+  const n = await page.getByTestId('project').count();
+  const statuses = await page.getByTestId('project-status').allTextContents();
   console.log(`META: ${n} projects, statuses ${[...new Set(statuses)].join(', ')}`);
   expect(n).toBeGreaterThan(0);
   for (const s of statuses) expect(['candidate', 'planning', 'ready', 'running', 'waiting', 'parked', 'done']).toContain(s);
@@ -46,8 +46,8 @@ test('a launch.json fixture gives a card that launches correctly; a wrong META p
   await page.evaluate(([d, m]) => window.anubis.settings.set({ workspaceRoots: [d!], metaRoot: m!, autoEnter: false }), [devRoot, meta]);
   await page.reload();
   await page.getByTestId('view-projects').click();
-  await expect(page.getByTestId('meta-project')).toHaveCount(1);
-  await expect(page.getByTestId('meta-status')).toHaveText('ready');
+  await expect(page.getByTestId('project')).toHaveCount(1);
+  await expect(page.getByTestId('project-status')).toHaveText('ready');
   await expect(page.getByTestId('launch-card')).toHaveCount(1);
   await expect(page.getByTestId('launch-card')).toContainText('PROJ-7 · orch, ready to launch');
 

@@ -1,9 +1,29 @@
+import { useMemo } from 'react';
 import { create } from 'zustand';
 import type { BuiltinProject, BuiltinStatus } from '../../shared/projects';
-import { projectContext, startPrefill, type ProjectContext } from '../../shared/projects';
+import { startPrefill } from '../../shared/projects';
+import {
+  BUILTIN_CAN,
+  META_CAN,
+  fromBuiltin,
+  fromSnapshot,
+  orchestratorNamesIn,
+  projectContext,
+  providerCan,
+  rawSessionName,
+  type Project,
+  type ProjectAction,
+  type ProjectContext,
+  type SourceCan,
+} from '../../shared/projectModel';
+import type { MetaView } from '../../shared/meta';
 import { useAnubis } from './store';
 import { useUi } from './ui';
-import { canResume } from './resume';
+import { canResume, resumeWindow } from './resume';
+import { useMetaView, startViaMeta } from './meta';
+import { projectsMode, runProviderAction, useProjectsMode, type ProjectsMode } from './providers';
+import { revealWindow } from './components/TabView';
+import { typeMetaCommand } from './views/projects/metaCommand';
 
 /** The built-in projects, loaded at app level and kept in step with main's pushes. */
 export const useProjects = create<{
@@ -43,13 +63,117 @@ export function startProjectsSync(): () => void {
   return window.anubis.projects.onChanged((list) => useProjects.setState({ list, loaded: true }));
 }
 
-/** The live context of a project from the page's state (windows, statuses). */
-export function contextOf(key: string): ProjectContext {
-  const st = useAnubis.getState();
-  return projectContext(key, st.windows, (id) => st.statuses[id]?.status, (w) => canResume(w, st.statuses[w.id], !!st.exited[w.id]));
+/* ---- One project list, whatever the source ---- */
+
+/** What the Projects view and the toolbar read: the projects, what their source can do, and its name for tooltips. */
+export type ProjectList = { mode: ProjectsMode; projects: Project[]; can: SourceCan[]; by: string };
+
+/** Every source as `Project`s: the active provider's snapshot, META's folder, or the built-in list. */
+export function projectList(mode: ProjectsMode, view: MetaView | null, builtin: readonly BuiltinProject[], windows: Parameters<typeof orchestratorNamesIn>[1]): ProjectList {
+  if (mode === 'builtin') return { mode, projects: builtin.map((p) => fromBuiltin(p, orchestratorNamesIn(p.key, windows))), can: [...BUILTIN_CAN], by: 'Anubis' };
+  if (!view?.ok) return { mode, projects: [], can: [], by: 'META' };
+  const source = view.provider ? 'provider' : 'meta';
+  return {
+    mode,
+    projects: view.projects.map((p) => fromSnapshot(p, source, orchestratorNamesIn(p.key, windows))),
+    can: view.provider ? providerCan(view.provider.capabilities) : [...META_CAN],
+    by: view.provider?.name ?? 'META',
+  };
 }
 
-/** Start: the New session dialog, prefilled. */
-export function startBuiltin(p: BuiltinProject): void {
-  useUi.getState().openNewSession(startPrefill(p));
+export function useProjectList(): ProjectList {
+  const mode = useProjectsMode();
+  const view = useMetaView((s) => s.view);
+  const builtin = useProjects((s) => s.list);
+  const windows = useAnubis((s) => s.windows);
+  return useMemo(() => projectList(mode, view, builtin, windows), [mode, view, builtin, windows]);
+}
+
+/** The live context of a project from the page's state (windows, statuses). */
+export function contextOf(p: Pick<Project, 'key' | 'orchestrators'>): ProjectContext {
+  const st = useAnubis.getState();
+  return projectContext(p, st.windows, (id) => st.statuses[id]?.status, (w) => canResume(w, st.statuses[w.id], !!st.exited[w.id]));
+}
+
+function builtinOf(key: string): BuiltinProject | undefined {
+  return useProjects.getState().list.find((x) => x.key === key);
+}
+
+/** Start: the New session dialog, prefilled (a label names a further orchestrator). */
+export function startBuiltin(p: BuiltinProject, label: string | null = null): void {
+  useUi.getState().openNewSession(startPrefill(p, label));
+}
+
+/**
+ * Start (or Continue without a window) as the source does it: built-in → the New session dialog; META's folder →
+ * `/start <KEY> [label]` typed into META; a provider → its `start` action (with `args.label`). Returns a note or null.
+ */
+export async function startProject(key: string, label: string | null = null, viewAction: 'start' | 'continue' = 'start'): Promise<string | null> {
+  const mode = projectsMode(useAnubis.getState().settings);
+  if (mode === 'builtin') {
+    const p = builtinOf(key);
+    if (!p) return `${key} is not in the list`;
+    startBuiltin(p, label);
+    return null;
+  }
+  if (label === null) return typeMetaCommand('start', key, viewAction);
+  if (mode === 'meta') return startViaMeta(key, label);
+  return runProviderAction({ action: 'start', key, args: { label } });
+}
+
+/** Runs one action of a row; returns a note for under it, or null. */
+export async function runProjectAction(p: Project, a: ProjectAction): Promise<string | null> {
+  switch (a.id) {
+    case 'focus':
+      if (a.winId) revealWindow(a.winId);
+      return null;
+    case 'continue':
+    case 'start':
+      if (a.winId) {
+        revealWindow(a.winId);
+        if (!a.resume) return null;
+        const res = await resumeWindow(a.winId);
+        return res.ok ? null : res.error;
+      }
+      return startProject(p.key, null, a.id);
+    case 'edit': {
+      const b = builtinOf(p.key);
+      if (b) {
+        useUi.getState().openProject({
+          originalKey: b.key,
+          draft: { key: b.key, title: b.title, repos: b.repos, ...(b.jiraKey ? { jiraKey: b.jiraKey } : {}), ...(b.docsDir ? { docsDir: b.docsDir } : {}) },
+        });
+      }
+      return null;
+    }
+    case 'delete':
+      useUi.getState().ask({
+        title: `Delete ${p.key}?`,
+        body: [`"${p.title}" leaves the project list. Its repositories, sessions and files are not touched.`],
+        actions: [{ label: 'Delete', danger: true, run: () => void useProjects.getState().remove(p.key) }],
+      });
+      return null;
+    default:
+      if (p.source === 'builtin') return useProjects.getState().setStatus(p.key, a.id);
+      if (a.id === 'active') return null;
+      return typeMetaCommand(a.id, p.key, a.id);
+  }
+}
+
+/**
+ * "New session…": a raw session for the project, whatever its source (no orchestrator, no provider round trip): New
+ * session, prefilled with its first repository and `<KEY> · main` (decisions.md "Several orchestrators").
+ */
+export function startRawSession(p: Pick<Project, 'key' | 'repos'>): void {
+  const names = useAnubis.getState().windows.flatMap((w) => (w.claude ? [w.claude.name] : []));
+  useUi.getState().openNewSession({ cwd: p.repos[0] ?? null, name: rawSessionName(p.key, names), key: p.key });
+}
+
+/** One orchestrator from the main button's menu: show it, resume it, or start it. */
+export async function openOrchestrator(p: Project, label: string | null, act: 'focus' | 'resume' | 'start', winId: string | null): Promise<string | null> {
+  if (act === 'start' || !winId) return startProject(p.key, label);
+  revealWindow(winId);
+  if (act === 'focus') return null;
+  const res = await resumeWindow(winId);
+  return res.ok ? null : res.error;
 }

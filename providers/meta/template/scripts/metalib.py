@@ -39,8 +39,9 @@ def default_events_dir(platform: str = sys.platform, env: dict | None = None) ->
     return base / "anubis-emu" / "events"
 
 # The order of keys in project.toml. Unknown keys are kept, after these.
-PROJECT_FIELDS = ("key", "title", "jira", "status", "since", "size", "docs", "orchestrator_session",
+PROJECT_FIELDS = ("key", "title", "jira", "status", "since", "size", "docs", "orchestrator_sessions",
                   "waiting_on", "next_step", "priority")
+ORCH_LABEL_RE = re.compile(r"^[a-z0-9-]{1,20}$")      # `<KEY> · orch <label>` (Anubis's)
 TOUCHES_FIELDS = ("repos", "branches", "resources", "people")
 
 
@@ -146,9 +147,32 @@ class Config:
 
 # ---------------------------------------------------------------- projects
 
+def orchestrator_sessions(proj: dict) -> list[str]:
+    """The project's orchestrator sessions, the first (main) one first. An older project.toml holds one
+    `orchestrator_session`; it is read as a one-item list."""
+    raw = proj.get("orchestrator_sessions")
+    if not isinstance(raw, list) or not raw:
+        one = proj.get("orchestrator_session")
+        raw = [one] if isinstance(one, str) else []
+    out: list[str] = []
+    for s in raw:
+        s = str(s).strip()
+        if s and s not in out:
+            out.append(s)
+    return out
+
+
+def orch_session_name(key: str, label: str | None = None) -> str:
+    """`KEY · orch`, or `KEY · orch <label>` for a further orchestrator."""
+    return f"{key} · orch {label}" if label else f"{key} · orch"
+
+
 def load_project(path: Path) -> dict:
     with open(path, "rb") as fh:
         proj = tomllib.load(fh)
+    # one list, whatever the file's age: the next write stores only the list
+    proj["orchestrator_sessions"] = orchestrator_sessions(proj)
+    proj.pop("orchestrator_session", None)
     proj.setdefault("key", path.parent.name)
     proj.setdefault("status", "candidate")
     touches = proj.setdefault("touches", {})

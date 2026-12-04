@@ -3,11 +3,12 @@ import { host } from '../host';
 import { hfs } from '../host/fs';
 import { isWithin } from '../fsutil';
 import { markHandled, ParseCache, specOf } from '../launchFiles';
-import { KEY_RE, LaunchFileSchema, SnapshotSchema, type LaunchCard, type MetaProject, type MetaView, type Snapshot, type StartViaMetaResult } from '../../shared/meta';
+import { KEY_RE, LaunchFileSchema, orchestratorList, SnapshotSchema, type LaunchCard, type MetaProject, type MetaView, type Snapshot, type StartViaMetaResult } from '../../shared/meta';
 import type { WinStatus } from '../../shared/status';
 import type { LaunchResult } from '../../shared/api';
 import { validateSpec } from '../launch/validate';
 import { CLEAR_LINE } from '../launch/quote';
+import { metaCommandLine } from '../../shared/viewsApi';
 import { log, errText } from '../log';
 import type { PtyManager } from '../pty';
 import type { Store } from '../store';
@@ -57,7 +58,7 @@ export function toView(s: Snapshot, fetchedAt: number): MetaView {
       .filter((x) => x.project === p.key)
       .map((x) => ({ name: x.name ?? '', status: x.status ?? '', needsYou: !!x.needs_you })),
     docs: p.docs ?? null,
-    orchestratorSession: p.orchestrator_session ?? null,
+    orchestratorSessions: orchestratorList(p.orchestrator_sessions, p.orchestrator_session),
     assignee: p.assignee ?? null,
     reassigned: p.reassigned ?? null,
   }));
@@ -77,7 +78,7 @@ export function toView(s: Snapshot, fetchedAt: number): MetaView {
  * launch cards from `<metaRoot>/projects/<KEY>/prompts/*.launch.json`.
  */
 export class MetaBridge {
-  private pending: { key: string; until: number } | null = null;
+  private pending: { key: string; label: string | null; until: number } | null = null;
   private cache: MetaView | null = null;
   private inflight: Promise<MetaView> | null = null;
   /** Bumped when META's path changes: a snapshot started before is neither cached nor returned. */
@@ -264,24 +265,25 @@ export class MetaBridge {
   }
 
   /**
-   * Types `/start <KEY>` (no Enter) into the running META session. Only into a
-   * window whose Claude session is named META, runs in META's folder, and is idle.
+   * Types `/start <KEY>` (no Enter) into the running META session, or `/start <KEY> <label>` for a further
+   * orchestrator. Only into a window whose Claude session is named META, runs in META's folder, and is idle.
    */
-  startViaMeta(key: string): StartViaMetaResult {
-    if (!KEY_RE.test(key)) return { ok: false, error: 'not a project key' };
+  startViaMeta(key: string, label: string | null = null): StartViaMetaResult {
+    const line = metaCommandLine('start', key, label);
+    if (!line) return { ok: false, error: 'not a project key' };
     const root = real(this.metaRoot());
     if (!root || !hfs.exists(join(root, 'scripts', 'snapshot.py'))) return { ok: false, error: 'META not found (Settings)' };
     const metaWins = this.deps.store.get().windows.filter((w) => real(w.cwd) === root);
     const running = metaWins.find((w) => w.claude?.name === 'META' && this.isRunning(w.id));
     if (running) {
       this.pending = null;
-      const res = this.typeInto(running.id, `/start ${key}`);
+      const res = this.typeInto(running.id, line);
       if (res.ok) log('info', 'start via META typed', { key });
       return res;
     }
     const reusable = metaWins.find((w) => this.deps.ptys.has(w.id) && !this.isRunning(w.id));
     // Queued: once the user presses Enter on META's launch line and META is idle, onStatuses() types the /start.
-    this.pending = { key, until: this.now() + PENDING_START_MS };
+    this.pending = { key, label, until: this.now() + PENDING_START_MS };
     log('info', 'start via META queued', { key });
     return { ok: false, needLaunch: true, spec: { cwd: root, name: 'META' }, ...(reusable ? { winId: reusable.id } : {}) };
   }
@@ -331,7 +333,7 @@ export class MetaBridge {
       .windows.find((w) => real(w.cwd) === root && w.claude?.name === 'META' && this.deps.statusOf(w.id) === 'idle' && this.deps.ptys.has(w.id));
     if (!win) return null;
     this.pending = null;
-    this.deps.ptys.input(win.id, `${CLEAR_LINE}/start ${p.key}`);
+    this.deps.ptys.input(win.id, `${CLEAR_LINE}${metaCommandLine('start', p.key, p.label)!}`);
     log('info', 'start via META typed', { key: p.key, queued: true });
     this.deps.reveal?.(win.id);
     return win.id;

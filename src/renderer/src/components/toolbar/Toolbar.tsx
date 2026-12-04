@@ -1,18 +1,15 @@
 import { useMemo, useState } from 'react';
-import { useProjectsMode } from '../../providers';
 import { Activity, ListChecks } from 'lucide-react';
 import { buildTree } from '../../../../shared/sessionsTree';
-import { nextFromMeta, nextItems, type NextItem } from '../../../../shared/projects';
+import { nextItems, type NextItem } from '../../../../shared/projectModel';
 import { runningCount, runningRows, type RunningRow } from '../../../../shared/toolbarModel';
 import { useAnubis } from '../../store';
 import { useUi } from '../../ui';
-import { useMetaView } from '../../meta';
 import { useJira } from '../../jira';
-import { startBuiltin, useProjects } from '../../projects';
+import { startProject, useProjectList } from '../../projects';
 import { canResume, resumeWindow } from '../../resume';
 import { revealWindow } from '../TabView';
 import { closedSet } from '../../views/sessions/jobs';
-import { typeMetaCommand } from '../../views/projects/metaCommand';
 import { StatusDot, statusText, useNow } from '../ui';
 import { Popover, useListKeys } from './Popover';
 
@@ -61,23 +58,19 @@ function useNextItems(): NextItem[] {
   const windows = useAnubis((s) => s.windows);
   const statuses = useAnubis((s) => s.statuses);
   const exited = useAnubis((s) => s.exited);
-  const builtin = useProjectsMode() === 'builtin';
-  const projects = useProjects((s) => s.list);
+  const { projects } = useProjectList();
   const sprint = useJira((s) => s.sprint);
-  const meta = useMetaView((s) => s.view);
-  return useMemo(() => {
-    if (!builtin) {
-      if (!meta?.ok) return [];
-      return nextFromMeta(meta.projects, (session) => (session ? (windows.find((w) => w.claude?.name === session)?.id ?? null) : null));
-    }
-    return nextItems({
-      windows,
-      statusOf: (id) => statuses[id]?.status,
-      canResume: (w) => canResume(w, statuses[w.id], !!exited[w.id]),
-      builtin: projects,
-      jira: sprint?.ok ? sprint.issues.map((i) => ({ key: i.key, title: i.summary })) : [],
-    });
-  }, [builtin, meta, windows, statuses, exited, projects, sprint]);
+  return useMemo(
+    () =>
+      nextItems({
+        projects,
+        windows,
+        statusOf: (id) => statuses[id]?.status,
+        canResume: (w) => canResume(w, statuses[w.id], !!exited[w.id]),
+        jira: sprint?.ok ? sprint.issues.map((i) => ({ key: i.key, title: i.summary })) : [],
+      }),
+    [projects, windows, statuses, exited, sprint],
+  );
 }
 
 export async function runNext(item: NextItem): Promise<string | null> {
@@ -91,16 +84,11 @@ export async function runNext(item: NextItem): Promise<string | null> {
       const res = await resumeWindow(a.winId);
       return res.ok ? null : res.error;
     }
-    case 'start-builtin': {
-      const p = useProjects.getState().list.find((x) => x.key === a.key);
-      if (p) startBuiltin(p);
-      return null;
-    }
+    case 'start':
+      return startProject(a.key);
     case 'add-jira':
       useUi.getState().openProject({ originalKey: null, draft: { key: a.key, title: a.title, jiraKey: a.key } });
       return null;
-    case 'meta-start':
-      return typeMetaCommand('start', a.key);
   }
 }
 

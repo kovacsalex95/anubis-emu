@@ -25,8 +25,10 @@ const SnapProjectSchema = z
     inbox_new: z.array(z.unknown()).nullish(),
     /** The project's docs folder (absolute): the Sessions tree looks for worker launch files under it. */
     docs: Text(1024).nullish(),
-    /** The session name of the project's orchestrator, e.g. `PROJ-123 · orch`. */
+    /** The session name of the project's orchestrator, e.g. `PROJ-123 · orch` (older META; still read). */
     orchestrator_session: Text(100).nullish(),
+    /** Every orchestrator's session name, the first one first (`PROJ-123 · orch`, `PROJ-123 · orch api`). */
+    orchestrator_sessions: z.array(Text(100)).max(20).nullish(),
     /** The display name of the first Jira key's assignee, or null. */
     assignee: Text(120).nullish(),
     /** True when that assignee is someone other than the user. */
@@ -57,6 +59,15 @@ export const SnapshotSchema = z
   .strip();
 export type Snapshot = z.infer<typeof SnapshotSchema>;
 
+/**
+ * A snapshot's orchestrator list: the list when there is one, else the old single name as a one-item list, else
+ * none (decisions.md "Several orchestrators"). Empty and repeated names are dropped.
+ */
+export function orchestratorList(list: readonly string[] | null | undefined, single: string | null | undefined): string[] {
+  const names = list && list.length > 0 ? list : single ? [single] : [];
+  return [...new Set(names.map((n) => n.trim()).filter(Boolean))];
+}
+
 /** What the page gets. */
 export type MetaSession = { name: string; status: string; needsYou: boolean };
 export type MetaProject = {
@@ -72,7 +83,10 @@ export type MetaProject = {
   sessions: MetaSession[];
   /** All null when META does not send them. */
   docs: string | null;
-  orchestratorSession: string | null;
+  /** The orchestrators' session names, the first one first; empty when none ran. */
+  orchestratorSessions: string[];
+  /** The project's repositories (absolute), when the source sends them. */
+  repos?: string[];
   assignee: string | null;
   reassigned: boolean | null;
   /** Provider only: whether Start is advised, with reasons. */

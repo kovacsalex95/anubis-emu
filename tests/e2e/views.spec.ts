@@ -23,9 +23,9 @@ test('done and archived hidden until toggled; a reassigned project shows "→ na
   await page.reload();
   await page.getByTestId('view-projects').click();
 
-  const row = (key: string) => page.locator(`[data-testid="meta-project"][data-key="${key}"]`);
+  const row = (key: string) => page.locator(`[data-testid="project"][data-key="${key}"]`);
   await expect(row('PROJ-1')).toBeVisible();
-  await expect(row('PROJ-6').getByTestId('meta-age')).toHaveAttribute('data-stale', 'true');
+  await expect(row('PROJ-6').getByTestId('project-age')).toHaveAttribute('data-stale', 'true');
 
   // Done and archived: hidden until their toggle is on.
   await expect(row('PROJ-2')).toHaveCount(0);
@@ -43,17 +43,17 @@ test('done and archived hidden until toggled; a reassigned project shows "→ na
   const parked = page.getByTestId('group-parked');
   await expect(parked.locator(row('PROJ-4'))).toBeVisible();
   await expect(parked.locator(row('PROJ-5'))).toHaveCount(0); // collapsed
-  await expect(row('PROJ-4').getByTestId('meta-reassigned')).toHaveText('→ Bob');
-  await expect(row('PROJ-4').getByTestId('meta-reassigned')).toHaveAttribute('title', 'assigned to Bob in Jira; META still says running');
+  await expect(row('PROJ-4').getByTestId('project-reassigned')).toHaveText('→ Bob');
+  await expect(row('PROJ-4').getByTestId('project-reassigned')).toHaveAttribute('title', 'assigned to Bob in Jira; META still says running');
   await parked.getByRole('button', { name: /Parked/ }).click();
-  await expect(parked.getByTestId('meta-project')).toHaveCount(2);
-  await expect(parked.getByTestId('meta-project').first()).toHaveAttribute('data-key', 'PROJ-4');
+  await expect(parked.getByTestId('project')).toHaveCount(2);
+  await expect(parked.getByTestId('project').first()).toHaveAttribute('data-key', 'PROJ-4');
   await row('PROJ-4').getByRole('button', { name: /PROJ-4/ }).click();
   const park = row('PROJ-4').getByTestId('project-parked');
   await expect(park).toHaveText('Park');
   await expect(park).toHaveClass(/primary/);
   await park.click(); // META is not running here: it says so, and nothing is typed anywhere
-  await expect(row('PROJ-4').getByTestId('meta-note')).toHaveText('META is not running');
+  await expect(row('PROJ-4').getByTestId('project-note')).toHaveText('META is not running');
 
   // The toggles are saved in state.json (settings.projects, settings.ui.collapsedGroups).
   await page.waitForTimeout(800);

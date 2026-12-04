@@ -34,11 +34,13 @@ a fresh profile, so the first-run steps show.
 17. Workspaces: + makes `Workspace N`; a long job started in one finishes while another is shown; each keeps its
     selected tab across switches and a restart; the next / previous / 1…9 workspace keys switch and type nothing
     into the shell.
-
-17. `cd` into a subfolder of the scratch repo, then split right, use the Shell button and New tab: `pwd` in each new
+18. `cd` into a subfolder of the scratch repo, then split right, use the Shell button and New tab: `pwd` in each new
     shell prints the subfolder (macOS: `lsof`; Windows: `readlink` inside WSL). The pane shows `<repo> · <branch>`;
     after `cd ..` and a click on another pane and back, the name follows. Rename it: it stops; right-click →
     Automatic name brings it back.
+19. A project's main-button menu → New orchestrator… → `api`: META gets `/start <KEY> api` (built-in list: New
+    session as `<KEY> · orch api`); its workers show under it in the Sessions tree, the main button still Focuses the
+    first orchestrator. The same menu's New session (no orchestrator)… opens New session as `<KEY> · main`.
 
 ## Linux extras
 - rpm (Fedora) and deb (Ubuntu) install; the desktop entry appears with the icon; a second launch focuses the first.

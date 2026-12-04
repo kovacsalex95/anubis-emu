@@ -50,11 +50,12 @@ export function launchCard(card: LaunchCard): Promise<LaunchResult> {
  * Returns a line to show beside the button. With no running META session, it
  * types `claude -n META` into a META window (Enter stays the user's), and asks for a second click.
  */
-export async function startViaMeta(key: string): Promise<string> {
-  const res = await window.anubis.meta.start(key);
+export async function startViaMeta(key: string, label: string | null = null): Promise<string> {
+  const res = await window.anubis.meta.start(key, label);
+  const line = label ? `/start ${key} ${label}` : `/start ${key}`;
   if (res.ok) {
     revealWindow(res.winId);
-    return `/start ${key} typed in META: press Enter there.`;
+    return `${line} typed in META: press Enter there.`;
   }
   if (!('needLaunch' in res)) {
     if (res.winId) revealWindow(res.winId);
@@ -66,5 +67,5 @@ export async function startViaMeta(key: string): Promise<string> {
     ? (revealWindow(res.winId), await launchInWindow(res.winId, spec))
     : await launchInNewWindow(tabFor('META'), spec);
   if (!launched.ok) return `META could not be started: ${launched.error}`;
-  return `META is not running: its launch line is typed. Press Enter there; /start ${key} is typed into META once it is ready (Enter stays yours).`;
+  return `META is not running: its launch line is typed. Press Enter there; ${line} is typed into META once it is ready (Enter stays yours).`;
 }

@@ -13,6 +13,8 @@ vi.mock('../../src/main/log', () => ({ log: () => {}, errText: (e: unknown) => S
 
 const SRC = resolve(__dirname, '../../providers/meta');
 const TPL = join(SRC, 'template');
+/** The template's own version: an upgrade goes to it. */
+const TV = Number(readFileSync(join(TPL, '.meta-version'), 'utf8').trim());
 
 /** git in a known state: no user or system config (no signing), a fixed identity. */
 const GIT_ENV = {
@@ -145,7 +147,7 @@ describe('upgrade', () => {
     const dir = oldInstance();
     const p = await planUpgrade(SRC, dir);
     if (!p.ok) throw new Error(p.error);
-    expect(p).toMatchObject({ from: 1, to: 2, dirty: [] });
+    expect(p).toMatchObject({ from: 1, to: TV, dirty: [] });
     expect(p.changes).toEqual(
       expect.arrayContaining([
         { path: 'scripts/meta.py', op: 'change' },
@@ -178,12 +180,12 @@ describe('upgrade', () => {
     if (!p.ok) throw new Error(p.error);
     expect(await applyUpgrade(SRC, dir, 'f'.repeat(64))).toMatchObject({ ok: false, error: expect.stringMatching(/changed since/) });
     const r = await applyUpgrade(SRC, dir, p.fingerprint);
-    expect(r).toMatchObject({ ok: true, from: 1, to: 2, committed: true, warning: null });
+    expect(r).toMatchObject({ ok: true, from: 1, to: TV, committed: true, warning: null });
     if (!r.ok) return;
     expect(r.migrated.join('\n')).toMatch(/dev_root → workspace_roots/);
     // the code is the template's now
     const again = await planUpgrade(SRC, dir);
-    expect(again).toMatchObject({ ok: true, from: 2, to: 2, changes: [], dirty: [] });
+    expect(again).toMatchObject({ ok: true, from: TV, to: TV, changes: [], dirty: [] });
     expect(existsSync(join(dir, 'scripts', 'legacy'))).toBe(false);
     expect(existsSync(join(dir, 'scripts', '__pycache__', 'x.pyc'))).toBe(true);
     // data: unchanged; config.toml: only the migrated line
@@ -193,7 +195,7 @@ describe('upgrade', () => {
     expect(cfgDiff).toContain('-dev_root = "/home/you/dev"   # where the repos are');
     expect(cfgDiff).toContain('+workspace_roots = ["/home/you/dev"]   # where the repos are');
     expect(cfgDiff.split('\n').filter((l) => /^[+-][^+-]/.test(l))).toHaveLength(2);
-    expect(git(dir, 'log', '-1', '--format=%s')).toBe('meta: upgrade to 2\n');
+    expect(git(dir, 'log', '-1', '--format=%s')).toBe(`meta: upgrade to ${TV}\n`);
     expect(git(dir, 'status', '--porcelain')).toBe('?? projects/ABC-1/notes.md\n');
   });
 
@@ -231,7 +233,7 @@ describe('the host: install registers META, upgrade re-trusts', () => {
     writeFileSync(join(dir, '.meta-version'), '1\n');
     writeFileSync(join(dir, 'scripts', 'provider.py'), readFileSync(join(dir, 'scripts', 'provider.py'), 'utf8') + '\n# x\n');
     git(dir, 'commit', '-q', '-am', 'older');
-    expect(host.list()[0]).toMatchObject({ state: 'paused', upgrade: { from: 1, to: 2 } });
+    expect(host.list()[0]).toMatchObject({ state: 'paused', upgrade: { from: 1, to: TV } });
     const p = await host.metaPlan(dir);
     if (!p.ok) throw new Error(p.error);
     expect(p.providerId).toBe(r.id);

@@ -69,10 +69,15 @@ Every launch line names its session with `claude -n "<name>"` (or `/rename` in a
 <KEY> · <role>[ · <detail>]
   META                         the meta-orchestrator itself (Anubis's Planner)
   ABC-123 · plan              the planning session
-  ABC-123 · orch              the project orchestrator
+  ABC-123 · orch              the project orchestrator (the first, main one)
+  ABC-123 · orch api          a further orchestrator, labelled (a short word or number: api, frontend, 2)
   ABC-123 · w 12-D            a worker, with the job id
   ABC-123 · review 11         a read-only review job
 ```
+
+A project may have several orchestrators, each with its own workers: `/start <KEY> <label>` starts another one.
+`project.toml` lists them in `orchestrator_sessions`, the main one first (an older file's single
+`orchestrator_session` is read as a one-item list, and the next write stores the list).
 
 `scripts/snapshot.py` maps a live session to a project by the `<KEY>` prefix, and otherwise by its `cwd` against the
 project's `touches.repos` (shown as "(by cwd)", a guess).
@@ -129,8 +134,12 @@ Anubis's repository (version 1); Anubis shows each as a launch card or a ready j
 ```bash
 python3 <this folder>/scripts/meta.py write-launch --key <KEY> \
   --prompt <abs prompt path> --cwd <abs repo> --name "<KEY> · w <job>" \
+  --orchestrator "<your own session name>" \
   [--worktree <name>] [--permission-mode <mode>] [--note "<when to start>"] [--after <job id>]
 ```
+
+`--orchestrator` (`<KEY> · orch`, or `<KEY> · orch <label>`) tells Anubis which orchestrator the job belongs to, so
+it sits under that one in the Sessions tree; without it the job goes under the project's first orchestrator.
 
 It validates every field (the `cwd` must lie under one of `[paths] workspace_roots`), writes `<prompt>.launch.json`
 atomically (never over an existing one), and prints `{"launch_file": …, "launch_line": …}`. It writes nothing else:

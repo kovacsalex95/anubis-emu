@@ -31,7 +31,7 @@ def _row(p: dict) -> str:
     return "| " + " | ".join([
         f"[{p['key']}]({p['key']}/project.toml)", _cell(p.get("title")), _cell(p.get("status")),
         _cell(p.get("since")), _cell(p.get("waiting_on")), _cell(p.get("next_step")),
-        _cell(p.get("priority") or None), _cell(p.get("orchestrator_session")),
+        _cell(p.get("priority") or None), _cell(ml.orchestrator_sessions(p)),
     ]) + " |"
 
 

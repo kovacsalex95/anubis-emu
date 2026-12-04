@@ -214,7 +214,7 @@ describe('trust', () => {
     expect(store.get().settings.activeProvider).toBe('fixture');
     const v = await host.snapshot(true);
     if (!v.ok) throw new Error(v.error);
-    expect(v.projects.map((x) => x.key)).toEqual(['FIX-1', 'NOJIRA-fixture-run']);
+    expect(v.projects.map((x) => x.key)).toEqual(['FIX-1', 'NOJIRA-fixture-run', 'FIX-2']);
     expect(v.errors).toHaveLength(1);
   });
 
@@ -294,6 +294,18 @@ describe('actions', () => {
 });
 
 describe('planner queue', () => {
+  it('a start with an orchestrator label types `/start <KEY> <label>`; a label outside the patterns is refused', async () => {
+    const { host, trust, prov, store, statuses, typed } = setup();
+    trust();
+    addPlannerWindow(store, prov);
+    statuses.w1 = 'idle';
+    expect(await host.action({ action: 'start', key: 'FIX-1', args: { label: 'api' } })).toMatchObject({ ok: true, kind: 'type', line: '/start FIX-1 api', planner: 'typed' });
+    expect(typed[0]).toEqual({ winId: 'w1', data: '\x15/start FIX-1 api' });
+    // The fixture's patterns allow no label after a NOJIRA key: nothing more is typed.
+    expect(await host.action({ action: 'start', key: 'NOJIRA-fixture-run', args: { label: 'api' } })).toMatchObject({ ok: false, error: expect.stringContaining('outside its declared patterns') });
+    expect(typed).toHaveLength(1);
+  });
+
   it('types only into the idle planner, one line at a time, Enter when autoSubmit', async () => {
     vi.useFakeTimers();
     const { host, trust, prov, store, statuses, typed } = setup();

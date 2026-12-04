@@ -102,7 +102,10 @@ export const ProviderProjectSchema = z
     assignee: Text(120).nullish(),
     reassigned: z.boolean().nullish(),
     docs: posixAbsPath().nullish(),
+    /** Older providers: one orchestrator. Read as a one-item `orchestratorSessions`. */
     orchestratorSession: z.string().regex(NAME_RE).nullish(),
+    /** Every orchestrator's session name, the first (main) one first. Wins over `orchestratorSession`. */
+    orchestratorSessions: z.array(z.string().regex(NAME_RE)).max(20).nullish(),
     repos: z.array(posixAbsPath()).max(50).nullish(),
     canStart: z.enum(['ok', 'warn', 'block']).nullish(),
     canStartReasons: z.array(Text(200)).max(20).nullish(),

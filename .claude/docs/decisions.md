@@ -137,6 +137,48 @@ title is automatic, and keeps a name the user chose (`titleAfterLaunch`).
 
 ## Projects and providers
 
+### One kind of project
+The page has one `Project` type (`src/shared/projectModel.ts`): key, title, status, epic, repositories, docs,
+orchestrators, other sessions, and the needs-you, rank and next-step fields where the source has them. Two pure
+adapters make it, one from a provider's or META's snapshot and one from the built-in list; the Projects view, its
+actions and the toolbar's Next read nothing else, so a built-in project and a provider's look the same. `source`
+decides only how an action runs (the New session dialog, `/start` typed into META, or the provider's action) and
+which actions exist (`SourceCan`): what a source cannot do is hidden, never greyed. Two differences stay on purpose:
+
+- **The main button.** Focus when the first orchestrator's window is live. Otherwise a built-in project, which has
+  no planner to ask, continues its newest live or resumable window and else starts; a snapshot project continues its
+  first orchestrator's window (resuming it when it has ended and can be resumed, else showing it), and with no such
+  window asks its source, by status.
+- **Next.** A snapshot ranks by its own needs-you and priority; the built-in list by live windows, then the sprint.
+
+The collapsed-group setting keeps the built-in list's own ids (`builtin:<group>`), so a choice stored before stays.
+
+### Several orchestrators
+A project may run several orchestrators: `<KEY> · orch` is the first (the main one), others are
+`<KEY> · orch <label>`, the label `[a-z0-9-]{1,20}` so it is one shell word and passes every name and type check
+unchanged (`NAME_RE`, the META command whitelist, a planner's patterns). `parseRole` reads it as `orch` with the label
+as its `id`, so they sort by label with the unlabelled one first. A worker goes under the orchestrator that launched
+it (`parentWinId`); without one, under the key's first open orchestrator in its tab, by label, never by a manual drag.
+A ready job's ghost goes under the orchestrator named in its launch file's optional `orchestrator` field (the
+orchestrator that wrote it; META's `write-launch --orchestrator`), else, or when that one is not open, under the
+first one. The field must name an orchestrator of the file's own key, or the file is refused like any bad field.
+
+A snapshot sends `orchestratorSessions` (META: `orchestrator_sessions`), the main one first. The single
+`orchestratorSession` is still read, as a one-item list, and META's snapshot and provider still send the first name
+in it, so older Anubis builds and older providers keep working both ways. The change is additive, so the provider
+protocol stays 1. The page also adds the `<KEY> · orch <label>` windows it sees, so an orchestrator started by hand
+is listed before its source knows it.
+
+"New orchestrator…" asks for a label and starts it like Start does: META's folder types `/start <KEY> <label>`
+(whitelisted), a provider gets `start` with `args.label` and answers the line to type, and the built-in list opens
+New session as `<KEY> · orch <label>`. META's template keeps the list in `project.toml`; an older file's single
+field is read as the list and stored as one at the next write, so its upgrade (version 3) has no data step.
+
+A project does not need an orchestrator: the same menu's "New session (no orchestrator)…" opens New session
+prefilled with the project's first repository and `<KEY> · main` (numbered when taken), for every source. It goes
+straight to the dialog, never through a provider, since nothing needs planning; `<KEY> · main` has no orchestrator
+role, so the session sits at its tab's level.
+
 ### Projects without a provider
 With no provider active, the Projects view keeps its own list (`projects.json`): a key, repositories and an optional
 docs folder per project. Ready jobs are looked for in each active project's docs folder, with the same launch-file
@@ -176,7 +218,7 @@ minutes for META to become idle and types `/start <KEY>` into it, again without 
 
 ### Worker launch files
 Orchestrators write `*.launch.json` files under their project's `docs` folder. Such a file is accepted only when its key
-is the project's, its name starts with `<KEY> · `, its real prompt path is under the project's real `docs` path, and the
+is the project's, its name starts with `<KEY> · `, its `orchestrator` (optional) is `<KEY> · orch[ <label>]`, its real prompt path is under the project's real `docs` path, and the
 spec passes the normal launch validation (cwd under a work folder, prompt readable). `note` is one line; `after` names a job
 this one waits for (shown dimmed, "Launch anyway"). A bad file becomes a job that can only be dismissed.
 

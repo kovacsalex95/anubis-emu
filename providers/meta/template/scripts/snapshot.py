@@ -217,7 +217,10 @@ def build(cfg: ml.Config, git: bool = True, agents_timeout: int = 15) -> dict:
     proj_out = {}
     for key, p in projects.items():
         new, total = ml.new_inbox(cfg, key, cursor)
-        proj_out[key] = {**p, "inbox_new": new, "inbox_total": total, "notes_tail": ml.notes_tail(cfg, key),
+        orchs = ml.orchestrator_sessions(p)
+        # the list, and the first one as the older single field (an older Anubis reads only that)
+        proj_out[key] = {**p, "orchestrator_sessions": orchs, "orchestrator_session": orchs[0] if orchs else "",
+                         "inbox_new": new, "inbox_total": total, "notes_tail": ml.notes_tail(cfg, key),
                          "handoff": None, **assignee_fields(p, assignees)}
         try:
             proj_out[key]["handoff"] = newest_handoff(cfg, key)
@@ -359,7 +362,8 @@ def to_md(snap: dict) -> str:
             continue
         live = live_by_project.get(k, [])
         sess = ", ".join(f"{s['name']} ({s['status']}{', by cwd' if s['mapped_by'] == 'cwd' else ''})" for s in live)
-        sess = sess or (f"{p.get('orchestrator_session')} (not live)" if p.get("orchestrator_session") else "—")
+        orchs = ml.orchestrator_sessions(p)
+        sess = sess or (f"{', '.join(orchs)} (not live)" if orchs else "—")
         h = p["handoff"]
         hand = f"{h['date']} {'consumed' if h['consumed'] else (h['status'] or '?')}" if h else "—"
         out.append(f"| {k} | {p.get('status')} | {p.get('since', '')} | {p.get('priority') or '—'} | {sess} | "

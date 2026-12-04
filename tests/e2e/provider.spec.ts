@@ -65,9 +65,9 @@ while IFS= read -r line; do printf '%s\\n' "$line" >> '${run}/submitted'; done
     await page.getByTestId('view-projects').click();
     const panel = page.getByTestId('projects-panel');
     await expect(panel).toHaveAttribute('data-mode', 'provider');
-    const row = page.locator('[data-testid=meta-project][data-key="FIX-1"]');
+    const row = page.locator('[data-testid=project][data-key="FIX-1"]');
     await expect(row).toBeVisible();
-    await expect(page.locator('[data-testid=meta-project]')).toHaveCount(2);
+    await expect(page.locator('[data-testid=project]')).toHaveCount(3);
     await expect(page.getByTestId('sb-meta')).toContainText('Fixture');
 
     // Start: the provider answers `type /start FIX-1`; no planner yet, so Anubis opens one and launches it.
@@ -82,10 +82,10 @@ while IFS= read -r line; do printf '%s\\n' "$line" >> '${run}/submitted'; done
 
     // Done is a script action: the provider makes the change, the note shows its message.
     // (the Projects view is still shown: clicking its button again would hide the sidebar)
-    const again = page.locator('[data-testid=meta-project][data-key="FIX-1"]');
-    if ((await again.getByTestId('meta-detail').count()) === 0) await again.locator('.p-row').click();
+    const again = page.locator('[data-testid=project][data-key="FIX-1"]');
+    if ((await again.getByTestId('project-detail').count()) === 0) await again.locator('.p-row').click();
     await again.getByTestId('project-done').click();
-    await expect(again.getByTestId('meta-note')).toHaveText('FIX-1: done');
+    await expect(again.getByTestId('project-note')).toHaveText('FIX-1: done');
   } finally {
     try {
       process.kill(Number(readFileSync(join(run, 'pid'), 'utf8').trim()));

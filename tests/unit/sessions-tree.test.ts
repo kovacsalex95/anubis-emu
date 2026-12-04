@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parseRole, roleOfWin, type ReadyJob } from '../../src/shared/sessions';
+import { orchSessionName, parseRole, roleOfWin, type ReadyJob } from '../../src/shared/sessions';
+import { NAME_RE } from '../../src/shared/launch';
 import { anchorFor, buildTree, isWaiting, orderSiblings, resolveParents, type GhostNode, type WinNode } from '../../src/shared/sessionsTree';
 import type { Tab, Win } from '../../src/shared/state';
 
@@ -30,6 +31,7 @@ function job(name: string, extra: Partial<ReadyJob> = {}): ReadyJob {
     note: null,
     after: null,
     orchestratorSession: null,
+    orchestrator: null,
     ...extra,
   };
 }
@@ -47,8 +49,18 @@ describe('roles', () => {
     expect(parseRole('XY-9A7B · w 1')).toMatchObject({ role: 'worker', key: 'XY-9A7B' });
   });
   it('anything else is other', () => {
-    for (const n of ['meta', 'ANUBIS · w R2x y', 'proj-1 · orch', 'PROJ-1 · orch x', 'PROJ-1 · w', 'PROJ-1 · w !bad', 'PROJ-1 orch', 'PROJ-1 · lead', '', 'shell 1'])
+    for (const n of ['meta', 'ANUBIS · w R2x y', 'proj-1 · orch', 'PROJ-1 · orch X', 'PROJ-1 · orch a_b', `PROJ-1 · orch ${'a'.repeat(21)}`, 'PROJ-1 · orch a b', 'PROJ-1 · plan x', 'PROJ-1 · w', 'PROJ-1 · w !bad', 'PROJ-1 orch', 'PROJ-1 · lead', '', 'shell 1'])
       expect(parseRole(n).role, n).toBe('other');
+  });
+  it('a further orchestrator: `<KEY> · orch <label>`, the label as id; NAME_RE accepts it', () => {
+    expect(parseRole('PROJ-1 · orch api')).toEqual({ role: 'orch', key: 'PROJ-1', id: 'api' });
+    expect(parseRole('PROJ-1 · orch 2')).toEqual({ role: 'orch', key: 'PROJ-1', id: '2' });
+    expect(parseRole('NOJIRA-tool · orch front-end')).toEqual({ role: 'orch', key: 'NOJIRA-tool', id: 'front-end' });
+    expect(parseRole(`PROJ-1 · orch ${'a'.repeat(20)}`).role).toBe('orch');
+    expect(orchSessionName('PROJ-1', null)).toBe('PROJ-1 · orch');
+    expect(orchSessionName('PROJ-1', 'api')).toBe('PROJ-1 · orch api');
+    expect(NAME_RE.test(orchSessionName('PROJ-1', 'front-end'))).toBe(true);
+    expect(NAME_RE.test(orchSessionName('NOJIRA-side-tool', '2'))).toBe(true);
   });
   it('a window with no Claude session is a shell; the session name wins over a renamed title', () => {
     expect(roleOfWin(win('a', 't', null)).role).toBe('shell');
@@ -64,6 +76,22 @@ describe('building the tree', () => {
     expect(parent.get('x')).toBe('o2'); // explicit (a shell)
     expect(parent.get('w9')).toBe('o2'); // explicit beats the inference
     expect(parent.get('o')).toBeNull();
+  });
+  it('several orchestrators: a worker stays under the one that launched it, else goes under the first by label', () => {
+    const wins = [
+      win('oa', 't', 'PROJ-1 · orch api', { order: 0 }),
+      win('o2', 't', 'PROJ-1 · orch 2'),
+      win('o', 't', 'PROJ-1 · orch', { order: 5 }),
+      win('w1', 't', 'PROJ-1 · w 1', { parentWinId: 'oa' }),
+      win('w2', 't', 'PROJ-1 · w 2'),
+    ];
+    const { parent } = resolveParents(wins, none);
+    expect(parent.get('w1')).toBe('oa'); // launched by orch api
+    expect(parent.get('w2')).toBe('o'); // no parent: the unlabelled one, even when dragged below the others
+    const top = buildTree({ tabs: [tab('t')], windows: wins.map((w) => ({ ...w, order: undefined })), closed: none, jobs: [] }).tabs[0]!.children;
+    expect(names(top)).toEqual(['o', 'o2', 'oa']); // sorted by label, the unlabelled first
+    // Without the unlabelled one, the first label leads.
+    expect(resolveParents(wins.filter((w) => w.id !== 'o'), none).parent.get('w2')).toBe('o2');
   });
   it('no inference across tabs or keys; an orphan stays at the tab level', () => {
     const wins = [win('o', 't1', 'PROJ-1 · orch'), win('w', 't2', 'PROJ-1 · w 1'), win('k', 't1', 'PROJ-9 · w 1')];
@@ -127,6 +155,18 @@ describe('ghost placement', () => {
     const o = tree.tabs[0]!.children[0]!;
     expect(names(o.children)).toEqual(['ghost:PROJ-1 · w 1']);
     expect((o.children[0] as GhostNode).anchorWinId).toBe('o');
+  });
+  it('a ready job goes under the first orchestrator when there are several', () => {
+    const wins = [win('oa', 't', 'PROJ-1 · orch api'), win('o', 't', 'PROJ-1 · orch'), win('x', 't', 'PROJ-1 · orchestra')];
+    expect(anchorFor(job('PROJ-1 · w 1'), wins, [tab('t')], none)?.id).toBe('o');
+    expect(anchorFor(job('PROJ-1 · w 1'), [wins[0]!, wins[2]!], [tab('t')], none)?.id).toBe('oa');
+  });
+  it("a ready job goes under the orchestrator named in its file, else under the first one", () => {
+    const wins = [win('o', 't', 'PROJ-1 · orch'), win('oa', 't', 'PROJ-1 · orch api')];
+    expect(anchorFor(job('PROJ-1 · w 1', { orchestrator: 'PROJ-1 · orch api' }), wins, [tab('t')], none)?.id).toBe('oa');
+    expect(anchorFor(job('PROJ-1 · w 1', { orchestrator: 'PROJ-1 · orch web' }), wins, [tab('t')], none)?.id).toBe('o'); // not open: the first
+    // Its own orchestrator wins over the project's first, even when that one is the snapshot's.
+    expect(anchorFor(job('PROJ-1 · w 1', { orchestrator: 'PROJ-1 · orch api', orchestratorSession: 'PROJ-1 · orch' }), wins, [tab('t')], none)?.id).toBe('oa');
   });
   it("META's cards go under the META window", () => {
     const wins = [win('m', 'mt', 'META'), win('o', 't', 'PROJ-1 · orch')];

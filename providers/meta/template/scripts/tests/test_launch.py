@@ -131,7 +131,15 @@ def test_write_launch_optional_fields_absent(cfg, meta_root, capsys, worker):
     out = wl(meta_root, capsys, "--key", "ABC-123", "--prompt", str(prompt), "--cwd", str(cfg.workspace_roots[0]),
              "--name", "ABC-123 · w 13-A")
     launch = json.loads(open(out["launch_file"], encoding="utf-8").read())
-    assert "note" not in launch and "after" not in launch and launch["worktree"] is None
+    assert "note" not in launch and "after" not in launch and "orchestrator" not in launch and launch["worktree"] is None
+
+
+@pytest.mark.parametrize("orch", ["ABC-123 · orch", "ABC-123 · orch api", "ABC-123 · orch 2"])
+def test_write_launch_names_its_orchestrator(cfg, meta_root, capsys, worker, orch):
+    _, prompt = worker
+    out = wl(meta_root, capsys, "--key", "ABC-123", "--prompt", str(prompt), "--cwd", str(cfg.workspace_roots[0]),
+             "--name", "ABC-123 · w 13-A", "--orchestrator", orch)
+    assert json.loads(open(out["launch_file"], encoding="utf-8").read())["orchestrator"] == orch
 
 
 def test_write_launch_never_overwrites(cfg, meta_root, capsys, worker):
@@ -156,6 +164,10 @@ def test_write_launch_never_overwrites(cfg, meta_root, capsys, worker):
     {"--after": "12 C; x"},
     {"--worktree": "Bad Name"},
     {"--permission-mode": "bypassPermissions"},
+    {"--orchestrator": "ABC-1 · orch"},                 # another key's orchestrator
+    {"--orchestrator": "ABC-123 · orch API"},           # not a label
+    {"--orchestrator": "ABC-123 · w 13-A"},             # not an orchestrator
+    {"--orchestrator": "ABC-123 · orch "},
 ])
 def test_write_launch_refuses(cfg, meta_root, capsys, worker, bad):
     _, prompt = worker

@@ -142,19 +142,22 @@ describe('the parent check in main', () => {
 });
 
 describe('snapshot fields for the tree and the views', () => {
-  it('passes docs, orchestrator_session, assignee and reassigned through, null when missing', () => {
+  it('passes docs, the orchestrators, assignee and reassigned through, null when missing', () => {
     const snap = SnapshotSchema.parse({
       projects: {
         'PROJ-1': { key: 'PROJ-1', status: 'running', docs: '/home/a/docs/PROJ-1', orchestrator_session: 'PROJ-1 · orch', assignee: 'Someone', reassigned: true },
         'PROJ-2': { key: 'PROJ-2', status: 'parked' },
+        'PROJ-3': { key: 'PROJ-3', status: 'running', orchestrator_session: 'PROJ-3 · orch', orchestrator_sessions: ['PROJ-3 · orch', 'PROJ-3 · orch api'] },
       },
     });
     const v = toView(snap, 1);
     if (!v.ok) throw new Error('not ok');
     const p1 = v.projects.find((p) => p.key === 'PROJ-1');
     const p2 = v.projects.find((p) => p.key === 'PROJ-2');
-    expect(p1).toMatchObject({ docs: '/home/a/docs/PROJ-1', orchestratorSession: 'PROJ-1 · orch', assignee: 'Someone', reassigned: true });
-    expect(p2).toMatchObject({ docs: null, orchestratorSession: null, assignee: null, reassigned: null });
+    // An older META sends one name: a one-item list. A newer one sends the list, which wins.
+    expect(p1).toMatchObject({ docs: '/home/a/docs/PROJ-1', orchestratorSessions: ['PROJ-1 · orch'], assignee: 'Someone', reassigned: true });
+    expect(p2).toMatchObject({ docs: null, orchestratorSessions: [], assignee: null, reassigned: null });
+    expect(v.projects.find((p) => p.key === 'PROJ-3')!.orchestratorSessions).toEqual(['PROJ-3 · orch', 'PROJ-3 · orch api']);
     expect(SnapshotSchema.safeParse({ projects: { X: { key: 'X', status: 's', reassigned: 'yes' } } }).success).toBe(false);
   });
 });

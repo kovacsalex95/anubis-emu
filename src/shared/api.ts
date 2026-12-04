@@ -67,8 +67,8 @@ export interface AnubisApi {
     onCards(cb: (cards: LaunchCard[]) => void): () => void;
     launchCard(winId: string, file: string): Promise<LaunchResult>;
     dismissCard(file: string): Promise<void>;
-    /** Types `/start <KEY>` (no Enter) into the idle META session. */
-    start(key: string): Promise<StartViaMetaResult>;
+    /** Types `/start <KEY>` (no Enter) into the idle META session; with a label, `/start <KEY> <label>`. */
+    start(key: string, label?: string | null): Promise<StartViaMetaResult>;
   };
   /** Jira: read-only. The page never receives the token; it only learns `tokenConfigured`. */
   jira: {

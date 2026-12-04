@@ -81,7 +81,7 @@ const api: AnubisApi = {
     onCards: (cb) => on<LaunchCard[]>('meta:cards', cb),
     launchCard: (winId, file) => ipcRenderer.invoke('meta:launchCard', winId, file),
     dismissCard: (file) => ipcRenderer.invoke('meta:dismissCard', file),
-    start: (key) => ipcRenderer.invoke('meta:start', key),
+    start: (key, label) => ipcRenderer.invoke('meta:start', key, label ?? null),
   },
   jira: {
     status: () => ipcRenderer.invoke('jira:status'),

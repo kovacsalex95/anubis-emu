@@ -70,7 +70,7 @@ describe('discovery', () => {
         inboxNew: 0,
         sessions: [],
         docs: i === 1 ? null : `/d/${i}`,
-        orchestratorSession: null,
+        orchestratorSessions: [],
         assignee: null,
         reassigned: null,
       })),
@@ -88,6 +88,14 @@ describe('trust', () => {
     const j = read(file, f);
     expect(j.error).toBeUndefined();
     expect(j).toMatchObject({ source: 'worker', name: 'PROJ-1 · w 1', note: 'after 13-A commits', after: '13-A', permissionMode: 'default' });
+  });
+  it('reads the orchestrator that wrote it; refuses one of another project, or a name that is not an orchestrator', () => {
+    const f = fixture();
+    expect(read(writeJob(join(f.docs, 'a'), { cwd: f.repo, orchestrator: 'PROJ-1 · orch api' }), f)).toMatchObject({ orchestrator: 'PROJ-1 · orch api' });
+    expect(read(writeJob(join(f.docs, 'a2'), { cwd: f.repo }), f)).toMatchObject({ orchestrator: null });
+    expect(read(writeJob(join(f.docs, 'b'), { cwd: f.repo, orchestrator: 'PROJ-2 · orch' }), f).error).toContain("not one of this project's");
+    expect(read(writeJob(join(f.docs, 'c'), { cwd: f.repo, orchestrator: 'PROJ-1 · w 3' }), f).error).toContain("not one of this project's");
+    expect(read(writeJob(join(f.docs, 'd'), { cwd: f.repo, orchestrator: 'bad\nname' }), f).error).toBe('invalid orchestrator');
   });
   it('refuses a prompt outside docs', () => {
     const f = fixture();
@@ -130,7 +138,7 @@ describe('ReadyJobs', () => {
     store.update((s) => ({ ...s, settings: { ...s.settings, workspaceRoots: [f.dev] } }));
     const a = writeJob(join(f.docs, 'a'), { cwd: f.repo, name: 'PROJ-1 · w a' });
     const b = writeJob(join(f.docs, 'b'), { cwd: f.repo, name: 'PROJ-1 · w b' });
-    const view = { ok: true, generatedAt: null, fetchedAt: 0, errors: [], projects: [{ key: 'PROJ-1', status: 'running', docs: f.docs, orchestratorSession: 'PROJ-1 · orch' }] } as unknown as MetaView;
+    const view = { ok: true, generatedAt: null, fetchedAt: 0, errors: [], projects: [{ key: 'PROJ-1', status: 'running', docs: f.docs, orchestratorSessions: ['PROJ-1 · orch', 'PROJ-1 · orch api'] }] } as unknown as MetaView;
     const launch = vi.fn(async () => ({ ok: true as const, sessionId: 'x' }));
     const pushes: number[] = [];
     const jobs = new ReadyJobs({
@@ -165,7 +173,7 @@ describe('shared docs folders', () => {
     const store = new Store(join(f.dir, 'state.json'));
     store.update((s) => ({ ...s, settings: { ...s.settings, workspaceRoots: [f.dev] } }));
     writeJob(join(f.docs, 'a'), { cwd: f.repo, key: 'PROJ-2', name: 'PROJ-2 · w a' });
-    const proj = (key: string) => ({ key, status: 'running', docs: f.docs, orchestratorSession: null });
+    const proj = (key: string) => ({ key, status: 'running', docs: f.docs, orchestratorSessions: [] });
     const view = { ok: true, generatedAt: null, fetchedAt: 0, errors: [], projects: [proj('PROJ-1'), proj('PROJ-2')] } as unknown as MetaView;
     const jobs = new ReadyJobs({ store, snapshot: async () => view, metaCards: () => [], metaLaunch: async () => ({ ok: false, error: '' }), metaDismiss: () => {}, launch: async () => ({ ok: false, error: '' }), push: () => {}, watch: false });
     await jobs.rescan();

@@ -1,5 +1,5 @@
 import { posix } from 'node:path';
-import { LaunchFileSchema, type LaunchCard, type MetaProject, type MetaView } from '../../shared/meta';
+import { LaunchFileSchema, orchestratorList, type LaunchCard, type MetaProject, type MetaView } from '../../shared/meta';
 import {
   ACTION_TIMEOUT_MS,
   ActionResultSchema,
@@ -99,7 +99,8 @@ export function toProviderView(raw: unknown, provider: { id: string; name: strin
       inboxNew: 0,
       sessions: [],
       docs: x.docs ?? null,
-      orchestratorSession: x.orchestratorSession ?? null,
+      orchestratorSessions: orchestratorList(x.orchestratorSessions, x.orchestratorSession),
+      repos: x.repos ?? [],
       assignee: x.assignee ?? null,
       reassigned: x.reassigned ?? null,
       canStart: x.canStart ?? null,

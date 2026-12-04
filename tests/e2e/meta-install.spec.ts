@@ -97,8 +97,8 @@ while IFS= read -r line; do printf '%s\\n' "$line" >> '${run}/submitted'; done
     // The Projects view comes from META's snapshot; Start on the candidate opens the planner and submits /start.
     await page.getByTestId('view-projects').click();
     await expect(page.getByTestId('projects-panel')).toHaveAttribute('data-mode', 'provider');
-    await expect(page.locator('[data-testid=meta-project]')).toHaveCount(2, { timeout: 15_000 });
-    const row = page.locator('[data-testid=meta-project][data-key="ABC-7"]');
+    await expect(page.locator('[data-testid=project]')).toHaveCount(2, { timeout: 15_000 });
+    const row = page.locator('[data-testid=project][data-key="ABC-7"]');
     await row.locator('.p-row').click();
     await row.getByTestId('project-start').click();
     await expect.poll(() => readRun('argv'), { timeout: 15_000 }).toContain('META');
