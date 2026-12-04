@@ -28,12 +28,12 @@ export function ProjectTabCard({ tabId }: { tabId: string }) {
     );
   }
   const ctx = contextOf(p);
-  const orchIdx = ctx.orchestrators.findIndex((o) => o.sessionName === tab.title && o.label !== null);
+  const orchIdx = ctx.orchestrators.findIndex((o) => o.sessionName === (tab.orchestrator ?? tab.title) && o.label !== null);
   const orch = orchIdx >= 0 ? orchestratorMenu(ctx)[orchIdx] : undefined;
   const main = projectActions(p, ctx, list.can, list.by).find((a) => a.primary);
   const show = (n: string | null) => setNote(n ?? '');
   return (
-    <div className="watermark project-tab" data-testid="project-tab" data-key={p.key}>
+    <div className="watermark project-tab" data-testid="project-tab" data-key={p.key} data-orchestrator={tab.orchestrator ?? ''}>
       <p>
         <KeyTag>{p.key}</KeyTag> {p.title}
       </p>

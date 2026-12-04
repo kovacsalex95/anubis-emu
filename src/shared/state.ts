@@ -5,6 +5,7 @@ import { posixAbsPath } from './paths';
 import { MAX_PROVIDERS, ProviderEntrySchema } from './provider';
 import { KEY_RE } from './meta';
 import { ISSUE_KEY_RE } from './jira';
+import { parseRole } from './sessions';
 
 /** Eight colours readable on the dark theme. */
 export const COLORS = ['blue', 'teal', 'green', 'yellow', 'orange', 'red', 'pink', 'purple'] as const;
@@ -34,6 +35,27 @@ export function migrateTitleAuto(items: unknown): unknown {
   });
 }
 
+/**
+ * Tabs from a state.json older than `orchestrator`: a project tab a workspace made for an orchestrator was named after
+ * it, so a tab whose title is an orchestrator of its own project key is that orchestrator's tab. Others are left as
+ * they are.
+ */
+export function migrateTabOrchestrator(items: unknown): unknown {
+  if (!Array.isArray(items)) return items;
+  return items.map((it: unknown) => {
+    if (!it || typeof it !== 'object' || Array.isArray(it)) return it;
+    const o = it as Record<string, unknown>;
+    if (o.orchestrator !== undefined || typeof o.projectKey !== 'string' || typeof o.title !== 'string') return o;
+    return isOrchestratorOf(o.title, o.projectKey) ? { ...o, orchestrator: o.title } : o;
+  });
+}
+
+/** Whether `name` is an orchestrator's session name (`<KEY> · orch[ <label>]`) of project `key`. */
+export function isOrchestratorOf(name: string, key: string): boolean {
+  const r = parseRole(name);
+  return r.role === 'orch' && r.key === key && NAME_RE.test(name);
+}
+
 /** dockview's own JSON: opaque to main, bounded in size by the save handler. */
 export const LayoutSchema = z.unknown();
 
@@ -47,6 +69,11 @@ export const TabSchema = z
     titleAuto: TitleAutoSchema,
     color: ColorSchema,
     projectKey: z.string().max(40).optional(),
+    /**
+     * The orchestrator (`<KEY> · orch[ <label>]`, of `projectKey`) a workspace made this tab for (decisions.md
+     * "Workspaces follow new orchestrators"). Main drops one that is not an orchestrator of the tab's key.
+     */
+    orchestrator: z.string().regex(NAME_RE).optional(),
     layout: LayoutSchema.optional(),
     /** Manual order in the Sessions tree; unset = creation order. */
     order: OrderSchema.optional(),
@@ -327,7 +354,7 @@ export type LayoutSave = z.infer<typeof LayoutSaveSchema>;
 export const PersistedStateObjectSchema = z
     .object({
       version: z.literal(1),
-      tabs: z.preprocess(migrateTitleAuto, z.array(TabSchema)).default([]),
+      tabs: z.preprocess((v) => migrateTabOrchestrator(migrateTitleAuto(v)), z.array(TabSchema)).default([]),
       windows: z.preprocess(migrateTitleAuto, z.array(WinSchema)).default([]),
       /** The shown tab: always the active workspace's `activeTabId` (kept in step by `normalizeWorkspaces`). */
       activeTabId: IdSchema.nullable().default(null),

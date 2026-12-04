@@ -163,3 +163,51 @@ describe('terminal settings', async () => {
     expect(zoomedSize(20, 0)).toBe(13);
   });
 });
+
+describe('tab orchestrator', () => {
+  it('migrates an older project tab named after one of its orchestrators, and leaves the rest', async () => {
+    const { migrateTabOrchestrator } = await import('../../src/shared/state');
+    const out = migrateTabOrchestrator([
+      { id: 't-1', title: 'ABC-1 · orch', projectKey: 'ABC-1' },
+      { id: 't-2', title: 'ABC-1 · orch api', projectKey: 'ABC-1' },
+      { id: 't-3', title: 'ABC-2 · orch', projectKey: 'ABC-1' },
+      { id: 't-4', title: 'ABC-1', projectKey: 'ABC-1' },
+      { id: 't-5', title: 'ABC-1 · orch' },
+      { id: 't-6', title: 'ABC-1 · orch Bad', projectKey: 'ABC-1' },
+      { id: 't-7', title: 'x', projectKey: 'ABC-1', orchestrator: 'ABC-1 · orch web' },
+      'junk',
+    ]) as Record<string, unknown>[];
+    expect(out.map((t) => (typeof t === 'object' ? t.orchestrator : t))).toEqual(['ABC-1 · orch', 'ABC-1 · orch api', undefined, undefined, undefined, undefined, 'ABC-1 · orch web', 'junk']);
+  });
+
+  it('an older state.json loads with its orchestrator tabs marked, nothing else changed', async () => {
+    const { PersistedStateSchema } = await import('../../src/shared/state');
+    const st = PersistedStateSchema.parse({
+      version: 1,
+      tabs: [
+        { id: 't-1', title: 'ABC-1 · orch api', color: 'blue', projectKey: 'ABC-1' },
+        { id: 't-2', title: 'Tab 2', color: 'red' },
+      ],
+      windows: [],
+    });
+    expect(st.tabs.map((t) => [t.id, t.title, t.orchestrator, t.titleAuto])).toEqual([
+      ['t-1', 'ABC-1 · orch api', 'ABC-1 · orch api', false],
+      ['t-2', 'Tab 2', undefined, true],
+    ]);
+  });
+
+  it('main keeps a tab\'s orchestrator only when it is one of the tab\'s own project', () => {
+    const cur = freshState();
+    const ws = cur.workspaces[0]!.id;
+    const save = (orchestrator: string, projectKey?: string) =>
+      mergeLayout(cur, {
+        tabs: [{ id: 't-x', title: 'x', titleAuto: false, color: 'blue', workspaceId: ws, orchestrator, ...(projectKey ? { projectKey } : {}) }],
+        windows: [],
+        activeTabId: 't-x',
+      }).tabs[0]!.orchestrator;
+    expect(save('ABC-1 · orch api', 'ABC-1')).toBe('ABC-1 · orch api');
+    expect(save('ABC-2 · orch', 'ABC-1')).toBeUndefined();
+    expect(save('ABC-1 · w 1', 'ABC-1')).toBeUndefined();
+    expect(save('ABC-1 · orch')).toBeUndefined();
+  });
+});

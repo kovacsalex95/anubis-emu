@@ -38,7 +38,9 @@ type AnubisStore = {
    * A new tab, shown at once, in the shown workspace. `opts.workspaceId` makes it in another workspace (shown only when
    * that one is shown and `opts.activate` is not false).
    */
-  addTab(title?: string, color?: Color, projectKey?: string, opts?: { workspaceId?: string; activate?: boolean }): string;
+  addTab(title?: string, color?: Color, projectKey?: string, opts?: { workspaceId?: string; activate?: boolean; orchestrator?: string }): string;
+  /** Marks a project tab as made for one of its orchestrators (a workspace following it). */
+  setTabOrchestrator(tabId: string, orchestrator: string): void;
   /** Closes the tab's windows (main ends their shells) and removes the tab. */
   closeTab(tabId: string): void;
   /** The user's rename: also stops automatic names for the tab (no-op when the title is unchanged). */
@@ -196,6 +198,7 @@ export const useAnubis = create<AnubisStore>((set, get) => ({
       titleAuto: title === undefined,
       color: color ?? TAB_COLORS[n % TAB_COLORS.length] ?? 'blue',
       ...(projectKey ? { projectKey } : {}),
+      ...(projectKey && opts.orchestrator ? { orchestrator: opts.orchestrator } : {}),
       workspaceId,
     };
     set((s) => {
@@ -220,6 +223,11 @@ export const useAnubis = create<AnubisStore>((set, get) => ({
       return { tabs, windows: s.windows.filter((w) => w.tabId !== tabId), activeTabId, workspaces };
     });
     for (const w of gone) reportRefusal(window.anubis.windows.close(w.id));
+    schedulePersist();
+  },
+  setTabOrchestrator(tabId, orchestrator) {
+    if (get().tabs.find((t) => t.id === tabId)?.orchestrator === orchestrator) return;
+    set((s) => ({ tabs: s.tabs.map((t) => (t.id === tabId ? { ...t, orchestrator } : t)) }));
     schedulePersist();
   },
   renameTab(tabId, title) {

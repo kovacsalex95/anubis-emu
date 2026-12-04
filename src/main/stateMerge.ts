@@ -1,5 +1,5 @@
 import { suggestedRoot } from './roots';
-import { emptyItems, normalizeWorkspaces, type LayoutSave, type PersistedState, type PublicState, type Tab, type WorkspaceItems, type Win, type WindowCreate } from '../shared/state';
+import { emptyItems, isOrchestratorOf, normalizeWorkspaces, type LayoutSave, type PersistedState, type PublicState, type Tab, type WorkspaceItems, type Win, type WindowCreate } from '../shared/state';
 
 /**
  * Who owns what in state.json:
@@ -33,6 +33,13 @@ function workspaceTabs(current: PersistedState, tabs: Tab[], workspaceIds: Set<s
   return out;
 }
 
+/** A tab keeps `orchestrator` only when it names an orchestrator of the tab's own project key. */
+export function checkTabOrchestrator<T extends Pick<Tab, 'orchestrator' | 'projectKey'>>(t: T): T {
+  if (t.orchestrator === undefined || (t.projectKey && isOrchestratorOf(t.orchestrator, t.projectKey))) return t;
+  const { orchestrator: _o, ...rest } = t;
+  return rest as T;
+}
+
 /**
  * Applies a layout save. Tabs are the page's list. Windows: a window main knows takes the page's fields when the save
  * has it, and stays as it is when the save does not (a save sent before a window was created must not remove it);
@@ -44,7 +51,7 @@ export function mergeLayout(current: PersistedState, save: LayoutSave): Persiste
   const wanted = save.activeWorkspaceId ?? current.activeWorkspaceId;
   const activeWorkspaceId = wanted && workspaceIds.has(wanted) ? wanted : workspaces[0]!.id;
   const unique = new Set<string>();
-  const deduped = save.tabs.filter((t) => (unique.has(t.id) ? false : (unique.add(t.id), true)));
+  const deduped = save.tabs.filter((t) => (unique.has(t.id) ? false : (unique.add(t.id), true))).map(checkTabOrchestrator);
   const tabs = workspaceTabs(current, deduped, workspaceIds, activeWorkspaceId);
   const tabIds = new Set(tabs.map((t) => t.id));
   const fromPage = new Map<string, LayoutSave['windows'][number]>();
@@ -90,7 +97,7 @@ export function createWindow(current: PersistedState, req: WindowCreate, home: s
   // A new tab joins the workspace it names, which must exist; with none named, the active one.
   const workspaceId = req.tab.workspaceId ?? current.activeWorkspaceId ?? current.workspaces[0]?.id;
   if (!hasTab && !current.workspaces.some((w) => w.id === workspaceId)) return { ok: false, error: 'workspace' };
-  const tabs = hasTab ? current.tabs : [...current.tabs, { ...req.tab, workspaceId }];
+  const tabs = hasTab ? current.tabs : [...current.tabs, checkTabOrchestrator({ ...req.tab, workspaceId })];
   const win: Win = {
     id: req.id,
     tabId: req.tab.id,
