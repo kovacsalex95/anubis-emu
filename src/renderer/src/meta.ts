@@ -41,7 +41,7 @@ export function startMetaPolling(): () => void {
 
 /** Opens a window in the project's tab and has main type the card's launch line (main re-reads the file). */
 export function launchCard(card: LaunchCard): Promise<LaunchResult> {
-  return launchInNewWindow(tabFor(card.key), { cwd: card.cwd, name: card.name }, card.key, (winId) =>
+  return launchInNewWindow(tabFor(card.key, card.name), { cwd: card.cwd, name: card.name }, card.key, (winId) =>
     window.anubis.meta.launchCard(winId, card.file),
   );
 }

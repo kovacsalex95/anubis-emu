@@ -3,7 +3,7 @@ import { sortedWorkspaces } from '../../../../shared/workspaces';
 import type { MenuItem } from '../../components/ui';
 import { persistNow, useAnubis } from '../../store';
 import { newId } from '../../ids';
-import { tabForProjectKey as tabForKey } from '../../tabs';
+import { orchestratorTab, tabForProjectKey as tabForKey } from '../../tabs';
 import { useUi } from '../../ui';
 import { closeWindowNow, newShellWindow } from '../../actions';
 import { setPendingPlacement } from '../../dock';
@@ -12,14 +12,15 @@ import { revealWindow } from '../../components/TabView';
 /**
  * Launch: a worker job opens a window split right of its orchestrator (the new window's parent), in the
  * job's cwd, and main types the line (Enter is the user's). A ghost without an orchestrator, and META's own cards
- * (project-level sessions: orchestrator, planning), open in the project's tab at the top level, as before.
+ * (project-level sessions: orchestrator, planning), open in the project's tab at the top level, as before. An
+ * orchestrator's job opens in that orchestrator's tab of a workspace listing the project (`orchestratorTab`).
  */
 export async function launchJob(g: GhostNode): Promise<void> {
   const st = useAnubis.getState();
   const job = g.job;
   const anchor = g.anchorWinId ? st.windows.find((w) => w.id === g.anchorWinId) : undefined;
   const parent = anchor && job.source === 'worker' ? anchor : undefined;
-  const tabId = parent ? parent.tabId : job.source === 'meta' ? tabForKey(job.key) : (g.tabId ?? tabForKey(job.key));
+  const tabId = parent ? parent.tabId : (orchestratorTab(job.key, job.name) ?? (job.source === 'meta' ? tabForKey(job.key) : (g.tabId ?? tabForKey(job.key))));
   useAnubis.getState().setActiveTab(tabId);
   const id = newId('w');
   if (parent) setPendingPlacement(id, 'right', parent.id);

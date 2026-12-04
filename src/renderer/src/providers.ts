@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { ActionInput, ActionName, PageActionResult, PlannerState, ProviderInfo } from '../../shared/provider';
 import type { LaunchResult } from '../../shared/api';
 import { launchInNewWindow } from './launch';
+import { tabForProjectKey } from './tabs';
 import { useAnubis } from './store';
 import { useMetaView } from './meta';
 import { useUi } from './ui';
@@ -42,13 +43,6 @@ export function projectsMode(s: { activeProvider?: string; metaRoot?: string } |
 
 export function useProjectsMode(): ProjectsMode {
   return useAnubis((s) => projectsMode(s.settings));
-}
-
-/** The tab for a project key (created if missing). */
-function tabFor(key: string): string {
-  const st = useAnubis.getState();
-  const tab = st.tabs.find((t) => t.projectKey === key) ?? st.tabs.find((t) => t.title === key);
-  return tab ? tab.id : st.addTab(key, undefined, key);
 }
 
 /**
@@ -93,7 +87,7 @@ async function handleResult(res: PageActionResult, key: string | undefined): Pro
     }
     case 'launch': {
       const card = res.card;
-      const l = await launchInNewWindow(tabFor(card.key), { cwd: card.cwd, name: card.name }, card.key, (winId) => window.anubis.providers.launchFile(winId, card.file));
+      const l = await launchInNewWindow(tabForProjectKey(card.key, card.name), { cwd: card.cwd, name: card.name }, card.key, (winId) => window.anubis.providers.launchFile(winId, card.file));
       return l.ok ? null : l.error;
     }
     case 'list': {

@@ -10,9 +10,22 @@ import { useShallow } from 'zustand/react/shallow';
 import { activeWorkspaceTabs, useAnubis } from '../store';
 import { useUi } from '../ui';
 import { launchInNewWindow } from '../launch';
+import { orchestratorTab } from '../tabs';
+import { isOrchestratorOf } from '../../../shared/state';
 import { Modal } from './ui';
 
 const NEW_TAB = '__new__';
+/** The orchestrator's own tab in a workspace that lists its project (`orchestratorTab`), made there when missing. */
+const ORCH_TAB = '__orch__';
+
+/** The project key a session name starts with. */
+const keyOf = (name: string) => /^([A-Z][A-Z0-9]*-\d+|NOJIRA-[a-z0-9-]+)/.exec(name)?.[1];
+
+/** Whether a workspace lists the project of orchestrator `name`, so its window has a tab of its own to go to. */
+function hasOrchestratorTab(name: string): boolean {
+  const key = keyOf(name);
+  return !!key && isOrchestratorOf(name, key) && useAnubis.getState().workspaces.some((w) => w.items.projects.includes(key));
+}
 
 /** Builds a LaunchSpec; main validates it again (the folder must be under a work folder) and types the line. */
 export function NewSessionDialog() {
@@ -36,7 +49,9 @@ export function NewSessionDialog() {
   const [promptPath, setPromptPath] = useState('');
   const [worktree, setWorktree] = useState('');
   const [mode, setMode] = useState<PermissionMode>(settings?.defaultPermissionMode ?? 'auto');
-  const [tabId, setTabId] = useState(() => (prefill ? (tabs.find((t) => t.projectKey === prefill.key)?.id ?? NEW_TAB) : (activeTabId ?? NEW_TAB)));
+  const [tabId, setTabId] = useState(() =>
+    prefill ? (hasOrchestratorTab(prefill.name) ? ORCH_TAB : (tabs.find((t) => t.projectKey === prefill.key)?.id ?? NEW_TAB)) : (activeTabId ?? NEW_TAB),
+  );
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const close = () => useUi.getState().openDialog(null);
@@ -75,8 +90,10 @@ export function NewSessionDialog() {
     if (!canLaunch) return;
     setBusy(true);
     setError('');
-    const key = /^([A-Z][A-Z0-9]*-\d+|NOJIRA-[a-z0-9-]+)/.exec(name)?.[1];
+    const key = keyOf(name);
     let target = tabId;
+    // The orchestrator's tab; when the name no longer names one, the project's tab here, else a new tab.
+    if (target === ORCH_TAB) target = (key && orchestratorTab(key, name)) || (tabs.find((t) => key && t.projectKey === key)?.id ?? NEW_TAB);
     if (target === NEW_TAB) target = useAnubis.getState().addTab(key ?? name.slice(0, 30), undefined, key);
     const res = await launchInNewWindow(
       target,
@@ -215,7 +232,8 @@ export function NewSessionDialog() {
         </label>
         <label>
           Tab
-          <select value={tabId} onChange={(e) => setTabId(e.target.value)}>
+          <select value={tabId} onChange={(e) => setTabId(e.target.value)} data-testid="ns-tab">
+            {(tabId === ORCH_TAB || hasOrchestratorTab(name)) && <option value={ORCH_TAB}>The orchestrator's tab</option>}
             {tabs.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.title}

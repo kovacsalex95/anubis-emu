@@ -24,6 +24,28 @@ import { useMetaView, startViaMeta } from './meta';
 import { projectsMode, runProviderAction, useProjectsMode, type ProjectsMode } from './providers';
 import { revealWindow } from './components/TabView';
 import { typeMetaCommand } from './views/projects/metaCommand';
+import { orchestratorTab } from './tabs';
+import { moveToTab } from './views/sessions/treeActions';
+import { parseRole } from '../../shared/sessions';
+
+/**
+ * Before an ended orchestrator is resumed from its project: when its window sits in a tab of a workspace that does not
+ * list the project, it moves to its orchestrator's tab (`orchestratorTab`). One already in a workspace listing the
+ * project, or one with workers under it, stays where it is.
+ */
+function intoOrchestratorTab(winId: string): void {
+  const st = useAnubis.getState();
+  const w = st.windows.find((x) => x.id === winId);
+  const name = w?.claude?.name;
+  const r = parseRole(name);
+  if (!w || !name || r.role !== 'orch' || !r.key) return;
+  const wsId = st.tabs.find((t) => t.id === w.tabId)?.workspaceId;
+  if (st.workspaces.find((x) => x.id === wsId)?.items.projects.includes(r.key)) return;
+  // Its workers keep their place under it: an orchestrator with workers is resumed where it is.
+  if (st.windows.some((x) => x.parentWinId === winId)) return;
+  const target = orchestratorTab(r.key, name);
+  if (target && target !== w.tabId) moveToTab(winId, target);
+}
 
 /** The built-in projects, loaded at app level and kept in step with main's pushes. */
 export const useProjects = create<{
@@ -130,6 +152,7 @@ export async function runProjectAction(p: Project, a: ProjectAction): Promise<st
     case 'continue':
     case 'start':
       if (a.winId) {
+        if (a.resume) intoOrchestratorTab(a.winId);
         revealWindow(a.winId);
         if (!a.resume) return null;
         const res = await resumeWindow(a.winId);
@@ -172,6 +195,7 @@ export function startRawSession(p: Pick<Project, 'key' | 'repos'>): void {
 /** One orchestrator from the main button's menu: show it, resume it, or start it. */
 export async function openOrchestrator(p: Project, label: string | null, act: 'focus' | 'resume' | 'start', winId: string | null): Promise<string | null> {
   if (act === 'start' || !winId) return startProject(p.key, label);
+  if (act === 'resume') intoOrchestratorTab(winId);
   revealWindow(winId);
   if (act === 'focus') return null;
   const res = await resumeWindow(winId);
