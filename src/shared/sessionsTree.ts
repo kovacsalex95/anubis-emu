@@ -63,7 +63,7 @@ export function sortedTabs(tabs: Tab[]): Tab[] {
 
 /**
  * Each window's parent in the tree, or null (tab level). Explicit `parentWinId` first (same tab, no cycle, open);
- * inferred second: a worker or review without one goes under its tab's open orchestrator of the same key.
+ * inferred second: a worker or review without one goes under its tab's first open orchestrator of the same key.
  * `lifted` holds windows whose explicit parent exists but is closed.
  */
 export function resolveParents(windows: Win[], closed: ReadonlySet<string>): { parent: Map<string, string | null>; lifted: Set<string> } {
@@ -95,8 +95,10 @@ export function resolveParents(windows: Win[], closed: ReadonlySet<string>): { p
     }
     const r = roles.get(w.id)!;
     if ((r.role === 'worker' || r.role === 'review') && r.key) {
+      // The key's first orchestrator: by label, the unlabelled one first (decisions.md "Several orchestrators"); a
+      // manual drag order does not change which one is first.
       const orchs = windows.filter((o) => o.tabId === w.tabId && o.id !== w.id && !closed.has(o.id) && roles.get(o.id)!.role === 'orch' && roles.get(o.id)!.key === r.key);
-      const first = orderSiblings(orchs.map((o) => ({ win: o, role: roles.get(o.id)! })))[0];
+      const first = orchs.map((o) => ({ win: o, role: roles.get(o.id)! })).sort(ruleCompare)[0];
       parent.set(w.id, first ? first.win.id : null);
       continue;
     }
@@ -126,11 +128,14 @@ export function anchorFor(job: ReadyJob, windows: Win[], tabs: Tab[], closed: Re
     if (!name) return false;
     if (job.source === 'meta') return name === 'META';
     if (job.orchestratorSession && name === job.orchestratorSession) return true;
-    return name.startsWith(`${job.key} · orch`);
+    const r = parseRole(name);
+    return r.role === 'orch' && r.key === job.key;
   });
   const score = (w: Win) =>
     (job.source === 'worker' && job.orchestratorSession && w.claude?.name === job.orchestratorSession ? 0 : 1) * 2 + (closed.has(w.id) ? 1 : 0);
-  cands.sort((a, b) => score(a) - score(b) || (tabRank.get(a.tabId) ?? 0) - (tabRank.get(b.tabId) ?? 0));
+  // Then the first orchestrator (by label, the unlabelled one first), then tab order.
+  const label = (w: Win) => (job.source === 'worker' ? (parseRole(w.claude?.name).id ?? '') : '');
+  cands.sort((a, b) => score(a) - score(b) || natural(label(a), label(b)) || (tabRank.get(a.tabId) ?? 0) - (tabRank.get(b.tabId) ?? 0));
   return cands[0] ?? null;
 }
 

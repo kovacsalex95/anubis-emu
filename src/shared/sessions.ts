@@ -14,7 +14,21 @@ export const JOB_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,40}$/;
 /** `<KEY> · ` with the middle dot META's names use; one or more spaces either side are accepted. */
 const NAME_FORM = /^(\S+) +· +(orch|plan|w|review)(?: +(\S+))?$/u;
 
-/** `META` → meta, `<KEY> · orch|plan`, `<KEY> · w <id>`, `<KEY> · review <n>`; anything else → other. */
+/**
+ * The label of a project's further orchestrator (`<KEY> · orch <label>`): a short word or number. The first
+ * orchestrator has none (decisions.md "Several orchestrators").
+ */
+export const ORCH_LABEL_RE = /^[a-z0-9-]{1,20}$/;
+
+/** `<KEY> · orch`, or `<KEY> · orch <label>`. */
+export function orchSessionName(key: string, label: string | null): string {
+  return label ? `${key} · orch ${label}` : `${key} · orch`;
+}
+
+/**
+ * `META` → meta, `<KEY> · orch|plan`, `<KEY> · orch <label>` (orch, the label as `id`), `<KEY> · w <id>`,
+ * `<KEY> · review <n>`; anything else → other.
+ */
 export function parseRole(name: string | null | undefined): ParsedRole {
   const n = (name ?? '').trim();
   if (n === 'META') return { role: 'meta', key: null, id: null };
@@ -23,6 +37,7 @@ export function parseRole(name: string | null | undefined): ParsedRole {
   const key = m[1]!;
   const kind = m[2]!;
   const id = m[3] ?? null;
+  if (kind === 'orch' && id !== null) return ORCH_LABEL_RE.test(id) ? { role: 'orch', key, id } : { role: 'other', key: null, id: null };
   if (kind === 'orch' || kind === 'plan') return id === null ? { role: kind, key, id: null } : { role: 'other', key: null, id: null };
   if (id === null || !JOB_ID_RE.test(id)) return { role: 'other', key: null, id: null };
   return { role: kind === 'w' ? 'worker' : 'review', key, id };
