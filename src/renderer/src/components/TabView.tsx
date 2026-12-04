@@ -4,6 +4,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useAnubis } from '../store';
 import { TerminalPanel } from './TerminalPanel';
 import { PaneHeader } from './PaneHeader';
+import { ProjectTabCard } from './ProjectTabCard';
 import { focus, setVisible } from '../terminals';
 import { newShellWindow } from '../actions';
 import { dockApis as apis, takePendingPlacement } from '../dock';
@@ -24,6 +25,9 @@ export function revealWindow(winId: string): void {
 
 function Watermark(_props: IWatermarkPanelProps) {
   const tabId = useAnubis((s) => s.activeTabId);
+  // A project's tab (made by a workspace for its orchestrator) shows the project's main button instead.
+  const projectKey = useAnubis((s) => s.tabs.find((t) => t.id === s.activeTabId)?.projectKey);
+  if (tabId && projectKey) return <ProjectTabCard tabId={tabId} />;
   return (
     <div className="watermark">
       <p>No windows in this tab.</p>
