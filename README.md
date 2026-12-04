@@ -178,7 +178,11 @@ starts it (the plain `pnpm test:e2e` round builds without one).
   "Workspace: remove …") never closes a tab or ends a session. What they do:
   - **a project** gets one tab per orchestrator in the workspace (its workers tiled beside it): the tab that holds it
     moves here, unless another workspace lists the project too; else a new tab named after it shows the project's
-    main button (Start, Continue or Focus) until a window opens there;
+    main button (Start, Continue or Focus) until a window opens there. The workspace **follows the project**: an
+    orchestrator started later (New orchestrator…, `/start <KEY> <label>`, its source, or a window you name
+    `<KEY> · orch <label>`) gets its own tab in every workspace that lists the project, and its window opens in that
+    tab (in the shown workspace when it lists the project, else in the first that does). Removing the project stops
+    this; no tab is ever made twice, closed, or moved for it;
   - **folders** are the workspace's default folders: New session lists them first (and picks the first), and New tab
     or a new shell with no window focused opens in the first one;
   - **Jira issues** are listed in the Jira view's "Workspace" section even when they are not in your sprint; **Start

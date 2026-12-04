@@ -107,7 +107,35 @@ project (then that one keeps it, and this one gets a new tab); an orchestrator w
 after it, and a project with none yet gets one tab named after its key. An empty tab of a project shows the
 project's main button (`ProjectTabCard`), so Start and Continue work from where the session will open: New
 session's prefill looks for the project's tab **in the shown workspace** only (C's open point, settled this way),
-which is the tab the workspace just made. This runs when the project is added, not again later.
+which is the tab the workspace just made.
+
+### Workspaces follow new orchestrators
+A workspace that lists a project keeps following it: when the project's orchestrator list grows (its source reports
+one more, or a window named `<KEY> · orch[ <label>]` appears), every workspace listing it gets the new orchestrator's
+tab, the same tab `projectTabsPlan` would have made (`followTabsPlan`), showing `ProjectTabCard` until its window
+exists. Tabs are only made, never moved or closed; removing the project from a workspace stops it.
+
+**What is remembered is the tabs.** A tab carries `orchestrator`, the session name it was made for (main keeps it only
+when it names an orchestrator of the tab's own `projectKey`, `checkTabOrchestrator`). "Never twice" asks the tabs: a
+tab of the workspace holding that orchestrator's window, or made for it, means nothing to do, even after it was
+renamed. An older state.json gets the field from the title (`migrateTabOrchestrator`: a project tab whose title is
+one of its own orchestrators), since that is how such tabs were named. A tab made for a project that had no
+orchestrator yet (named after its key, still empty) is taken over by the first one rather than doubled.
+
+**When the list "grows".** The page compares each project's orchestrators with what it has seen this run
+(`orchestratorsGained`). The first list seen for a project, after its source has answered once, is the starting
+point, so a restart or the first snapshot never makes tabs: one closed by hand stays closed, and nothing is doubled.
+An orchestrator that leaves the list (its window closed) and comes back is not new. The cost: one gained while the
+app was closed is not followed; adding the project to the workspace again makes its tabs.
+
+**Where its window opens** (`orchestratorTarget`, `orchestratorTab` in the page): an orchestrator's window from Start,
+Continue, New orchestrator…, a launch file, a ready job, or the planner's launch goes to that orchestrator's tab in the
+shown workspace when that lists the project, else in the first workspace (bar order) that does, made there when
+missing; with none, where it went before (the key's first tab). New session shows this as "The orchestrator's tab",
+chosen by default for an orchestrator's name. Workers keep their place under their orchestrator (`parentWinId`, the
+launch file's `orchestrator`). Resume, from the project's button, menu or tab card, moves an ended orchestrator's
+window into its tab only when it sits in a workspace that does not list the project and has no workers under it:
+moving it away from its workers would break their tree.
 
 Folders are the workspace's default folders: New session lists them first, and a new tab or shell with no window
 of the shown workspace focused opens in the first one (`workspaceHome` in `actions.ts`); with one focused, the

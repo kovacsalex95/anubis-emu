@@ -45,6 +45,10 @@ a fresh profile, so the first-run steps show.
     Start), add a folder with Browse… (a folder outside the work folders is refused), find a Jira issue by key, by
     link and by a search with quotes in it. New tab there opens in the folder (`pwd`); New session lists it first. The
     Jira view shows the issue under "Workspace". Restart: the items are kept. `×` on each: every tab stays.
+21. Two workspaces list the same project; its menu → New orchestrator… → `web`: once its source lists `web` (or a
+    window named `<KEY> · orch web` opens), both workspaces have a `<KEY> · orch web` tab; its window opens in the
+    shown workspace's tab. Restart: no tab doubled. Remove the project from one workspace, start `db`: only the other
+    gets a tab.
 
 ## Linux extras
 - rpm (Fedora) and deb (Ubuntu) install; the desktop entry appears with the icon; a second launch focuses the first.
