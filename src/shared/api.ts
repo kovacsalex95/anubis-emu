@@ -4,6 +4,7 @@ import type { StatusMap } from './status';
 import type { LaunchCard, MetaView, StartViaMetaResult } from './meta';
 import type { SessionsApi } from './sessionsApi';
 import type { ViewsApi } from './viewsApi';
+import type { IntegrationsApi } from './integrationsApi';
 import type { Platform } from './shortcuts';
 import type { JiraIssueResult, JiraSettingsPatch, JiraSprint, JiraStatus, JiraTestResult, SetTokenResult } from './jira';
 
@@ -37,8 +38,8 @@ export interface AnubisApi {
   };
   /** Validates the spec and types the command line into the window's shell. Never takes a string command. */
   launch(winId: string, spec: LaunchSpec): Promise<LaunchResult>;
-  /** Git repositories directly under the dev root, with their current branch (null: detached or unreadable). */
-  repos: { list(): Promise<RepoInfo[]> };
+  /** Git repositories directly under each work folder, with their current branch (null: detached or unreadable). */
+  repos: { list(): Promise<RepoGroup[]> };
   status: {
     get(): Promise<StatusMap>;
     onUpdate(cb: (m: StatusMap) => void): () => void;
@@ -74,7 +75,7 @@ export interface AnubisApi {
     get(): Promise<Settings>;
     set(patch: SettingsPatch): Promise<Settings>;
     /** Problems with the given folders, by field (an empty object: all fine). Settings checks before saving. */
-    checkFolders(f: { devRoot?: string; metaRoot?: string }): Promise<FolderProblems>;
+    checkFolders(f: { workspaceRoots?: string[]; metaRoot?: string }): Promise<FolderProblems>;
     /** Main changed the settings (from any call): the whole new object. */
     onChanged(cb: (s: Settings) => void): () => void;
   };
@@ -89,11 +90,16 @@ export interface AnubisApi {
   sessions: SessionsApi;
   /** The Projects and Jira views' calls (src/shared/viewsApi.ts, src/preload/views.ts). */
   views: ViewsApi;
+  /** The app's Claude Code hook (src/shared/integrationsApi.ts). */
+  integrations: IntegrationsApi;
 }
 
 export type RepoInfo = { path: string; branch: string | null };
+/** The repositories one level under one work folder. */
+export type RepoGroup = { root: string; repos: RepoInfo[] };
 /** `error`: cannot be used; `warning`: can be saved, but something will not work. */
-export type FolderProblems = { devRoot?: { error?: string; warning?: string }; metaRoot?: { error?: string; warning?: string } };
+export type FolderProblem = { error?: string; warning?: string };
+export type FolderProblems = { workspaceRoots?: FolderProblem; metaRoot?: FolderProblem };
 
 /** `claudeVersion`: the first word of `claude --version` (e.g. `2.1.335`), or null when it could not be read. */
 export type AppInfo = { claudeVersion: string | null };

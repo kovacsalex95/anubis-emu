@@ -58,19 +58,20 @@ describe('agents --json parsing', () => {
 });
 
 describe('EventsTailer', () => {
-  const meta = mkdtempSync(join(tmpdir(), 'meta-'));
+  const base = mkdtempSync(join(tmpdir(), 'anubis-state-'));
+  const dir = join(base, 'events');
   let now = new Date(2026, 11, 31, 23, 59);
-  const tailer = new EventsTailer(() => meta, () => now);
+  const tailer = new EventsTailer(() => dir, () => now);
   const line = (e: Partial<HookEvent> & { extra?: string }) =>
     JSON.stringify({ ts: '2026-12-31T23:59:00+01:00', event: 'Stop', session_id: SID, notification_type: null, excerpt: 'x', ...e }) + '\n';
 
-  it('reports unavailable while META has no state dir', async () => {
+  it('reports unavailable while the events folder does not exist', async () => {
     expect(await tailer.poll()).toBe(false);
     expect(tailer.available).toBe(false);
   });
   it('reads whole lines, keeps a partial one until its newline, skips malformed lines, drops extra fields', async () => {
-    mkdirSync(join(meta, 'state'));
-    const f = eventsFile(meta, now);
+    mkdirSync(dir);
+    const f = eventsFile(dir, now);
     writeFileSync(f, line({ event: 'SessionStart' }) + '{broken\n' + line({ event: 'Stop', extra: 'drop' }).slice(0, 20));
     expect(await tailer.poll()).toBe(true);
     expect(tailer.available).toBe(true);
@@ -81,7 +82,7 @@ describe('EventsTailer', () => {
     expect(tailer.last.get(SID)).toEqual({ ts: '2026-12-31T23:59:00+01:00', event: 'Stop', session_id: SID, notification_type: null });
   });
   it('starts over when the file is replaced or truncated', async () => {
-    const f = eventsFile(meta, now);
+    const f = eventsFile(dir, now);
     rmSync(f);
     writeFileSync(f, line({ event: 'Notification', notification_type: 'permission_prompt' }));
     await tailer.poll();
@@ -93,9 +94,9 @@ describe('EventsTailer', () => {
     expect(await tailer.poll()).toBe(false);
     expect(tailer.available).toBe(true);
     expect(tailer.last.get(SID)?.event).toBe('Notification');
-    writeFileSync(eventsFile(meta, now), line({ session_id: SID2, event: 'SessionStart' }));
+    writeFileSync(eventsFile(dir, now), line({ session_id: SID2, event: 'SessionStart' }));
     expect(await tailer.poll()).toBe(true);
-    expect(eventsFile(meta, now)).toMatch(/events-2027-01\.jsonl$/);
+    expect(eventsFile(dir, now)).toMatch(/events-2027-01\.jsonl$/);
     expect(tailer.last.get(SID2)?.event).toBe('SessionStart');
   });
 });

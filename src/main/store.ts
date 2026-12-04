@@ -1,14 +1,8 @@
 import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeSync } from 'node:fs';
 import { open } from 'node:fs/promises';
-import { homedir } from 'node:os';
-import { dirname, posix } from 'node:path';
-import { makePersistedStateSchema, type PersistedState, type RootDefaults } from '../shared/state';
+import { dirname } from 'node:path';
+import { PersistedStateSchema, type PersistedState } from '../shared/state';
 import { log, errText } from './log';
-
-/** The default dev and META folders under a home directory (main passes the shell's home; see Host). */
-export function defaultRoots(home: string = homedir()): RootDefaults {
-  return { devRoot: posix.join(home, 'dev'), metaRoot: posix.join(home, 'dev', 'orchestrator') };
-}
 
 let tmpSeq = 0;
 function tmpName(file: string): string {
@@ -29,15 +23,15 @@ export function atomicWrite(file: string, data: string): void {
   renameSync(tmp, file);
 }
 
-export function freshState(defaults: RootDefaults = defaultRoots()): PersistedState {
-  return makePersistedStateSchema(defaults).parse({ version: 1 });
+export function freshState(): PersistedState {
+  return PersistedStateSchema.parse({ version: 1 });
 }
 
 /** Reads state.json. A missing file gives a fresh state; a broken one is kept aside and replaced. */
-export function loadState(file: string, defaults: RootDefaults = defaultRoots()): PersistedState {
-  if (!existsSync(file)) return freshState(defaults);
+export function loadState(file: string): PersistedState {
+  if (!existsSync(file)) return freshState();
   try {
-    const parsed = makePersistedStateSchema(defaults).safeParse(JSON.parse(readFileSync(file, 'utf8')));
+    const parsed = PersistedStateSchema.safeParse(JSON.parse(readFileSync(file, 'utf8')));
     if (parsed.success) return parsed.data;
     log('warn', 'state.json did not parse; starting fresh');
   } catch (err) {
@@ -48,10 +42,10 @@ export function loadState(file: string, defaults: RootDefaults = defaultRoots())
   } catch {
     // ignore
   }
-  return freshState(defaults);
+  return freshState();
 }
 
-type StoreOptions = { defaults?: RootDefaults; writeDelayMs?: number };
+type StoreOptions = { writeDelayMs?: number };
 
 /**
  * state.json in memory, written in the background. Updates apply at once; the file is written once per burst of
@@ -60,7 +54,6 @@ type StoreOptions = { defaults?: RootDefaults; writeDelayMs?: number };
  */
 export class Store {
   private state: PersistedState;
-  private readonly schema: ReturnType<typeof makePersistedStateSchema>;
   private readonly writeDelayMs: number;
   private timer: NodeJS.Timeout | null = null;
   private chain: Promise<void> = Promise.resolve();
@@ -71,10 +64,8 @@ export class Store {
     private readonly file: string,
     opts: StoreOptions = {},
   ) {
-    const defaults = opts.defaults ?? defaultRoots();
-    this.schema = makePersistedStateSchema(defaults);
     this.writeDelayMs = opts.writeDelayMs ?? 250;
-    this.state = loadState(file, defaults);
+    this.state = loadState(file);
   }
 
   get(): PersistedState {
@@ -83,7 +74,7 @@ export class Store {
 
   /** `flush`: write before returning (for changes that must not be lost, such as the stored token). */
   update(fn: (s: PersistedState) => PersistedState, opts: { flush?: boolean } = {}): PersistedState {
-    const next = this.schema.parse(fn(structuredClone(this.state)));
+    const next = PersistedStateSchema.parse(fn(structuredClone(this.state)));
     this.state = next;
     if (opts.flush) this.flushNow();
     else this.schedule();

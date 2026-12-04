@@ -80,7 +80,7 @@ describe('discovery', () => {
 });
 
 describe('trust', () => {
-  const read = (file: string, f: ReturnType<typeof fixture>, key = 'PROJ-1') => readWorkerJob(file, { key, docsReal: f.docs, orchestratorSession: null }, f.dev, 'auto');
+  const read = (file: string, f: ReturnType<typeof fixture>, key = 'PROJ-1') => readWorkerJob(file, { key, docsReal: f.docs, orchestratorSession: null }, [f.dev], 'auto');
 
   it('accepts a good file, with note and after', () => {
     const f = fixture();
@@ -108,11 +108,11 @@ describe('trust', () => {
     expect(read(writeJob(join(f.docs, 'a'), { cwd: f.repo, key: 'PROJ-2', name: 'PROJ-2 · w 1' }), f).error).toBe("the key is not this project's (PROJ-1)");
     expect(read(writeJob(join(f.docs, 'b'), { cwd: f.repo, name: 'other · w 1' }), f).error).toContain('does not start with');
   });
-  it('refuses a cwd outside devRoot', () => {
+  it('refuses a cwd outside the work folders', () => {
     const f = fixture();
     const out = join(f.dir, 'not-dev');
     mkdirSync(out);
-    expect(read(writeJob(join(f.docs, 'a'), { cwd: out }), f).error).toBe('the directory is not under the dev root');
+    expect(read(writeJob(join(f.docs, 'a'), { cwd: out }), f).error).toBe('the directory is not under a work folder');
   });
   it('refuses a note over 200 characters, or on two lines, and a bad after', () => {
     const f = fixture();
@@ -127,7 +127,7 @@ describe('ReadyJobs', () => {
   it('lists worker files and META cards, launches through the launcher, keeps launched and dismissed files', async () => {
     const f = fixture();
     const store = new Store(join(f.dir, 'state.json'));
-    store.update((s) => ({ ...s, settings: { ...s.settings, devRoot: f.dev } }));
+    store.update((s) => ({ ...s, settings: { ...s.settings, workspaceRoots: [f.dev] } }));
     const a = writeJob(join(f.docs, 'a'), { cwd: f.repo, name: 'PROJ-1 · w a' });
     const b = writeJob(join(f.docs, 'b'), { cwd: f.repo, name: 'PROJ-1 · w b' });
     const view = { ok: true, generatedAt: null, fetchedAt: 0, errors: [], projects: [{ key: 'PROJ-1', status: 'running', docs: f.docs, orchestratorSession: 'PROJ-1 · orch' }] } as unknown as MetaView;
@@ -163,7 +163,7 @@ describe('shared docs folders', () => {
   it('a file under two projects goes to the one whose key it carries', async () => {
     const f = fixture();
     const store = new Store(join(f.dir, 'state.json'));
-    store.update((s) => ({ ...s, settings: { ...s.settings, devRoot: f.dev } }));
+    store.update((s) => ({ ...s, settings: { ...s.settings, workspaceRoots: [f.dev] } }));
     writeJob(join(f.docs, 'a'), { cwd: f.repo, key: 'PROJ-2', name: 'PROJ-2 · w a' });
     const proj = (key: string) => ({ key, status: 'running', docs: f.docs, orchestratorSession: null });
     const view = { ok: true, generatedAt: null, fetchedAt: 0, errors: [], projects: [proj('PROJ-1'), proj('PROJ-2')] } as unknown as MetaView;

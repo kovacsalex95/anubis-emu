@@ -126,6 +126,7 @@ export class MetaBridge {
   private async readSnapshot(): Promise<MetaView> {
     const root = this.metaRoot();
     const now = Date.now();
+    if (root === '') return { ok: false, error: 'No META folder is set.', fetchedAt: now, notConfigured: true };
     if (!hfs.exists(join(root, 'scripts', 'snapshot.py'))) {
       return { ok: false, error: `META not found at ${root} (no scripts/snapshot.py). Set META's folder in Settings.`, fetchedAt: now };
     }
@@ -178,15 +179,15 @@ export class MetaBridge {
         const file = join(dir, n);
         if (handled.has(file)) continue;
         listed.push(file);
-        const sig = `${key}\0${projectsDir}\0${st.settings.devRoot}\0${st.settings.defaultPermissionMode}`;
-        out.push(this.parsed.get(file, sig, () => this.readCard(file, key, projectsDir, st.settings.devRoot, st.settings.defaultPermissionMode)));
+        const sig = `${key}\0${projectsDir}\0${st.settings.workspaceRoots.join('\0')}\0${st.settings.defaultPermissionMode}`;
+        out.push(this.parsed.get(file, sig, () => this.readCard(file, key, projectsDir, st.settings.workspaceRoots, st.settings.defaultPermissionMode)));
       }
     }
     this.parsed.keepOnly(listed);
     return out;
   }
 
-  private readCard(file: string, dirKey: string, projectsDir: string, devRoot: string, defaultMode: string): LaunchCard {
+  private readCard(file: string, dirKey: string, projectsDir: string, roots: readonly string[], defaultMode: string): LaunchCard {
     const bad = (error: string): LaunchCard => ({
       file,
       key: dirKey,
@@ -225,7 +226,7 @@ export class MetaBridge {
       const rp = real(f.promptPath);
       if (!rp || !isWithin(rp, projectsDir)) return { ...base, error: "the prompt is not in META's projects folder" };
     }
-    const v = validateSpec(specOf(base), devRoot);
+    const v = validateSpec(specOf(base), roots);
     if (!v.ok) return { ...base, error: v.error };
     return base;
   }

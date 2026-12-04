@@ -1,12 +1,10 @@
 import { execFile, execFileSync } from 'node:child_process';
 import { homedir } from 'node:os';
-import { posix } from 'node:path';
 import * as nodePty from 'node-pty';
 import type { IPty } from 'node-pty';
-import type { RootDefaults } from '../../shared/state';
 import { sanitizeEnv } from '../env';
 import { parsePs, type ProcTable } from '../proc';
-import type { ExecOptions, Host } from './types';
+import { xdgAppDirs, type AppDirs, type ExecOptions, type Host } from './types';
 
 /** A WSL distro name as `wsl.exe -d` takes it. */
 export const DISTRO_RE = /^[A-Za-z0-9._-]{1,64}$/;
@@ -34,13 +32,22 @@ export function hostToWslPath(p: string, distro: string): string | null {
   return null;
 }
 
-/** The facts `init` reads inside the distro: its name, the user's home and login shell. */
-export const INFO_SCRIPT = 'printf "%s\\n%s\\n%s\\n" "$WSL_DISTRO_NAME" "$HOME" "$(getent passwd "$(id -un)" | cut -d: -f7)"';
+/** The facts `init` reads inside the distro: its name, the user's home and login shell, and the XDG data and state folders. */
+export const INFO_SCRIPT =
+  'printf "%s\\n%s\\n%s\\n%s\\n%s\\n" "$WSL_DISTRO_NAME" "$HOME" "$(getent passwd "$(id -un)" | cut -d: -f7)" "$XDG_DATA_HOME" "$XDG_STATE_HOME"';
 
-export function parseInfo(stdout: string): { distro: string; home: string; shell: string } | null {
-  const [distro, home, shell] = stdout.replace(/\r/g, '').split('\n');
+export type WslInfo = { distro: string; home: string; shell: string; xdgData?: string; xdgState?: string };
+
+export function parseInfo(stdout: string): WslInfo | null {
+  const [distro, home, shell, xdgData, xdgState] = stdout.replace(/\r/g, '').split('\n');
   if (!distro || !DISTRO_RE.test(distro) || !home?.startsWith('/')) return null;
-  return { distro, home, shell: shell?.startsWith('/') ? shell : '/bin/bash' };
+  return {
+    distro,
+    home,
+    shell: shell?.startsWith('/') ? shell : '/bin/bash',
+    ...(xdgData?.startsWith('/') ? { xdgData } : {}),
+    ...(xdgState?.startsWith('/') ? { xdgState } : {}),
+  };
 }
 
 /**
@@ -110,6 +117,7 @@ export class WslHost implements Host {
   home = '/';
   distro = '';
   private shell = '/bin/bash';
+  private xdg: { XDG_DATA_HOME?: string; XDG_STATE_HOME?: string } = {};
   private shells = new Map<string, number>();
   private table: ProcTable = new Map();
   private readonly realCache = new Map<string, { at: number; value: string | null }>();
@@ -138,10 +146,12 @@ export class WslHost implements Host {
     this.distro = info.distro;
     this.home = info.home;
     this.shell = info.shell;
+    this.xdg = { ...(info.xdgData ? { XDG_DATA_HOME: info.xdgData } : {}), ...(info.xdgState ? { XDG_STATE_HOME: info.xdgState } : {}) };
   }
 
-  roots(): RootDefaults {
-    return { devRoot: posix.join(this.home, 'dev'), metaRoot: posix.join(this.home, 'dev', 'orchestrator') };
+  /** Inside the distro, where Claude Code runs (and so where its hook writes). */
+  appDirs(): AppDirs {
+    return xdgAppDirs(this.home, this.xdg);
   }
 
   spawnShell(o: { winId: string; cwd: string; cols: number; rows: number }): { pty: IPty; shell: string } {
@@ -206,6 +216,7 @@ export class WslHost implements Host {
 
   /** Windows cannot follow Linux symlinks: `realpath` runs in the distro (cached for a minute; used at validation time, not in polling loops). */
   realpath(p: string): string | null {
+    if (!p.startsWith('/')) return null;
     const hit = this.realCache.get(p);
     if (hit && Date.now() - hit.at < 60_000) return hit.value;
     let value: string | null = null;

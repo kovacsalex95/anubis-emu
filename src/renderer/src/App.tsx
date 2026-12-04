@@ -8,6 +8,7 @@ import { SHORTCUT_ACTIONS } from './commands';
 import { useUi } from './ui';
 import { NewSessionDialog } from './components/NewSessionDialog';
 import { SettingsDialog } from './components/SettingsDialog';
+import { FirstRunDialog } from './components/settings/FirstRunDialog';
 import { ActivityBar } from './components/shell/ActivityBar';
 import { Sidebar } from './components/shell/Sidebar';
 import { StatusBar } from './components/shell/StatusBar';
@@ -24,6 +25,7 @@ export function App() {
   const dialog = useUi((s) => s.dialog);
   const sidebarOpen = useAnubis((s) => s.settings?.ui.sidebarOpen ?? true);
   const sidebarWidth = useAnubis((s) => s.settings?.ui.sidebarWidth ?? 280);
+  const noRoots = useAnubis((s) => (s.settings?.workspaceRoots.length ?? 1) === 0);
 
   useEffect(() => {
     void useAnubis.getState().load();
@@ -79,6 +81,7 @@ export function App() {
       {dialog === 'new-session' && <NewSessionDialog />}
       {dialog === 'settings' && <SettingsDialog />}
       {dialog === 'palette' && <CommandPalette />}
+      {noRoots && <FirstRunDialog />}
       <ContextMenuHost />
       <ColorPopover />
       <ConfirmDialog />

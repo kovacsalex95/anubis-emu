@@ -8,7 +8,7 @@ import type { PtyManager } from '../pty';
 import type { Store } from '../store';
 import { readAgents, type Agent } from './agents';
 import { computeStatus, STARTING_MS } from './compute';
-import { EventsTailer } from './events';
+import { eventsDirOf, EventsTailer } from './events';
 
 type Deps = {
   store: Store;
@@ -27,6 +27,8 @@ type Deps = {
   agentsActiveMs?: number;
   agentsIdleMs?: number;
   tickMs?: number;
+  /** The events log folder (tests); default: the Host's, see `eventsDirOf`. */
+  eventsDir?: string;
   readAgentsFn?: (claudePath: string) => Promise<Agent[] | null>;
   now?: () => number;
 };
@@ -35,7 +37,7 @@ type Deps = {
 const LIVE: ReadonlySet<WinStatus> = new Set(['starting', 'busy', 'idle', 'needs-you', 'unknown']);
 
 /**
- * Derives one status per window from the shells' process trees, `claude agents --json` and META's events file, and
+ * Derives one status per window from the shells' process trees, `claude agents --json` and the app's events log, and
  * keeps each window's session id following the live one (after `/clear`, or a resume that forks).
  *
  * One tick per second: tail the events file, read the shells' process subtrees, recompute. `claude agents --json`
@@ -55,7 +57,8 @@ export class StatusEngine {
   readonly events: EventsTailer;
 
   constructor(private readonly deps: Deps) {
-    this.events = new EventsTailer(() => deps.store.get().settings.metaRoot);
+    const dir = deps.eventsDir ?? eventsDirOf(host().appDirs().state);
+    this.events = new EventsTailer(() => dir);
     this.procs = deps.procs ?? host().processes;
   }
 

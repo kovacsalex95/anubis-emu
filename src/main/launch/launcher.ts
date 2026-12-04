@@ -38,7 +38,7 @@ export class Launcher {
   async launch(winId: string, raw: unknown): Promise<LaunchResult> {
     const { store, ptys } = this.deps;
     const settings = store.get().settings;
-    const v = validateSpec(raw, settings.devRoot);
+    const v = validateSpec(raw, settings.workspaceRoots);
     if (!v.ok) return v;
     const spec = v.spec;
     const win = store.get().windows.find((w) => w.id === winId);

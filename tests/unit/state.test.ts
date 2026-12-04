@@ -112,10 +112,10 @@ describe('Store writes', () => {
     expect(JSON.parse(readFileSync(file, 'utf8')).handledLaunchFiles).toEqual(['/new']);
     expect(readdirSync(dir)).toEqual(['state.json']);
   });
-  it('uses the defaults it is given for a fresh state', () => {
+  it('a fresh state has no work folder and no META folder', () => {
     const dir = mkdtempSync(join(tmpdir(), 'anubis-store-'));
-    const store = new Store(join(dir, 'state.json'), { defaults: { devRoot: '/x/dev', metaRoot: '/x/meta' } });
-    expect(store.get().settings).toMatchObject({ devRoot: '/x/dev', metaRoot: '/x/meta' });
+    const store = new Store(join(dir, 'state.json'));
+    expect(store.get().settings).toMatchObject({ workspaceRoots: [], metaRoot: '' });
   });
 });
 

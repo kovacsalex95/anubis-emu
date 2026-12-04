@@ -5,12 +5,13 @@ import { z } from 'zod';
 import { IdSchema } from '../../shared/ids';
 import { KeySchema } from '../../shared/meta';
 import { posixAbsPath } from '../../shared/paths';
-import { LayoutSaveSchema, SettingsPatchSchema, WindowCreateSchema, type Settings } from '../../shared/state';
+import { LayoutSaveSchema, MetaRootSchema, SettingsPatchSchema, WindowCreateSchema, WorkspaceRootsSchema, type Settings } from '../../shared/state';
 import type { FolderProblems } from '../../shared/api';
 import type { Services } from '../app/services';
 import { IpcRefused, type makeHandle } from '../ipc';
 import { registerJiraIpc } from '../jira/ipc';
-import { listRepos } from '../repos';
+import { registerHookIpc } from '../hook/ipc';
+import { listRepos } from '../roots';
 import { isSafeExternalUrl } from '../security';
 import { registerSessionsIpc } from '../sessions/ipc';
 import { closeWindow, createWindow, mergeLayout, publicState } from '../stateMerge';
@@ -72,14 +73,15 @@ export function registerIpc(handle: Handle, s: Services, quitting: () => boolean
   });
 
   handle('launch', [IdSchema, z.unknown()], (winId, spec) => s.launcher.launch(winId, spec));
-  handle('repos:list', [], () => listRepos(store.get().settings.devRoot));
+  handle('repos:list', [], () => listRepos(store.get().settings.workspaceRoots));
   handle('dialog:pickPromptFile', [], async () => {
     const win = page.window;
     if (!win) return null;
-    const metaProjects = posix.join(store.get().settings.metaRoot, 'projects');
+    const metaRoot = store.get().settings.metaRoot;
+    const metaProjects = metaRoot ? posix.join(metaRoot, 'projects') : '';
     const res = await dialog.showOpenDialog(win, {
       title: 'Prompt file',
-      defaultPath: host.toHostPath(isDirectory(metaProjects) ? metaProjects : host.home),
+      defaultPath: host.toHostPath(metaProjects && isDirectory(metaProjects) ? metaProjects : host.home),
       properties: ['openFile', 'dontAddToRecent'],
       filters: [{ name: 'Markdown and text', extensions: ['md', 'txt'] }, { name: 'All files', extensions: ['*'] }],
     });
@@ -98,10 +100,14 @@ export function registerIpc(handle: Handle, s: Services, quitting: () => boolean
     const picked = res.canceled ? null : res.filePaths[0];
     return picked ? host.fromHostPath(picked) : null;
   });
-  handle('settings:checkFolders', [z.object({ devRoot: posixAbsPath().optional(), metaRoot: posixAbsPath().optional() }).strict()], (f) => {
+  handle('settings:checkFolders', [z.object({ workspaceRoots: WorkspaceRootsSchema.optional(), metaRoot: MetaRootSchema.optional() }).strict()], (f) => {
     const out: FolderProblems = {};
-    if (f.devRoot !== undefined && !isDirectory(f.devRoot)) out.devRoot = { error: 'This folder does not exist.' };
-    if (f.metaRoot !== undefined) {
+    if (f.workspaceRoots !== undefined) {
+      const missing = f.workspaceRoots.filter((r) => !isDirectory(r));
+      if (f.workspaceRoots.length === 0) out.workspaceRoots = { error: 'Keep at least one work folder.' };
+      else if (missing.length > 0) out.workspaceRoots = { error: `This folder does not exist: ${missing[0]}` };
+    }
+    if (f.metaRoot) {
       if (!isDirectory(f.metaRoot)) out.metaRoot = { warning: 'This folder does not exist: the Projects view stays empty until it does.' };
       else if (!hfs.exists(posix.join(f.metaRoot, 'scripts', 'snapshot.py'))) out.metaRoot = { warning: 'No scripts/snapshot.py here: is this the META repository?' };
     }
@@ -113,7 +119,7 @@ export function registerIpc(handle: Handle, s: Services, quitting: () => boolean
     const next = store.update((st) => ({ ...st, settings: { ...st.settings, ...patch } }));
     const a = before;
     const b = next.settings;
-    if (a.metaRoot !== b.metaRoot || a.devRoot !== b.devRoot || a.defaultPermissionMode !== b.defaultPermissionMode) {
+    if (a.metaRoot !== b.metaRoot || a.workspaceRoots.join('\0') !== b.workspaceRoots.join('\0') || a.defaultPermissionMode !== b.defaultPermissionMode) {
       s.meta.invalidate();
       void s.readyJobs.rescan();
     }
@@ -138,4 +144,5 @@ export function registerIpc(handle: Handle, s: Services, quitting: () => boolean
   });
   registerSessionsIpc(handle, s);
   registerViewsIpc(handle, s);
+  registerHookIpc(handle, host);
 }

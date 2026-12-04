@@ -78,7 +78,8 @@ export type MetaProject = {
 };
 export type MetaView =
   | { ok: true; generatedAt: string | null; fetchedAt: number; projects: MetaProject[]; errors: string[] }
-  | { ok: false; error: string; fetchedAt: number };
+  /** `notConfigured`: no META folder is set; the UI then says nothing about META. */
+  | { ok: false; error: string; fetchedAt: number; notConfigured?: boolean };
 
 /**
  * `<prompt>.launch.json` (written by META's `/start` once the user runs the META changes prompt).

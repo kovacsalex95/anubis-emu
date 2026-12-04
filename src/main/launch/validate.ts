@@ -1,8 +1,8 @@
 import { posix } from 'node:path';
 import { hfs } from '../host/fs';
-import { isWithin } from '../fsutil';
 import { LaunchSpecSchema, type LaunchSpec } from '../../shared/launch';
 import { CONTROL_RE } from './quote';
+import { rootOf } from '../roots';
 
 export type Validated = { ok: true; spec: LaunchSpec } | { ok: false; error: string };
 
@@ -11,11 +11,11 @@ export const MAX_PROMPT_BYTES = 120 * 1024;
 
 
 /**
- * Cwd is an existing directory under devRoot; promptPath an existing, readable, regular
+ * Cwd is an existing directory under one of the work folders; promptPath an existing, readable, regular
  * file; the rest match their patterns. Paths are resolved (symlinks too) before the checks.
  * Errors are short and never echo the input.
  */
-export function validateSpec(raw: unknown, devRoot: string): Validated {
+export function validateSpec(raw: unknown, roots: readonly string[]): Validated {
   const parsed = LaunchSpecSchema.safeParse(raw);
   if (!parsed.success) {
     const field = parsed.error.issues[0]?.path[0];
@@ -23,11 +23,10 @@ export function validateSpec(raw: unknown, devRoot: string): Validated {
   }
   const spec = { ...parsed.data };
   if (CONTROL_RE.test(spec.cwd)) return { ok: false, error: 'the directory name has control characters' };
-  const root = hfs.real(devRoot);
+  if (roots.length === 0) return { ok: false, error: 'no work folder is set (Settings → General)' };
   const cwd = hfs.real(spec.cwd);
-  if (!root) return { ok: false, error: 'the dev root does not exist' };
   if (!cwd || !hfs.isDir(cwd)) return { ok: false, error: 'the directory does not exist' };
-  if (!isWithin(cwd, root, { allowEqual: true })) return { ok: false, error: 'the directory is not under the dev root' };
+  if (!rootOf(cwd, roots)) return { ok: false, error: 'the directory is not under a work folder' };
   if (CONTROL_RE.test(cwd)) return { ok: false, error: 'the directory name has control characters' };
   spec.cwd = cwd;
 

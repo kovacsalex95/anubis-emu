@@ -4,12 +4,11 @@ import { homedir, userInfo } from 'node:os';
 import { basename, delimiter, posix } from 'node:path';
 import * as nodePty from 'node-pty';
 import type { IPty } from 'node-pty';
-import type { RootDefaults } from '../../shared/state';
 import { sanitizeEnv } from '../env';
 import { realOrNull } from '../fsutil';
 import { log } from '../log';
 import { LinuxProcSource, PsProcSource, readStat, type ProcessSource } from '../proc';
-import type { ExecOptions, Host } from './types';
+import { macAppDirs, xdgAppDirs, type AppDirs, type ExecOptions, type Host } from './types';
 
 const PATH_MARK = '__ANUBIS_PATH__';
 
@@ -83,8 +82,8 @@ export class PosixHost implements Host {
     }
   }
 
-  roots(): RootDefaults {
-    return { devRoot: posix.join(this.home, 'dev'), metaRoot: posix.join(this.home, 'dev', 'orchestrator') };
+  appDirs(): AppDirs {
+    return this.kind === 'darwin' ? macAppDirs(this.home) : xdgAppDirs(this.home, process.env);
   }
 
   spawnShell(o: { winId: string; cwd: string; cols: number; rows: number }): { pty: IPty; shell: string } {

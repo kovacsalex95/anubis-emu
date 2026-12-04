@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createHost } from '../../src/main/host';
 import { mergePath, parseLoginPath, PosixHost, resolveShell } from '../../src/main/host/posix';
+import { macAppDirs, xdgAppDirs } from '../../src/main/host/types';
 import { hostToWslPath, parseInfo, parseWslSnapshot, wslEnv, wslToHostPath, WslHost } from '../../src/main/host/wsl';
 import { parsePs } from '../../src/main/proc';
 import { posixBasename, shortenHome } from '../../src/shared/paths';
@@ -33,6 +34,7 @@ describe('WSL facts and process snapshot', () => {
   it('reads the distro, home and login shell', () => {
     expect(parseInfo('Ubuntu\r\n/home/a\r\n/usr/bin/zsh\r\n')).toEqual({ distro: 'Ubuntu', home: '/home/a', shell: '/usr/bin/zsh' });
     expect(parseInfo('Ubuntu\n/home/a\n\n')).toEqual({ distro: 'Ubuntu', home: '/home/a', shell: '/bin/bash' });
+    expect(parseInfo('Ubuntu\n/home/a\n/bin/sh\n/x/data\nrelative\n')).toEqual({ distro: 'Ubuntu', home: '/home/a', shell: '/bin/sh', xdgData: '/x/data' });
     expect(parseInfo('\n\n')).toBeNull();
     expect(parseInfo('bad name!\n/home/a\n/bin/sh\n')).toBeNull();
   });
@@ -74,7 +76,7 @@ describe('WslHost with a fake wsl.exe', () => {
     const h = new WslHost({ run: f.run });
     await h.init();
     expect(h.home).toBe('/home/a');
-    expect(h.roots()).toEqual({ devRoot: '/home/a/dev', metaRoot: '/home/a/dev/orchestrator' });
+    expect(h.appDirs()).toEqual({ data: '/home/a/.local/share/anubis-emu', state: '/home/a/.local/state/anubis-emu' });
     expect(await h.findClaude()).toBe('/home/a/.local/bin/claude');
     await h.exec('python3', ['scripts/snapshot.py', '--json'], { cwd: '/home/a/dev/orchestrator' }).catch(() => {});
     expect(f.calls.at(-1)).toEqual(['-d', 'Ubuntu', '--cd', '/home/a/dev/orchestrator', '-e', '/bin/zsh', '-lc', 'exec "$0" "$@"', 'python3', 'scripts/snapshot.py', '--json']);
@@ -82,6 +84,12 @@ describe('WslHost with a fake wsl.exe', () => {
   });
   it('init fails with a clear message without WSL', async () => {
     await expect(new WslHost({ run: fake({}).run }).init()).rejects.toThrow(/WSL is not available/);
+  });
+  it("the app's folders follow the distro's XDG variables", async () => {
+    const f = fake({ WSL_DISTRO_NAME: 'Ubuntu\n/home/a\n/bin/bash\n/data/x\n/state/y\n' });
+    const h = new WslHost({ run: f.run });
+    await h.init();
+    expect(h.appDirs()).toEqual({ data: '/data/x/anubis-emu', state: '/state/y/anubis-emu' });
   });
   it('a configured distro is used from the start', async () => {
     const f = fake({ WSL_DISTRO_NAME: 'Debian\n/home/b\n/bin/bash\n' });
@@ -141,5 +149,15 @@ describe('POSIX path helpers', () => {
     expect(posixBasename('/')).toBe('/');
     expect(shortenHome('/home/u/dev/x', '/home/u')).toBe('~/dev/x');
     expect(shortenHome('/home/user2/x', '/home/u')).toBe('/home/user2/x');
+  });
+});
+
+describe('app folders', () => {
+  it('Linux: XDG defaults, or absolute XDG variables', () => {
+    expect(xdgAppDirs('/home/a', {})).toEqual({ data: '/home/a/.local/share/anubis-emu', state: '/home/a/.local/state/anubis-emu' });
+    expect(xdgAppDirs('/home/a', { XDG_DATA_HOME: '/d/', XDG_STATE_HOME: 'rel' })).toEqual({ data: '/d/anubis-emu', state: '/home/a/.local/state/anubis-emu' });
+  });
+  it('macOS: Application Support', () => {
+    expect(macAppDirs('/Users/a')).toEqual({ data: '/Users/a/Library/Application Support/anubis-emu', state: '/Users/a/Library/Application Support/anubis-emu' });
   });
 });

@@ -74,9 +74,9 @@ export function findLaunchFiles(root: string, limits = { depth: MAX_DEPTH, files
 /**
  * decisions.md "Worker launch files": a worker launch file is valid only if its key is the project's, its name starts
  * with `<KEY> · `, its real prompt path is under the project's real `docs` path, and the spec passes `validateSpec`
- * (cwd under devRoot, the prompt a readable regular file). A bad file becomes a job with an error (dismiss only).
+ * (cwd under a work folder, the prompt a readable regular file). A bad file becomes a job with an error (dismiss only).
  */
-export function readWorkerJob(file: string, project: { key: string; docsReal: string; orchestratorSession: string | null }, devRoot: string, defaultMode: string): ReadyJob {
+export function readWorkerJob(file: string, project: { key: string; docsReal: string; orchestratorSession: string | null }, roots: readonly string[], defaultMode: string): ReadyJob {
   const empty: ReadyJob = {
     file,
     source: 'worker',
@@ -119,7 +119,7 @@ export function readWorkerJob(file: string, project: { key: string; docsReal: st
   if (!f.promptPath) return { ...job, error: 'no prompt path' };
   const rp = real(f.promptPath);
   if (!rp || !isWithin(rp, project.docsReal)) return { ...job, error: "the prompt is not under the project's docs folder" };
-  const v = validateSpec(specOf(job), devRoot);
+  const v = validateSpec(specOf(job), roots);
   if (!v.ok) return { ...job, error: v.error };
   return job;
 }
@@ -263,12 +263,12 @@ export class ReadyJobs {
       }
     }
     const out: ReadyJob[] = [];
-    const { devRoot, defaultPermissionMode } = st.settings;
+    const { workspaceRoots, defaultPermissionMode } = st.settings;
     for (const [file, ps] of claims) {
-      const sig = `${devRoot}\0${defaultPermissionMode}\0${ps.map((p) => `${p.key}\0${p.docsReal}\0${p.orchestratorSession ?? ''}`).join('\0')}`;
+      const sig = `${workspaceRoots.join('\0')}\0${defaultPermissionMode}\0${ps.map((p) => `${p.key}\0${p.docsReal}\0${p.orchestratorSession ?? ''}`).join('\0')}`;
       out.push(
         this.parsed.get(file, sig, () => {
-          const reads = ps.map((p) => readWorkerJob(file, p, devRoot, defaultPermissionMode));
+          const reads = ps.map((p) => readWorkerJob(file, p, workspaceRoots, defaultPermissionMode));
           return reads.find((j) => !j.error?.startsWith('the key is not')) ?? reads[0]!;
         }),
       );

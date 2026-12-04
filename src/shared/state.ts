@@ -40,7 +40,7 @@ export const ClaudeInfoSchema = z
     /** A claude process was seen for this session (so Resume makes sense). */
     seen: z.boolean().optional(),
     /**
-     * A turn ran in this session (agents said `busy`, or META's hook wrote a `Stop` for it). Claude Code keeps
+     * A turn ran in this session (agents said `busy`, or the app's hook wrote a `Stop` for it). Claude Code keeps
      * no conversation for a session that never had a turn, so Resume needs this (decisions.md "Resume needs a turn").
      */
     talked: z.boolean().optional(),
@@ -163,11 +163,41 @@ export const NotificationsPatchSchema = z.preprocess(fromBoolean, z.object({ nee
 /** Windows: the WSL distro the shells run in; empty = WSL's default. Takes effect at the next start. */
 export const WslDistroSchema = z.string().regex(/^(?:[A-Za-z0-9._-]{1,64})?$/);
 
+export const MAX_ROOTS = 10;
+/** The work folders: repos and launches must be under one of them. Empty = not set yet (first run). */
+export const WorkspaceRootsSchema = z.array(posixAbsPath()).max(MAX_ROOTS);
+/** META's folder, or '' when there is none (no META folder by default). */
+export const MetaRootSchema = z.union([z.literal(''), posixAbsPath()]);
+
+/**
+ * Settings from an older state.json: a single `devRoot` becomes `workspaceRoots: [devRoot]`. Bad entries are dropped
+ * (not the whole file), trailing slashes and duplicates removed, order kept.
+ */
+export function migrateSettings(raw: unknown): unknown {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
+  const o = { ...(raw as Record<string, unknown>) };
+  let roots: unknown = o.workspaceRoots;
+  if (roots === undefined && typeof o.devRoot === 'string') roots = [o.devRoot];
+  delete o.devRoot;
+  if (Array.isArray(roots)) {
+    const seen = new Set<string>();
+    o.workspaceRoots = roots
+      .filter((r): r is string => posixAbsPath().safeParse(r).success)
+      .map((r) => (r.length > 1 ? r.replace(/\/+$/, '') : r))
+      .filter((r) => (seen.has(r) ? false : (seen.add(r), true)))
+      .slice(0, MAX_ROOTS);
+  } else {
+    delete o.workspaceRoots;
+  }
+  if (o.metaRoot !== undefined && !MetaRootSchema.safeParse(o.metaRoot).success) delete o.metaRoot;
+  return o;
+}
+
 /** Settings the page may change with `settings:set`. Jira settings go through their own handler. */
 export const SettingsPatchSchema = z
   .object({
-    devRoot: posixAbsPath(),
-    metaRoot: posixAbsPath(),
+    workspaceRoots: WorkspaceRootsSchema.min(1),
+    metaRoot: MetaRootSchema,
     autoEnter: z.boolean(),
     defaultPermissionMode: PermissionModeSchema,
     notifications: NotificationsPatchSchema,
@@ -181,14 +211,11 @@ export const SettingsPatchSchema = z
 /** What the page sends (the input side: `notifications` may still be a boolean). */
 export type SettingsPatch = z.input<typeof SettingsPatchSchema>;
 
-/** The folders a fresh state starts with. They depend on the machine, so main supplies them (its Host knows them). */
-export type RootDefaults = { devRoot: string; metaRoot: string };
-
-export const makeSettingsSchema = (d: RootDefaults) =>
-  z
+/** A fresh state has no folder set: the first run asks for the work folders, and META stays off until it is set. */
+export const SettingsObjectSchema = z
     .object({
-      devRoot: posixAbsPath().default(d.devRoot),
-      metaRoot: posixAbsPath().default(d.metaRoot),
+      workspaceRoots: WorkspaceRootsSchema.default([]),
+      metaRoot: MetaRootSchema.default(''),
       autoEnter: z.boolean().default(false),
       defaultPermissionMode: PermissionModeSchema.default('auto'),
       notifications: z.preprocess((v) => fromBoolean(v ?? {}), NotificationsSchema).catch(() => NotificationsSchema.parse({})),
@@ -199,7 +226,8 @@ export const makeSettingsSchema = (d: RootDefaults) =>
       wslDistro: WslDistroSchema.catch('').default(''),
     })
     .strip();
-export type Settings = z.infer<ReturnType<typeof makeSettingsSchema>>;
+export const SettingsSchema = z.preprocess(migrateSettings, SettingsObjectSchema);
+export type Settings = z.infer<typeof SettingsObjectSchema>;
 
 /** What the page may send back: layout, names, colours. `claude` and `kind` are main's (merged in main). */
 export const LayoutSaveSchema = z
@@ -214,15 +242,13 @@ export const LayoutSaveSchema = z
 export type LayoutSave = z.infer<typeof LayoutSaveSchema>;
 
 /** state.json on disk. `secrets` never leaves main. */
-export const makePersistedStateSchema = (d: RootDefaults) => {
-  const settings = makeSettingsSchema(d);
-  return z
+export const PersistedStateSchema = z
     .object({
       version: z.literal(1),
       tabs: z.array(TabSchema).default([]),
       windows: z.array(WinSchema).default([]),
       activeTabId: IdSchema.nullable().default(null),
-      settings: settings.default(() => settings.parse({})),
+      settings: SettingsSchema.default(() => SettingsObjectSchema.parse({})),
       handledLaunchFiles: z.array(z.string().max(1024)).max(5000).default([]),
       secrets: z
         .object({ jiraToken: z.string().max(10_000).optional() })
@@ -230,8 +256,7 @@ export const makePersistedStateSchema = (d: RootDefaults) => {
         .default({}),
     })
     .strip();
-};
-export type PersistedState = z.infer<ReturnType<typeof makePersistedStateSchema>>;
+export type PersistedState = z.infer<typeof PersistedStateSchema>;
 
 /**
  * A new window, created by main (`windows:create`). The page picks the id (so it can prepare the pane's placement)
@@ -256,4 +281,6 @@ export type PublicState = {
   activeTabId: string | null;
   settings: Settings;
   home: string;
+  /** First run: `~/dev` when it exists and no work folder is set, else null. */
+  suggestedRoot: string | null;
 };

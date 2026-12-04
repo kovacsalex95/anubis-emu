@@ -65,7 +65,7 @@ function setup() {
   const prompt = join(prompts, '2026-12-03-orchestrator.md');
   writeFileSync(prompt, 'do the thing\n');
   const store = new Store(join(dir, 'state.json'));
-  store.update((s) => ({ ...s, settings: { ...s.settings, devRoot, metaRoot } }));
+  store.update((s) => ({ ...s, settings: { ...s.settings, workspaceRoots: [devRoot], metaRoot } }));
   const launched: { winId: string; spec: unknown }[] = [];
   const typed: string[] = [];
   const statuses: Record<string, WinStatus> = {};
@@ -114,7 +114,7 @@ describe('launch cards', () => {
       ['b.launch.json', { ...t.good, permissionMode: 'bypassPermissions' }, /invalid permissionMode/],
       ['c.launch.json', { ...t.good, key: 'PROJ-8' }, /folder/],
       ['d.launch.json', { ...t.good, promptPath: outside }, /projects folder/],
-      ['e.launch.json', { ...t.good, cwd: '/etc' }, /dev root/],
+      ['e.launch.json', { ...t.good, cwd: '/etc' }, /work folder/],
       ['f.launch.json', { ...t.good, name: "x'; rm -rf ~" }, /invalid name/],
       ['g.launch.json', { ...t.good, version: 2 }, /invalid version/],
     ];

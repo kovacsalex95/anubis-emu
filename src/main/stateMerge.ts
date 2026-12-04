@@ -1,3 +1,4 @@
+import { suggestedRoot } from './roots';
 import type { LayoutSave, PersistedState, PublicState, Win, WindowCreate } from '../shared/state';
 
 /**
@@ -82,7 +83,7 @@ export function closeWindow(current: PersistedState, winId: string): PersistedSt
 }
 
 export function publicState(s: PersistedState, home: string): PublicState {
-  return { tabs: s.tabs, windows: s.windows, activeTabId: s.activeTabId, settings: s.settings, home };
+  return { tabs: s.tabs, windows: s.windows, activeTabId: s.activeTabId, settings: s.settings, home, suggestedRoot: suggestedRoot(home, s.settings.workspaceRoots) };
 }
 
 /**

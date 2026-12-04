@@ -60,47 +60,47 @@ describe('validateSpec', () => {
   symlinkSync(outside, join(root, 'escape'));
 
   it('accepts a normal spec and resolves paths', () => {
-    const v = validateSpec({ cwd: repo, name: 'PROJ-123 · orch', promptPath: prompt, permissionMode: 'auto' }, root);
+    const v = validateSpec({ cwd: repo, name: 'PROJ-123 · orch', promptPath: prompt, permissionMode: 'auto' }, [root]);
     expect(v).toEqual({ ok: true, spec: { cwd: repo, name: 'PROJ-123 · orch', promptPath: prompt, permissionMode: 'auto' } });
   });
   it('accepts unicode names', () => {
-    expect(validateSpec({ cwd: repo, name: 'Łódź Façade 2.0' }, root).ok).toBe(true);
+    expect(validateSpec({ cwd: repo, name: 'Łódź Façade 2.0' }, [root]).ok).toBe(true);
   });
   it.each(["it's", 'say "hi"', '$HOME', '`id`', 'a\nb', 'semi;colon', 'slash/name', '', 'x'.repeat(61), 'a\tb'])(
     'refuses the name %j',
     (name) => {
-      expect(validateSpec({ cwd: repo, name }, root)).toEqual({ ok: false, error: 'invalid name' });
+      expect(validateSpec({ cwd: repo, name }, [root])).toEqual({ ok: false, error: 'invalid name' });
     },
   );
   it('refuses a cwd outside the dev root, including through a symlink', () => {
-    expect(validateSpec({ cwd: outside, name: 'x' }, root).ok).toBe(false);
-    expect(validateSpec({ cwd: join(root, 'escape'), name: 'x' }, root).ok).toBe(false);
-    expect(validateSpec({ cwd: join(root, '..'), name: 'x' }, root).ok).toBe(false);
+    expect(validateSpec({ cwd: outside, name: 'x' }, [root]).ok).toBe(false);
+    expect(validateSpec({ cwd: join(root, 'escape'), name: 'x' }, [root]).ok).toBe(false);
+    expect(validateSpec({ cwd: join(root, '..'), name: 'x' }, [root]).ok).toBe(false);
   });
   it('refuses a missing cwd, a relative cwd, and a cwd with a newline', () => {
-    expect(validateSpec({ cwd: join(root, 'nope'), name: 'x' }, root).ok).toBe(false);
-    expect(validateSpec({ cwd: 'repo', name: 'x' }, root).ok).toBe(false);
-    expect(validateSpec({ cwd: `${repo}\n`, name: 'x' }, root).ok).toBe(false);
+    expect(validateSpec({ cwd: join(root, 'nope'), name: 'x' }, [root]).ok).toBe(false);
+    expect(validateSpec({ cwd: 'repo', name: 'x' }, [root]).ok).toBe(false);
+    expect(validateSpec({ cwd: `${repo}\n`, name: 'x' }, [root]).ok).toBe(false);
   });
   it('refuses prompt paths that are missing, relative, a directory, empty, or hold a newline', () => {
     writeFileSync(join(root, 'empty.md'), '');
     for (const promptPath of [join(root, 'missing.md'), 'prompt.md', odd, join(root, 'empty.md'), `${prompt}\nrm -rf ~`]) {
-      expect(validateSpec({ cwd: repo, name: 'x', promptPath }, root).ok).toBe(false);
+      expect(validateSpec({ cwd: repo, name: 'x', promptPath }, [root]).ok).toBe(false);
     }
   });
   it('refuses bypassPermissions, unknown modes, bad worktrees and bad resume ids', () => {
-    expect(validateSpec({ cwd: repo, name: 'x', permissionMode: 'bypassPermissions' }, root).ok).toBe(false);
-    expect(validateSpec({ cwd: repo, name: 'x', permissionMode: 'dontAsk' }, root).ok).toBe(false);
-    expect(validateSpec({ cwd: repo, name: 'x', worktree: 'Bad Name' }, root).ok).toBe(false);
-    expect(validateSpec({ cwd: repo, name: 'x', worktree: '-rf' }, root).ok).toBe(false);
-    expect(validateSpec({ cwd: repo, name: 'x', resume: 'not-a-uuid; ls' }, root).ok).toBe(false);
+    expect(validateSpec({ cwd: repo, name: 'x', permissionMode: 'bypassPermissions' }, [root]).ok).toBe(false);
+    expect(validateSpec({ cwd: repo, name: 'x', permissionMode: 'dontAsk' }, [root]).ok).toBe(false);
+    expect(validateSpec({ cwd: repo, name: 'x', worktree: 'Bad Name' }, [root]).ok).toBe(false);
+    expect(validateSpec({ cwd: repo, name: 'x', worktree: '-rf' }, [root]).ok).toBe(false);
+    expect(validateSpec({ cwd: repo, name: 'x', resume: 'not-a-uuid; ls' }, [root]).ok).toBe(false);
   });
   it('drops unknown fields (no smuggled flags)', () => {
-    const v = validateSpec({ cwd: repo, name: 'x', extra: '--dangerously-skip-permissions' }, root);
+    const v = validateSpec({ cwd: repo, name: 'x', extra: '--dangerously-skip-permissions' }, [root]);
     expect(v.ok && 'extra' in v.spec).toBe(false);
   });
   it('never echoes the input in an error', () => {
-    const v = validateSpec({ cwd: repo, name: 'secret-ish $(x)' }, root);
+    const v = validateSpec({ cwd: repo, name: 'secret-ish $(x)' }, [root]);
     expect(v.ok).toBe(false);
     expect(JSON.stringify(v)).not.toContain('secret-ish');
   });

@@ -10,7 +10,7 @@ export type DialogKind = 'new-session' | 'settings' | 'palette';
 /** A right-click menu: where, and what it offers. */
 export type ContextMenu = { label: string; x: number; y: number; items: MenuItem[] };
 
-export type SettingsSection = 'general' | 'terminal' | 'jira';
+export type SettingsSection = 'general' | 'terminal' | 'integrations' | 'jira';
 
 type Ui = {
   dialog: DialogKind | null;

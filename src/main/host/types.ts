@@ -1,8 +1,27 @@
 import type { IPty } from 'node-pty';
-import type { RootDefaults } from '../../shared/state';
 import type { ProcessSource } from '../proc';
 
 export type HostKind = 'linux' | 'darwin' | 'wsl';
+
+/** The app's folders in the shell's world. */
+export type AppDirs = { data: string; state: string };
+
+/** The folder name under the platform's data and state folders. */
+export const APP_DIR_NAME = 'anubis-emu';
+
+/** XDG base directories (Linux, and Linux inside WSL): an absolute `$XDG_*_HOME` wins, else the spec's default. */
+export function xdgAppDirs(home: string, env: { XDG_DATA_HOME?: string | undefined; XDG_STATE_HOME?: string | undefined }): AppDirs {
+  const abs = (v: string | undefined) => (v && v.startsWith('/') ? v.replace(/\/+$/, '') || '/' : null);
+  const data = abs(env.XDG_DATA_HOME) ?? `${home === '/' ? '' : home}/.local/share`;
+  const state = abs(env.XDG_STATE_HOME) ?? `${home === '/' ? '' : home}/.local/state`;
+  return { data: `${data}/${APP_DIR_NAME}`, state: `${state}/${APP_DIR_NAME}` };
+}
+
+/** macOS: both under `~/Library/Application Support/anubis-emu`. */
+export function macAppDirs(home: string): AppDirs {
+  const d = `${home === '/' ? '' : home}/Library/Application Support/${APP_DIR_NAME}`;
+  return { data: d, state: d };
+}
 
 export type ExecOptions = { cwd?: string; timeoutMs?: number; maxBuffer?: number };
 
@@ -17,8 +36,11 @@ export interface Host {
   init(): Promise<void>;
   /** The user's home in the shell's world. */
   readonly home: string;
-  /** The default dev and META folders for a fresh state. */
-  roots(): RootDefaults;
+  /**
+   * The app's own folders in the shell's world (shell paths): `data` holds the Claude Code hook handler, `state` the
+   * events log it writes. Linux and WSL: XDG (`~/.local/share`, `~/.local/state` unless set); macOS: Application Support.
+   */
+  appDirs(): AppDirs;
   /** Starts a login shell in `cwd` (a shell path that exists). `shell`: the shell's path in its world. */
   spawnShell(o: { winId: string; cwd: string; cols: number; rows: number }): { pty: IPty; shell: string };
   /** The shell's process id in the shell's world (WSL: the Linux pid, found from the window's marker). */

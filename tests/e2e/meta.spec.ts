@@ -43,7 +43,7 @@ test('a launch.json fixture gives a card that launches correctly; a wrong META p
 
   const { app, page } = await launch(join(dir, 'userData'));
   await expect(page.getByTestId('win-tab')).toHaveCount(1);
-  await page.evaluate(([d, m]) => window.anubis.settings.set({ devRoot: d!, metaRoot: m! }), [devRoot, meta]);
+  await page.evaluate(([d, m]) => window.anubis.settings.set({ workspaceRoots: [d!], metaRoot: m! }), [devRoot, meta]);
   await page.reload();
   await page.getByTestId('view-projects').click();
   await expect(page.getByTestId('meta-project')).toHaveCount(1);

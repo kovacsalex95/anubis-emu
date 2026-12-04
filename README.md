@@ -65,8 +65,13 @@ behind the less obvious rules are in [.claude/docs/](.claude/docs/README.md).
   cannot merge into the command. It only types into a shell sitting at its prompt (a background job is fine).
 - **The default permission mode is `auto`**, not Claude Code's `default`. New session offers default / acceptEdits /
   auto / plan; bypass modes can never be chosen. Change the default in Settings.
-- **Folders.** Repos are looked up under the dev root (default `~/dev`) and META under the META root (default
-  `~/dev/orchestrator`). Both are set in Settings → General.
+- **Work folders.** The first start asks which folders hold your git repositories (it proposes `~/dev` when that
+  exists). New session lists the repositories one level under each of them, and every launch, launch file and
+  project folder must be under one. Change the list in Settings → General. META is off until its folder is set there.
+- **Status needs the app's hook.** Settings → Integrations installs a small Claude Code hook (Python 3) into
+  `~/.claude/settings.json` where Claude Code runs (inside WSL on Windows). It shows the exact change first, keeps a
+  backup, leaves your other hooks alone, and can remove itself. The hook appends one line per session event to the
+  app's events log; without it, windows show busy and idle only.
 - **Quitting ends the shells.** If a session is busy or waiting for you, quitting asks first. After the next start a
   banner offers to resume every Claude session that was running (each window also offers **Resume**); nothing resumes on
   its own.
@@ -103,13 +108,21 @@ shell's (Ctrl+B for tmux, readline and Claude Code); on macOS they use Cmd.
 
 Deleting that folder resets the app (layout, settings and the stored token).
 
+The Claude Code hook lives where Claude Code runs (on Windows: inside the WSL distro):
+
+| What | Linux, WSL | macOS |
+|---|---|---|
+| The hook handler (`anubis-events.py`) | `$XDG_DATA_HOME/anubis-emu/hooks/` (default `~/.local/share/…`) | `~/Library/Application Support/anubis-emu/hooks/` |
+| The events log (`events-YYYY-MM.jsonl`) | `$XDG_STATE_HOME/anubis-emu/events/` (default `~/.local/state/…`) | `~/Library/Application Support/anubis-emu/events/` |
+| The hook entries, and a backup of the file before the change | `~/.claude/settings.json`, `settings.json.anubis-bak` | same |
+
 ## Security model
 
 - The page is our own bundled file under a strict CSP (no remote content, no inline scripts); Electron's sandbox,
   context isolation and fuses are on; navigation and new windows are blocked; every IPC call checks its sender and
   validates its arguments.
 - A terminal must accept any keystroke (`pty:input`), so the real boundary is that the page cannot be taken over. The
-  launch validation (folders under the dev root, prompt files by path, no control characters, whitelisted META
+  launch validation (folders under a work folder, prompt files by path, no control characters, whitelisted META
   commands) protects against bad **external** input: launch files written by agents, META's snapshot, Jira text.
 - Text from META, Jira and launch files is only ever rendered as text.
 

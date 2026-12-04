@@ -56,7 +56,7 @@ export type ServicesOptions = {
 
 export async function createServices(o: ServicesOptions): Promise<Services> {
   const { page, host } = o;
-  const store = new Store(join(o.userData, 'state.json'), { defaults: host.roots() });
+  const store = new Store(join(o.userData, 'state.json'));
   const ptys = new PtyManager(() => host);
   const claudePath = await host.findClaude();
   if (!claudePath) log('warn', 'claude not found');

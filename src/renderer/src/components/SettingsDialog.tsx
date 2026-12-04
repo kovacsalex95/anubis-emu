@@ -6,20 +6,25 @@ import { PLATFORM } from '../platform';
 import { useAnubis } from '../store';
 import { useUi, type SettingsSection } from '../ui';
 import { JiraSettings } from './JiraSettings';
+import { HookSettings } from './settings/HookSettings';
+import { RootsEditor } from './settings/RootsEditor';
 import { Modal } from './ui';
 
 type Section = SettingsSection;
-type General = Pick<Settings, 'devRoot' | 'metaRoot' | 'autoEnter' | 'defaultPermissionMode' | 'notifications' | 'wslDistro'>;
+type General = Pick<Settings, 'workspaceRoots' | 'metaRoot' | 'autoEnter' | 'defaultPermissionMode' | 'notifications' | 'wslDistro'>;
 
 function generalOf(s: Settings): General {
-  return { devRoot: s.devRoot, metaRoot: s.metaRoot, autoEnter: s.autoEnter, defaultPermissionMode: s.defaultPermissionMode, notifications: s.notifications, wslDistro: s.wslDistro };
+  return { workspaceRoots: s.workspaceRoots, metaRoot: s.metaRoot, autoEnter: s.autoEnter, defaultPermissionMode: s.defaultPermissionMode, notifications: s.notifications, wslDistro: s.wslDistro };
 }
+
+const SECTION_LABEL: Record<Section, string> = { general: 'General', terminal: 'Terminal', integrations: 'Integrations', jira: 'Jira' };
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
- * Settings in three sections. General and Terminal keep a draft and save with their own Save (Enter works too);
- * closing with unsaved changes asks first. Jira saves itself (its token goes to main once and is never shown).
+ * Settings in four sections. General and Terminal keep a draft and save with their own Save (Enter works too);
+ * closing with unsaved changes asks first. Integrations and Jira save themselves (the hook after its diff is confirmed; the Jira token goes to main once and is
+ * never shown).
  */
 export function SettingsDialog() {
   const settings = useAnubis((s) => s.settings);
@@ -51,26 +56,27 @@ export function SettingsDialog() {
     setMsg('');
     try {
       if (section === 'general') {
-        const found = await window.anubis.settings.checkFolders({ devRoot: general.devRoot, metaRoot: general.metaRoot });
+        const next = { ...general, metaRoot: general.metaRoot.trim() };
+        const found = await window.anubis.settings.checkFolders({ workspaceRoots: next.workspaceRoots, metaRoot: next.metaRoot });
         setProblems(found);
-        if (found.devRoot?.error || found.metaRoot?.error) return;
-        useAnubis.getState().setSettings(await window.anubis.settings.set(general));
-        if (found.devRoot?.warning || found.metaRoot?.warning) return setMsg('Saved.');
+        if (found.workspaceRoots?.error || found.metaRoot?.error) return;
+        useAnubis.getState().setSettings(await window.anubis.settings.set(next));
+        if (found.workspaceRoots?.warning || found.metaRoot?.warning) return setMsg('Saved.');
       } else if (section === 'terminal') {
         useAnubis.getState().setTerminal(terminal);
       }
       close();
     } catch {
-      setError('Not saved: a value is not valid (folders must be absolute paths).');
+      setError('Not saved: a value is not valid (folders must be absolute paths; META folder: absolute, or empty for none).');
     }
   };
 
-  const browse = (field: 'devRoot' | 'metaRoot') =>
-    void window.anubis.dialog.pickFolder(general[field]).then((p) => {
-      if (p) g({ [field]: p });
+  const browseMeta = () =>
+    void window.anubis.dialog.pickFolder(general.metaRoot || general.workspaceRoots[0]).then((p) => {
+      if (p) g({ metaRoot: p });
     });
 
-  const problem = (field: 'devRoot' | 'metaRoot') => {
+  const problem = (field: 'workspaceRoots' | 'metaRoot') => {
     const p = problems[field];
     if (!p) return null;
     return <small className={p.error ? 'error' : 'warn'} data-testid={`set-${field}-problem`}>{p.error ?? p.warning}</small>;
@@ -89,7 +95,7 @@ export function SettingsDialog() {
           <button type="button" className="btn" onClick={requestClose} data-testid="settings-close">
             Close
           </button>
-          {section !== 'jira' && (
+          {section !== 'jira' && section !== 'integrations' && (
             <button type="submit" className="btn primary" data-testid="settings-save">
               Save
             </button>
@@ -98,30 +104,24 @@ export function SettingsDialog() {
       }
     >
       <div className="seg" role="tablist" aria-label="Settings sections">
-        {(['general', 'terminal', 'jira'] as const).map((s) => (
+        {(['general', 'terminal', 'integrations', 'jira'] as const).map((s) => (
           <button key={s} type="button" role="tab" aria-selected={section === s} className={section === s ? 'seg-btn on' : 'seg-btn'} onClick={() => setSection(s)} data-testid={`settings-${s}`}>
-            {s === 'general' ? 'General' : s === 'terminal' ? 'Terminal' : 'Jira'}
+            {SECTION_LABEL[s]}
           </button>
         ))}
       </div>
 
       {section === 'general' && (
         <>
+          <h4>Work folders</h4>
+          <p className="hint">Repositories (one level down) and launch folders must be under one of these.</p>
+          <RootsEditor roots={general.workspaceRoots} onChange={(workspaceRoots) => g({ workspaceRoots })} />
+          {problem('workspaceRoots')}
           <label>
-            Dev root (repositories and launch folders)
+            META folder (optional)
             <div className="f-row">
-              <input value={general.devRoot} onChange={(e) => g({ devRoot: e.target.value })} data-testid="set-devroot" />
-              <button type="button" className="btn" onClick={() => browse('devRoot')}>
-                Browse…
-              </button>
-            </div>
-            {problem('devRoot')}
-          </label>
-          <label>
-            META repository
-            <div className="f-row">
-              <input value={general.metaRoot} onChange={(e) => g({ metaRoot: e.target.value })} data-testid="set-metaroot" />
-              <button type="button" className="btn" onClick={() => browse('metaRoot')}>
+              <input value={general.metaRoot} placeholder="none" onChange={(e) => g({ metaRoot: e.target.value })} data-testid="set-metaroot" />
+              <button type="button" className="btn" onClick={browseMeta}>
                 Browse…
               </button>
             </div>
@@ -195,6 +195,7 @@ export function SettingsDialog() {
         </>
       )}
 
+      {section === 'integrations' && <HookSettings />}
       {section === 'jira' && <JiraSettings />}
       {error && <p className="error">{error}</p>}
     </Modal>

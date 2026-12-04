@@ -8,6 +8,7 @@ import { toPlatform } from '../shared/shortcuts';
 import { on } from './on';
 import { sessionsApi } from './sessions';
 import { viewsApi } from './views';
+import { integrationsApi } from './integrations';
 
 // Output ports stay in the preload: the page only gets a callback per window.
 const ports = new Map<string, MessagePort>();
@@ -101,6 +102,7 @@ const api: AnubisApi = {
   app: { info: () => ipcRenderer.invoke('app:info'), platform: toPlatform(process.platform) },
   sessions: sessionsApi,
   views: viewsApi,
+  integrations: integrationsApi,
 };
 
 contextBridge.exposeInMainWorld('anubis', api);

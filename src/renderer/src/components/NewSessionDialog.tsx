@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { RepoInfo } from '../../../shared/api';
+
+type Repo = RepoInfo & { root: string };
 import { keyInBranch, NAME_RE, PERMISSION_MODES, suggestSessionName, WORKTREE_RE, type PermissionMode } from '../../../shared/launch';
 import { posixBasename, shortenHome } from '../../../shared/paths';
 import { paletteFilter } from '../../../shared/palette';
@@ -10,13 +12,14 @@ import { Modal } from './ui';
 
 const NEW_TAB = '__new__';
 
-/** Builds a LaunchSpec; main validates it again (the folder must be under the dev root) and types the line. */
+/** Builds a LaunchSpec; main validates it again (the folder must be under a work folder) and types the line. */
 export function NewSessionDialog() {
   const settings = useAnubis((s) => s.settings);
   const home = useAnubis((s) => s.home);
   const tabs = useAnubis((s) => s.tabs);
   const activeTabId = useAnubis((s) => s.activeTabId);
-  const [repos, setRepos] = useState<RepoInfo[] | null>(null);
+  const [repos, setRepos] = useState<Repo[] | null>(null);
+  const [multiRoot, setMultiRoot] = useState(false);
   const [other, setOther] = useState<string | null>(null);
   const [filter, setFilter] = useState('');
   const [cwd, setCwd] = useState('');
@@ -31,10 +34,13 @@ export function NewSessionDialog() {
   const close = () => useUi.getState().openDialog(null);
 
   useEffect(() => {
-    void window.anubis.repos.list().then(setRepos);
+    void window.anubis.repos.list().then((groups) => {
+      setMultiRoot(groups.length > 1);
+      setRepos(groups.flatMap((g) => g.repos.map((r) => ({ ...r, root: g.root }))));
+    });
   }, []);
 
-  const shown = useMemo(() => paletteFilter(filter, repos ?? [], (r) => `${posixBasename(r.path)} ${r.branch ?? ''}`), [filter, repos]);
+  const shown = useMemo(() => paletteFilter(filter, repos ?? [], (r) => `${posixBasename(r.path)} ${r.branch ?? ''}${multiRoot ? ` ${posixBasename(r.root)}` : ''}`), [filter, repos, multiRoot]);
 
   /** Picks a folder; the name follows it until the user types one. */
   const choose = (path: string, branch: string | null) => {
@@ -117,11 +123,12 @@ export function NewSessionDialog() {
         >
           {repos === null && <option disabled>loading…</option>}
           {other && <option value={other}>{shortenHome(other, home)}</option>}
-          {repos?.length === 0 && !other && <option disabled>no git repositories under {settings?.devRoot}</option>}
+          {repos?.length === 0 && !other && <option disabled>no git repositories under {settings?.workspaceRoots.map((r) => shortenHome(r, home)).join(', ') || 'the work folders'}</option>}
           {shown.map((r) => (
             <option key={r.path} value={r.path}>
               {posixBasename(r.path)}
               {r.branch ? `  (${r.branch})` : ''}
+              {multiRoot ? `  · ${shortenHome(r.root, home)}` : ''}
             </option>
           ))}
         </select>
@@ -132,7 +139,7 @@ export function NewSessionDialog() {
             className="btn"
             data-testid="ns-other"
             onClick={() =>
-              void window.anubis.dialog.pickFolder(settings?.devRoot).then((p) => {
+              void window.anubis.dialog.pickFolder(settings?.workspaceRoots[0]).then((p) => {
                 if (!p) return;
                 setOther(p);
                 choose(p, null);

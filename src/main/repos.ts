@@ -1,5 +1,4 @@
 import { posix } from 'node:path';
-import type { RepoInfo } from '../shared/api';
 import { hfs } from './host/fs';
 
 /**
@@ -19,19 +18,5 @@ export function readBranch(repo: string): string | null {
     return head ? head[1]!.slice(0, 200) : null;
   } catch {
     return null;
-  }
-}
-
-/** Directories directly under devRoot that hold `.git` (shell paths), with their branch. */
-export function listRepos(devRoot: string): RepoInfo[] {
-  try {
-    return hfs
-      .entries(devRoot)
-      .filter((d) => d.isDirectory() && !d.name.startsWith('.') && hfs.exists(posix.join(devRoot, d.name, '.git')))
-      .map((d) => posix.join(devRoot, d.name))
-      .sort((a, b) => a.localeCompare(b))
-      .map((path) => ({ path, branch: readBranch(path) }));
-  } catch {
-    return [];
   }
 }

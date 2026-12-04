@@ -2,7 +2,7 @@ import { PosixHost } from './posix';
 import type { Host } from './types';
 import { WslHost } from './wsl';
 
-export type { Host, HostKind, ExecOptions } from './types';
+export type { AppDirs, Host, HostKind, ExecOptions } from './types';
 
 /** The Host for this platform. Windows runs its shells in WSL (`distro`: a configured one, else the default). */
 export function createHost(platform: NodeJS.Platform, opts: { distro?: string } = {}): Host {

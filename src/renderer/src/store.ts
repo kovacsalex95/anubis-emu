@@ -15,6 +15,8 @@ export type NewWindow = {
 type AnubisStore = {
   loaded: boolean;
   home: string;
+  /** First run: `~/dev` when it exists and no work folder is set. */
+  suggestedRoot: string | null;
   settings: Settings | null;
   tabs: Tab[];
   windows: Win[];
@@ -110,6 +112,7 @@ const TAB_COLORS: Color[] = ['blue', 'teal', 'green', 'yellow', 'orange', 'pink'
 export const useAnubis = create<AnubisStore>((set, get) => ({
   loaded: false,
   home: '/',
+  suggestedRoot: null,
   settings: null,
   tabs: [],
   windows: [],
@@ -274,6 +277,7 @@ async function loadOnce(): Promise<void> {
   set({
     loaded: true,
     home: st.home,
+    suggestedRoot: st.suggestedRoot,
     settings: st.settings,
     tabs: st.tabs,
     windows: st.windows,

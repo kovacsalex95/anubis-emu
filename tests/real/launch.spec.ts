@@ -7,7 +7,7 @@ test('real: launch `claude -n "anubis test"` in a scratch repo; Enter is pressed
   const { root, devRoot, repo, shots } = scratch();
   const { app, page } = await launch(join(root, `userData-launch-${Date.now()}`));
   await expect(page.getByTestId('win-tab').first()).toBeVisible();
-  await page.evaluate((d) => window.anubis.settings.set({ devRoot: d, autoEnter: false }), devRoot);
+  await page.evaluate((d) => window.anubis.settings.set({ workspaceRoots: [d], autoEnter: false }), devRoot);
 
   await page.getByTestId('open-new-session').click();
   await page.getByTestId('ns-repo').selectOption(repo);

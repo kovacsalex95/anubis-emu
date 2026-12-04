@@ -14,7 +14,7 @@ test('the dialog types a validated launch line, and Enter stays the user’s', a
 
   const { app, page } = await launch(join(dir, 'userData'));
   await expect(page.getByTestId('win-tab')).toHaveCount(1);
-  await page.evaluate((root) => window.anubis.settings.set({ devRoot: root }), devRoot);
+  await page.evaluate((root) => window.anubis.settings.set({ workspaceRoots: [root] }), devRoot);
   await page.reload();
   await expect(page.getByTestId('win-tab')).toHaveCount(1);
 
@@ -65,17 +65,17 @@ test('the dialog types a validated launch line, and Enter stays the user’s', a
   await app.close();
 });
 
-test('a launch outside the dev root is refused and its window removed', async () => {
+test('a launch outside the work folders is refused and its window removed', async () => {
   const dir = realpathSync(tempDir('anubis-launch2-'));
   const devRoot = join(dir, 'dev');
   mkdirSync(join(devRoot, 'r', '.git'), { recursive: true });
   const { app, page } = await launch(join(dir, 'userData'));
   await expect(page.getByTestId('win-tab')).toHaveCount(1);
-  await page.evaluate((root) => window.anubis.settings.set({ devRoot: root }), devRoot);
+  await page.evaluate((root) => window.anubis.settings.set({ workspaceRoots: [root] }), devRoot);
   const res = await page.evaluate(async (outside) => {
     const st = await window.anubis.state.get();
     return window.anubis.launch(st.windows[0]!.id, { cwd: outside, name: 'x' });
   }, dir);
-  expect(res).toEqual({ ok: false, error: 'the directory is not under the dev root' });
+  expect(res).toEqual({ ok: false, error: 'the directory is not under a work folder' });
   await app.close();
 });

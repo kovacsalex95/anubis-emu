@@ -15,6 +15,10 @@ asarUnpack:
 afterPack: build/afterPack.cjs
 npmRebuild: false
 icon: build/icon.png
+# The Claude Code hook handler ships beside the asar; Settings → Integrations copies it into the app's data folder.
+extraResources:
+  - from: resources
+    to: resources
 
 linux:
   target: [dir, rpm, deb]

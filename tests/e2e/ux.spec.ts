@@ -15,9 +15,10 @@ test('dialogs close with Escape and give the focus back; Settings checks folders
   await expect(page.getByTestId('open-new-session')).toBeFocused();
 
   await page.getByTestId('open-settings').click();
-  await page.getByTestId('set-devroot').fill(join(dir, 'no-such-folder'));
+  await page.getByTestId('root-input').fill(join(dir, 'no-such-folder'));
+  await page.getByTestId('root-add').click();
   await page.getByTestId('settings-save').click();
-  await expect(page.getByTestId('set-devRoot-problem')).toHaveText('This folder does not exist.');
+  await expect(page.getByTestId('set-workspaceRoots-problem')).toHaveText(`This folder does not exist: ${join(dir, 'no-such-folder')}`);
   await page.keyboard.press('Escape'); // unsaved: asks
   await expect(page.getByTestId('confirm')).toContainText('Discard changes?');
   await page.getByTestId('confirm').getByRole('button', { name: 'Discard' }).click();

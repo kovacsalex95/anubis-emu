@@ -23,7 +23,7 @@ test('real: busy → idle → needs-you → /clear follow → exited, with a not
   const userData = join(root, `userData-status-${Date.now()}`);
   const { app, page } = await launch(userData);
   await expect(page.getByTestId('win-tab').first()).toBeVisible();
-  await page.evaluate((d) => window.anubis.settings.set({ devRoot: d, autoEnter: false, notifications: true }), devRoot);
+  await page.evaluate((d) => window.anubis.settings.set({ workspaceRoots: [d], autoEnter: false, notifications: true }), devRoot);
 
   await page.getByTestId('open-new-session').click();
   await page.getByTestId('ns-repo').selectOption(repo);

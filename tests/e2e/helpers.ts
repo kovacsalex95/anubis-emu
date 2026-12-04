@@ -1,5 +1,5 @@
 import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
-import { mkdtempSync, readFileSync, existsSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, existsSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -10,7 +10,27 @@ export function tempDir(prefix: string): string {
   return mkdtempSync(join(base, prefix));
 }
 
-export async function launch(userData: string, extraEnv: Record<string, string> = {}): Promise<{ app: ElectronApplication; page: Page }> {
+/**
+ * With no work folder the app opens the first-run dialog. Specs that are not about the first run get one work folder
+ * (the temp folder) seeded into `state.json`, unless their fixture already has one (or an old `devRoot`).
+ */
+function seedRoots(userData: string): void {
+  const file = join(userData, 'state.json');
+  let st: { version: 1; settings?: Record<string, unknown> } & Record<string, unknown> = { version: 1 };
+  if (existsSync(file)) st = JSON.parse(readFileSync(file, 'utf8')) as typeof st;
+  const settings = st.settings ?? {};
+  if (settings.workspaceRoots || settings.devRoot) return;
+  st.settings = { ...settings, workspaceRoots: [process.env.ANUBIS_TEST_TMP ?? tmpdir()] };
+  mkdirSync(userData, { recursive: true });
+  writeFileSync(file, JSON.stringify(st));
+}
+
+export async function launch(
+  userData: string,
+  extraEnv: Record<string, string> = {},
+  opts: { firstRun?: boolean } = {},
+): Promise<{ app: ElectronApplication; page: Page }> {
+  if (!opts.firstRun) seedRoots(userData);
   const env: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) if (v !== undefined && !k.startsWith('ELECTRON_')) env[k] = v;
   const app = await electron.launch({

@@ -68,9 +68,11 @@ export function StatusBar() {
         {jobs.count} {jobs.count === 1 ? 'job' : 'jobs'} ready
       </button>
       <span className="sb-grow" />
-      <span className="sb-item static" data-testid="sb-meta" title={meta && !meta.ok ? meta.error : "META's snapshot time"}>
-        META {metaAt ?? '—'}
-      </span>
+      {!(meta && !meta.ok && meta.notConfigured) && (
+        <span className="sb-item static" data-testid="sb-meta" title={meta && !meta.ok ? meta.error : "META's snapshot time"}>
+          META {metaAt ?? '—'}
+        </span>
+      )}
       <span className="sb-item static" data-testid="sb-jira" title="Jira: last sync">
         Jira {hhmm(jiraAt) ?? '—'}
       </span>

@@ -1,4 +1,4 @@
-import { accessSync, constants, existsSync, lstatSync, readdirSync, readFileSync, statSync, watch, type Dirent, type FSWatcher, type Stats } from 'node:fs';
+import { accessSync, chmodSync, closeSync, constants, copyFileSync, existsSync, fsyncSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, watch, writeSync, type Dirent, type FSWatcher, type Stats } from 'node:fs';
 import { open, stat } from 'node:fs/promises';
 import { host } from './index';
 
@@ -59,6 +59,61 @@ export const hfs = {
       return watch(hp(p), { persistent: false }, onChange);
     } catch {
       return null;
+    }
+  },
+  /** The file's text, or null when it does not exist. Other errors throw. */
+  readTextOrNull(p: string): string | null {
+    try {
+      return readFileSync(hp(p), 'utf8');
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null;
+      throw err;
+    }
+  },
+  /** Creates the folder and its parents. Throws on failure. */
+  mkdirp(p: string, mode = 0o700): void {
+    mkdirSync(hp(p), { recursive: true, mode });
+  },
+  /**
+   * Writes `data` atomically (a temp file beside it, fsync, rename). Throws on failure. `mode` is best effort: a
+   * Windows path into WSL keeps the distro's default.
+   */
+  writeAtomic(p: string, data: string, mode = 0o600): void {
+    const target = hp(p);
+    const tmp = `${target}.${process.pid}.${Date.now()}.tmp`;
+    const fd = openSync(tmp, 'w', mode);
+    try {
+      writeSync(fd, data);
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    try {
+      renameSync(tmp, target);
+    } catch (err) {
+      try {
+        unlinkSync(tmp);
+      } catch {
+        // already gone
+      }
+      throw err;
+    }
+    hfs.chmod(p, mode);
+  },
+  /** Copies a file the app itself holds (`hostSrc`, a path on this machine) to a shell path. Throws on failure. */
+  copyIn(hostSrc: string, p: string): void {
+    copyFileSync(hostSrc, hp(p));
+  },
+  /** Copies a file between two shell paths. Throws on failure. */
+  copy(from: string, to: string): void {
+    copyFileSync(hp(from), hp(to));
+  },
+  /** Best effort (a Windows path into WSL may not take a mode). */
+  chmod(p: string, mode: number): void {
+    try {
+      chmodSync(hp(p), mode);
+    } catch {
+      // keep the default mode
     }
   },
   async statAsync(p: string): Promise<Stats> {

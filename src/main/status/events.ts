@@ -4,7 +4,7 @@ import { hfs } from '../host/fs';
 const join = posix.join;
 import { z } from 'zod';
 
-/** META's hook line; only the fields the app uses. */
+/** The hook line written by the app's own handler (resources/hooks/anubis-events.py); only the fields the app uses. */
 export const EventSchema = z
   .object({
     ts: z.string().max(40),
@@ -15,15 +15,20 @@ export const EventSchema = z
   .strip();
 export type HookEvent = z.infer<typeof EventSchema>;
 
-export function eventsFile(metaRoot: string, d: Date): string {
+/** The events log folder (a shell path): `events` under the app's state folder (see Host.appDirs). */
+export function eventsDirOf(stateDir: string): string {
+  return join(stateDir, 'events');
+}
+
+export function eventsFile(dir: string, d: Date): string {
   const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-  return join(metaRoot, 'state', `events-${ym}.jsonl`);
+  return join(dir, `events-${ym}.jsonl`);
 }
 
 const MAX_BACKLOG = 1024 * 1024;
 
 /**
- * Tails META's events file by byte offset. Copes with a missing file (reports `available:
+ * Tails the app's events log by byte offset. Copes with a missing file (reports `available:
  * false`), a truncated or replaced file (starts over), a partial last line (kept until its newline),
  * and a month rollover (switches to the new month's file, keeping what it learned).
  */
@@ -38,13 +43,13 @@ export class EventsTailer {
   available = false;
 
   constructor(
-    private readonly metaRoot: () => string,
+    private readonly dir: () => string,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
   /** Reads whatever is new (asynchronously). Resolves true when any session's last event changed. */
   async poll(): Promise<boolean> {
-    const file = eventsFile(this.metaRoot(), this.now());
+    const file = eventsFile(this.dir(), this.now());
     if (file !== this.file) {
       this.file = file;
       this.offset = 0;
@@ -59,7 +64,7 @@ export class EventsTailer {
       ino = st.ino;
     } catch {
       // A new month's file may not exist yet: keep what we know from the previous month.
-      this.available = this.last.size > 0 && (await this.metaRootExists());
+      this.available = this.last.size > 0 && (await this.dirExists());
       return false;
     }
     this.available = true;
@@ -100,9 +105,9 @@ export class EventsTailer {
     return changed;
   }
 
-  private async metaRootExists(): Promise<boolean> {
+  private async dirExists(): Promise<boolean> {
     try {
-      return (await hfs.statAsync(join(this.metaRoot(), 'state'))).isDirectory();
+      return (await hfs.statAsync(this.dir())).isDirectory();
     } catch {
       return false;
     }

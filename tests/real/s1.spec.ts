@@ -42,7 +42,7 @@ test('probe: claude --bg + claude attach inside an Anubis window', async () => {
   const notes: Record<string, unknown> = {};
   let { app, page } = await launch(userData);
   await expect(page.getByTestId('win-tab').first()).toBeVisible();
-  await page.evaluate((d) => window.anubis.settings.set({ devRoot: d, notifications: false }), devRoot);
+  await page.evaluate((d) => window.anubis.settings.set({ workspaceRoots: [d], notifications: false }), devRoot);
   let winId = await shellWin(page);
   await page.waitForTimeout(1000);
 
