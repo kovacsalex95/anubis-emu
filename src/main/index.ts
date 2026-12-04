@@ -10,6 +10,7 @@ import { createHost, setHost } from './host';
 import { DISTRO_RE } from './host/wsl';
 import { makeHandle, makeSenderCheck } from './ipc';
 import { registerIpc } from './ipc/core';
+import { metaSource } from './providers/ipc';
 import type { TokenCrypto } from './jira/service';
 import { initLog, log } from './log';
 import { hardenSession, hardenWebContents } from './security';
@@ -95,6 +96,8 @@ app.whenReady().then(async () => {
     page,
     onNeedsYou: (win) => notifier.needsYou(win),
     onFinished: (win) => notifier.finished(win),
+    metaSrc: metaSource(),
+    appVersion: app.getVersion(),
   });
   const notifier = new Notifier(page, () => services.store.get().settings.notifications);
   const guard = new QuitGuard(services);

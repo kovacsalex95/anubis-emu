@@ -1,4 +1,4 @@
-import { accessSync, chmodSync, closeSync, constants, copyFileSync, existsSync, fsyncSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, statSync, unlinkSync, watch, writeSync, type Dirent, type FSWatcher, type Stats } from 'node:fs';
+import { accessSync, chmodSync, closeSync, constants, copyFileSync, existsSync, fsyncSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmdirSync, rmSync, statSync, unlinkSync, watch, writeSync, type Dirent, type FSWatcher, type Stats } from 'node:fs';
 import { open, stat } from 'node:fs/promises';
 import { host } from './index';
 
@@ -128,6 +128,14 @@ export const hfs = {
   /** Copies a file between two shell paths. Throws on failure. */
   copy(from: string, to: string): void {
     copyFileSync(hp(from), hp(to));
+  },
+  /** Removes a file (or a link); a missing one is fine. */
+  rm(p: string): void {
+    rmSync(hp(p), { force: true });
+  },
+  /** Removes an empty folder. Throws on failure. */
+  rmdir(p: string): void {
+    rmdirSync(hp(p));
   },
   /** Best effort (a Windows path into WSL may not take a mode). */
   chmod(p: string, mode: number): void {

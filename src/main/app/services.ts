@@ -61,6 +61,9 @@ export type ServicesOptions = {
   onNeedsYou: (win: Win) => void;
   /** A window's session finished a turn (busy → idle). */
   onFinished: (win: Win) => void;
+  /** Anubis's `providers/meta` (for Install META… and upgrades) and the app version. */
+  metaSrc?: string;
+  appVersion?: string;
 };
 
 export async function createServices(o: ServicesOptions): Promise<Services> {
@@ -113,6 +116,8 @@ export async function createServices(o: ServicesOptions): Promise<Services> {
     launch: (winId, spec, opts) => launcher.launch(winId, spec, opts),
     reveal: (winId) => page.send('window:reveal', winId),
     send: (channel, payload) => page.send(channel, payload),
+    ...(o.metaSrc ? { metaSrc: o.metaSrc } : {}),
+    ...(o.appVersion ? { appVersion: o.appVersion } : {}),
   });
   providers = provHost;
   const projectsSnapshot = (force: boolean) => (provHost.activeEntry() ? provHost.snapshot(force) : bridge.snapshot(force));

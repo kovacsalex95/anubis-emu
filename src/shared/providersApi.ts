@@ -1,5 +1,5 @@
 import type { LaunchResult } from './api';
-import type { ActionInput, PageActionResult, PlannerState, ProviderInfo, ProviderPreview } from './provider';
+import type { ActionInput, InstallInput, InstallResult, PageActionResult, PlannerState, ProviderInfo, ProviderPreview, UpgradePlan, UpgradeResult } from './provider';
 
 /** The provider host (`window.anubis.providers`). Main checks every input again. */
 export interface ProvidersApi {
@@ -19,6 +19,12 @@ export interface ProvidersApi {
   launchPlanner(winId: string): Promise<LaunchResult>;
   /** Launches a launch file an action returned (main reads it again). */
   launchFile(winId: string, file: string): Promise<LaunchResult>;
+  /** Installs Anubis's META template into an empty folder and makes it the active provider. */
+  metaInstall(input: InstallInput): Promise<InstallResult>;
+  /** What an upgrade of a META folder would change. Nothing is written. */
+  metaPlan(dir: string): Promise<UpgradePlan>;
+  /** Applies the plan the user saw; refused when anything changed since (`fingerprint`). */
+  metaUpgrade(dir: string, fingerprint: string): Promise<UpgradeResult>;
   onChanged(cb: (list: ProviderInfo[]) => void): () => void;
   onPlanner(cb: (s: PlannerState) => void): () => void;
 }

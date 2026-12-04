@@ -11,6 +11,7 @@ import { SettingsDialog } from './components/SettingsDialog';
 import { FirstRunDialog } from './components/settings/FirstRunDialog';
 import { ImportDialog } from './components/projects/ImportDialog';
 import { ProjectDialog } from './components/projects/ProjectDialog';
+import { ProviderImportDialog } from './components/projects/ProviderImportDialog';
 import { Toolbar } from './components/toolbar/Toolbar';
 import { startProjectsSync } from './projects';
 import { startProviders } from './providers';
@@ -93,6 +94,7 @@ export function App() {
       {dialog === 'palette' && <CommandPalette />}
       {dialog === 'project' && <ProjectDialog />}
       {dialog === 'import' && <ImportDialog />}
+      {dialog === 'provider-import' && <ProviderImportDialog />}
       {noRoots && <FirstRunDialog />}
       <ContextMenuHost />
       <ColorPopover />

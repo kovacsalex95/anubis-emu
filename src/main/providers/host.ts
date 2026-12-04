@@ -15,6 +15,10 @@ import {
   type ProviderEntry,
   type ProviderInfo,
   type ProviderPreview,
+  type InstallInput,
+  type InstallResult,
+  type UpgradePlan,
+  type UpgradeResult,
 } from '../../shared/provider';
 import type { LaunchSpec } from '../../shared/launch';
 import type { LaunchResult } from '../../shared/api';
@@ -28,6 +32,7 @@ import type { Store } from '../store';
 import { PlannerQueue, type PlannerTarget } from './planner';
 import { runCommand, type RunResult } from './run';
 import { check, preview, type Checked } from './trust';
+import { applyUpgrade, installMeta, isMetaFolder, metaVersion, planUpgrade, templateVersion, type Exec } from './metaInstall';
 
 const SNAPSHOT_TTL_MS = 55_000;
 const MAX_LAUNCH_FILE_BYTES = 16 * 1024;
@@ -43,6 +48,10 @@ type Deps = {
   send?: (channel: string, payload: unknown) => void;
   run?: (argv: readonly string[], cwd: string, opts: { timeoutMs: number; input?: string }) => Promise<RunResult>;
   now?: () => number;
+  /** Anubis's `providers/meta` (MANIFEST.code + template/, on this machine) and the app version for the install commit. */
+  metaSrc?: string;
+  appVersion?: string;
+  exec?: Exec;
 };
 
 const { join } = posix;
@@ -180,8 +189,66 @@ export class ProviderHost {
         error: c.state === 'missing' ? c.error : null,
         capabilities: m?.capabilities ?? [],
         planner: m?.planner ? { sessionName: m.planner.sessionName, typePatterns: [...m.planner.typePatterns] } : null,
+        upgrade: this.upgradeOf(e.dir),
       };
     });
+  }
+
+  /** "Upgrade available": a META folder whose version is older than Anubis's template. */
+  private upgradeOf(dir: string): { from: number; to: number } | null {
+    const src = this.deps.metaSrc;
+    if (!src) return null;
+    try {
+      if (!isMetaFolder(dir)) return null;
+      const from = metaVersion(dir);
+      const to = templateVersion(src);
+      return from !== null && to !== null && to > from ? { from, to } : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private providerAt(dir: string): ProviderEntry | undefined {
+    const r = real(dir) ?? dir;
+    return this.entries().find((e) => e.dir === r);
+  }
+
+  /** What upgrading this META folder would change. */
+  async metaPlan(dir: string): Promise<UpgradePlan> {
+    if (!this.deps.metaSrc) return { ok: false, error: 'this build has no META template' };
+    const p = await planUpgrade(this.deps.metaSrc, dir, this.deps.exec);
+    if (!p.ok) return p;
+    return { ...p, providerId: this.providerAt(p.dir)?.id ?? null };
+  }
+
+  /** Applies it; a trusted provider in that folder is trusted again with the new hashes (Anubis wrote them). */
+  async metaUpgrade(dir: string, fingerprint: string): Promise<UpgradeResult> {
+    if (!this.deps.metaSrc) return { ok: false, error: 'this build has no META template' };
+    const r = await applyUpgrade(this.deps.metaSrc, dir, fingerprint, this.deps.exec);
+    log('info', 'meta upgrade', { ok: r.ok, ...(r.ok ? { from: r.from, to: r.to, committed: r.committed } : {}) });
+    if (!r.ok) return r;
+    const known = this.providerAt(dir);
+    if (known) {
+      const p = this.preview(known.dir);
+      if (p.ok) this.trust(known.dir, p.fingerprint);
+    }
+    this.invalidate();
+    this.deps.send?.('providers:changed', this.list());
+    return { ...r, providerId: known?.id ?? null };
+  }
+
+  /** Installs META into a new folder and makes it the active provider (trusted: Anubis wrote it). */
+  async metaInstall(input: InstallInput): Promise<InstallResult> {
+    if (!this.deps.metaSrc) return { ok: false, error: 'this build has no META template' };
+    const r = await installMeta(this.deps.metaSrc, input, this.deps.appVersion ?? '0.0.0', this.deps.exec);
+    log('info', 'meta install', { ok: r.ok, ...(r.ok ? { committed: r.committed } : {}) });
+    if (!r.ok) return r;
+    const p = this.preview(r.dir);
+    if (!p.ok) return { ok: false, error: `installed in ${r.dir}, but it cannot be read as a provider: ${p.error}` };
+    const t = this.trust(r.dir, p.fingerprint);
+    if (!t.ok) return t;
+    this.setActive(t.id);
+    return { ok: true, dir: r.dir, id: t.id, committed: r.committed, warning: r.warning };
   }
 
   preview(dir: string): ProviderPreview {

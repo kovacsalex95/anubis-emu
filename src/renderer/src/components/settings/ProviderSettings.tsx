@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ProviderPreview } from '../../../../shared/provider';
 import { useProviders } from '../../providers';
+import { MetaInstall, MetaUpgrade } from './MetaSettings';
 
 type Preview = Extract<ProviderPreview, { ok: true }>;
 
@@ -13,6 +14,8 @@ export function ProviderSettings() {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [dir, setDir] = useState('');
   const [msg, setMsg] = useState('');
+  /** The folder whose upgrade is being reviewed (a provider's, or one typed in below). */
+  const [upgrading, setUpgrading] = useState<string | null>(null);
   useEffect(() => void useProviders.getState().load(), []);
 
   const look = async (folder: string) => {
@@ -67,6 +70,17 @@ export function ProviderSettings() {
             </p>
           )}
           {p.state === 'missing' && <p className="error">{p.error}</p>}
+          {p.upgrade && (
+            <p className="hint" data-testid="provider-upgrade">
+              Upgrade available: version {p.upgrade.from} → {p.upgrade.to}.
+            </p>
+          )}
+          {p.upgrade && upgrading !== p.dir && (
+            <button type="button" className="btn" onClick={() => setUpgrading(p.dir)} data-testid="provider-upgrade-open">
+              Upgrade…
+            </button>
+          )}
+          {upgrading === p.dir && <MetaUpgrade dir={p.dir} onDone={() => setUpgrading(null)} />}
           <div className="f-row">
             {p.planner && (
               <label className="check" title="Submit the provider's declared commands in its planner session (only lines that match its patterns)">
@@ -99,8 +113,29 @@ export function ProviderSettings() {
           <button type="button" className="btn" onClick={() => void pick()} data-testid="provider-add">
             Add provider…
           </button>
+          <button
+            type="button"
+            className="btn"
+            title="Upgrade a META folder made from an older template to this version"
+            onClick={() => (dir.trim().startsWith('/') ? setUpgrading(dir.trim()) : setMsg('Type the META folder first.'))}
+            data-testid="provider-upgrade-dir"
+          >
+            Upgrade a META folder…
+          </button>
         </div>
       )}
+      {upgrading !== null && !list.some((p) => p.dir === upgrading) && (
+        <MetaUpgrade
+          key={upgrading}
+          dir={upgrading}
+          onDone={() => setUpgrading(null)}
+          onTrust={(d) => {
+            setUpgrading(null);
+            void look(d);
+          }}
+        />
+      )}
+      {!preview && <MetaInstall />}
       {preview && (
         <div className="hook-preview" data-testid="provider-preview">
           <p>

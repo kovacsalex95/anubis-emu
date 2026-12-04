@@ -1,10 +1,12 @@
 import { useState, type KeyboardEvent } from 'react';
+import { Download } from 'lucide-react';
 import type { LaunchCard, MetaProject } from '../../../shared/meta';
 import { useMetaView } from '../meta';
 import { useAnubis } from '../store';
 import { metaTone } from '../statusColors';
 import { revealWindow } from '../components/TabView';
-import { Chip, KeyTag, Row, SectionHeader, useNow } from '../components/ui';
+import { Chip, IconButton, KeyTag, Row, SectionHeader, useNow } from '../components/ui';
+import { useUi } from '../ui';
 import { RefreshButton } from '../components/ui/RefreshButton';
 import { BuiltinProjectsView } from './projects/BuiltinProjects';
 import { ACTION_OF, useProjectsMode } from '../providers';
@@ -38,6 +40,7 @@ function MetaProjectsView() {
   const view = useMetaView((s) => s.view);
   const loading = useMetaView((s) => s.loading);
   const cards = useLaunchCards();
+  const canImport = !!(view?.ok && view.provider?.capabilities.includes('import'));
   return (
     <>
       <SectionHeader title="Projects">
@@ -49,6 +52,7 @@ function MetaProjectsView() {
           onClick={() => void useMetaView.getState().load(true)}
           testId="meta-refresh"
         />
+        {canImport && <IconButton icon={Download} size="sm" label="Import projects…" testId="projects-import" onClick={() => useUi.getState().openDialog('provider-import')} />}
       </SectionHeader>
       <div className="view-body" data-testid="projects-panel" data-mode={view?.ok && view.provider ? 'provider' : 'meta'}>
         <LaunchCards cards={cards} />
@@ -63,7 +67,18 @@ function MetaProjectsView() {
             {view.provider?.name ?? 'META'} reported {view.errors.length} source error(s): {view.errors[0]}
           </p>
         )}
-        {view?.ok && view.projects.length === 0 && <p className="v-note">No projects in {view.provider?.name ?? 'META'}.</p>}
+        {view?.ok && view.projects.length === 0 && (
+          <div className="v-empty" data-testid="projects-empty">
+            <p className="v-note">No projects in {view.provider?.name ?? 'META'}.</p>
+            {canImport && (
+              <div className="p-btns">
+                <button type="button" className="btn" onClick={() => useUi.getState().openDialog('provider-import')} data-testid="projects-empty-import">
+                  Import…
+                </button>
+              </div>
+            )}
+          </div>
+        )}
         {view?.ok && view.projects.length > 0 && <Groups projects={view.projects} cards={cards} />}
       </div>
     </>

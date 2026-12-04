@@ -88,7 +88,12 @@ behind the less obvious rules are in [.claude/docs/](.claude/docs/README.md).
   folder with skills (`/day`, `/next`, `/start`, `/add`, `/close`, `/prio`, `/log`, `/report`) and standard-library
   Python scripts that track your projects in plain files, write each project's opening prompt and launch file, and
   answer Anubis's provider protocol (`scripts/provider.py`). English by default (`[me] language` in its
-  `config.toml`). Its tests: `pnpm test:meta` (makes a venv with pytest).
+  `config.toml`). Settings → Integrations → Providers → **Install META…** copies it into a new folder (where the
+  shells run), writes its `config.toml`, makes the first commit, trusts it and offers an import checklist.
+  **Upgrade…** shows the code files that would change (your projects, journal, inbox, reports and `config.toml` are
+  never touched), refuses while any of them has uncommitted changes, runs its migration and commits. When META's own
+  hook is installed, **Replace META's hook…** swaps it for Anubis's. Its tests: `pnpm test:meta` (makes a venv with
+  pytest).
 - **The toolbar** above the terminals shows the active tab, **Next** (what needs you, then what to continue or start)
   and **Running** (every live Claude session as a tree; Enter or a click focuses it).
 - **Quitting ends the shells.** If a session is busy or waiting for you, quitting asks first. After the next start a

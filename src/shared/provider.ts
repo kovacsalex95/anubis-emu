@@ -125,7 +125,8 @@ export const ActionInputSchema = z
   .object({
     action: ActionNameSchema,
     key: KeySchema.optional(),
-    args: z.record(z.string().max(40), z.union([z.string().max(2000), z.number(), z.boolean(), z.null()])).optional(),
+    /** Scalars only; text up to 32 KB (the import sends the sprint and the built-in list as JSON text). */
+    args: z.record(z.string().max(40), z.union([z.string().max(32_000), z.number(), z.boolean(), z.null()])).optional(),
   })
   .strict();
 export type ActionInput = z.infer<typeof ActionInputSchema>;
@@ -136,6 +137,9 @@ export const ListItemSchema = z
     title: Text(200).default(''),
     reason: Text(300).default(''),
     action: ActionNameSchema,
+    /** The import's suggested status and its source (the checklist shows both). */
+    status: Text(20).nullish(),
+    source: Text(20).nullish(),
   })
   .strip();
 export type ListItem = z.infer<typeof ListItemSchema>;
@@ -177,7 +181,47 @@ export type ProviderInfo = {
   error: string | null;
   capabilities: Capability[];
   planner: { sessionName: string; typePatterns: string[] } | null;
+  /** A META instance older than Anubis's template: "Upgrade available". */
+  upgrade: { from: number; to: number } | null;
 };
+
+/* ---- Installing and upgrading META ---- */
+
+export type UpgradeChange = { path: string; op: 'add' | 'change' | 'remove' };
+
+export type UpgradePlan =
+  | {
+      ok: true;
+      dir: string;
+      from: number;
+      to: number;
+      /** The code files that change (data paths are never in it). */
+      changes: UpgradeChange[];
+      /** Code paths with uncommitted changes: the upgrade is refused while any is listed. */
+      dirty: string[];
+      /** The confirm must carry it: refused when anything changed since this plan. */
+      fingerprint: string;
+      /** Set when this folder is a trusted provider (it is trusted again after the upgrade). */
+      providerId: string | null;
+    }
+  | { ok: false; error: string };
+
+export type UpgradeResult =
+  | { ok: true; from: number; to: number; migrated: string[]; committed: boolean; warning: string | null; providerId: string | null }
+  | { ok: false; error: string };
+
+export const InstallInputSchema = z
+  .object({
+    dir: posixAbsPath(),
+    roots: z.array(posixAbsPath()).min(1).max(10),
+    /** A host name, or '' for none. */
+    jiraSite: z.string().max(253).regex(/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+)?$/i),
+    capacity: z.number().int().min(1).max(20),
+  })
+  .strict();
+export type InstallInput = z.infer<typeof InstallInputSchema>;
+
+export type InstallResult = { ok: true; dir: string; id: string; committed: boolean; warning: string | null } | { ok: false; error: string };
 
 export type ProviderPreview =
   | {

@@ -6,7 +6,7 @@ export type ColorTarget = { kind: 'win' | 'tab'; id: string; x: number; y: numbe
 export type ConfirmAction = { label: string; danger?: boolean; run: () => void };
 export type ConfirmRequest = { title: string; body: string[]; actions: ConfirmAction[] };
 
-export type DialogKind = 'new-session' | 'settings' | 'palette' | 'project' | 'import';
+export type DialogKind = 'new-session' | 'settings' | 'palette' | 'project' | 'import' | 'provider-import';
 
 /** Start's prefill for the New session dialog (repo, name, the project's tab). */
 export type NewSessionPrefill = { cwd: string | null; name: string; key: string };

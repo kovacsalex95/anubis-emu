@@ -19,6 +19,10 @@ icon: build/icon.png
 extraResources:
   - from: resources
     to: resources
+  # The META template, for Install META… and upgrades (caches left out).
+  - from: providers/meta
+    to: providers/meta
+    filter: ['**/*', '!**/__pycache__/**', '!**/.pytest_cache/**', '!**/.venv/**']
 
 linux:
   target: [dir, rpm, deb]
