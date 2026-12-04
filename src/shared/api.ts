@@ -42,6 +42,8 @@ export interface AnubisApi {
      * stored folder. Main also stores it as the window's folder.
      */
     liveCwd(winId: string): Promise<string>;
+    /** `liveCwd`, plus the git branch there (a short hash when detached; null outside git): for automatic names. */
+    folder(winId: string): Promise<{ cwd: string; branch: string | null }>;
   };
   /** Validates the spec and types the command line into the window's shell. Never takes a string command. */
   launch(winId: string, spec: LaunchSpec): Promise<LaunchResult>;

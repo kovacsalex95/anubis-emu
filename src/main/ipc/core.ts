@@ -18,6 +18,7 @@ import { isSafeExternalUrl } from '../security';
 import { registerSessionsIpc } from '../sessions/ipc';
 import { closeWindow, createWindow, mergeLayout, publicState, setWindowCwd } from '../stateMerge';
 import { acceptLiveCwd } from '../liveCwd';
+import { gitBranch } from '../gitBranch';
 import { registerViewsIpc } from '../views/ipc';
 
 const MAX_LAYOUT_BYTES = 2 * 1024 * 1024;
@@ -71,7 +72,7 @@ export function registerIpc(handle: Handle, s: Services, quitting: () => boolean
     return res.win;
   });
   // The shell's current folder, for a new shell beside it; also stored, so a restart reopens the shell there.
-  handle('windows:liveCwd', [IdSchema], async (winId) => {
+  const liveCwd = async (winId: string): Promise<string> => {
     const win = store.get().windows.find((w) => w.id === winId);
     if (!win) throw new IpcRefused('state');
     const live = acceptLiveCwd(await ptys.liveCwd(winId), {
@@ -83,6 +84,12 @@ export function registerIpc(handle: Handle, s: Services, quitting: () => boolean
     if (!live) return win.cwd;
     store.update((st) => setWindowCwd(st, winId, live));
     return live;
+  };
+  handle('windows:liveCwd', [IdSchema], (winId) => liveCwd(winId));
+  // The same, with the git branch there: what a shell's automatic name is made from.
+  handle('windows:folder', [IdSchema], async (winId) => {
+    const cwd = await liveCwd(winId);
+    return { cwd, branch: await gitBranch(host, cwd) };
   });
   handle('windows:close', [IdSchema], (winId) => {
     ptys.close(winId);
