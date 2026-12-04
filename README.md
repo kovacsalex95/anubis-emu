@@ -142,8 +142,16 @@ starts it (the plain `pnpm test:e2e` round builds without one).
   never touched), refuses while any of them has uncommitted changes, runs its migration and commits. When META's own
   hook is installed, **Replace META's hook…** swaps it for Anubis's. Its tests: `pnpm test:meta` (makes a venv with
   pytest).
+- **Workspaces** are the tabs at the very top: workspace → tabs → tiled shells. Each holds its own tabs (and, later,
+  projects, folders and Jira issues). Click one to show it, with the tab that was selected there; `+` makes a new,
+  empty one (`Workspace N`); right-click renames, colours, turns **Automatic name** on or off (a rename turns it off) or
+  deletes it (it asks first, and ends that workspace's shells; the last workspace stays); drag to reorder. **Every
+  workspace keeps running** while another is shown. The Sessions tree, New tab, New session and the shell buttons
+  work in the shown workspace; a tab's menu → **Move to workspace…** moves it with its windows. An older profile opens
+  with everything in one workspace, "Main". Each workspace tab shows its busy and needs-you counts.
 - **The toolbar** above the terminals shows the active tab, **Next** (what needs you, then what to continue or start)
-  and **Running** (every live Claude session as a tree; Enter or a click focuses it).
+  and **Running** (every live Claude session of every workspace as a tree, each tab named with its workspace; Enter or
+  a click focuses it, switching workspace when needed).
 - **Quitting ends the shells.** If a session is busy or waiting for you, quitting asks first. After the next start a
   banner offers to resume every Claude session that was running (each window also offers **Resume**); nothing resumes on
   its own.
@@ -153,8 +161,9 @@ starts it (the plain `pnpm test:e2e` round builds without one).
   `read:jira-user`, made with "Create API token with scopes") through Atlassian's API gateway is the default; the
   site's cloud id is read from its public `/_edge/tenant_info` on Save. A classic token keeps working, with a note
   and a one-click switch.
-- **Right-click** a terminal (copy, paste, select all, find, clear) or a pane header (rename, colour, split, resume,
-  move to a tab, close). **The command palette** lists every action and window.
+- **Right-click** a terminal (copy, paste, select all, find, clear), a pane header (rename, colour, split, resume,
+  move to a tab, close) or a workspace tab. **The command palette** lists every action, workspace ("Switch to
+  workspace …") and window.
 
 ### Keyboard
 
@@ -167,7 +176,9 @@ shell's (Ctrl+B for tmux, readline and Claude Code); on macOS they use Cmd.
 | Split right / down (new shell) | Ctrl+Shift+E / Ctrl+Shift+O | ⌘D / ⇧⌘D |
 | Sessions / Projects / Jira view | Ctrl+Shift+1 / 2 / 3 | ⌘1 / 2 / 3 |
 | Show or hide the sidebar | Ctrl+Shift+B | ⌘B |
-| Next / previous tab | Ctrl+PageDown / Ctrl+PageUp | ⇧⌘] / ⇧⌘[ |
+| Next / previous tab (in the workspace) | Ctrl+PageDown / Ctrl+PageUp | ⇧⌘] / ⇧⌘[ |
+| Next / previous workspace | Ctrl+Shift+PageDown / Ctrl+Shift+PageUp | ⌥⌘] / ⌥⌘[ |
+| Workspace 1 … 9 | Ctrl+Shift+F1 … F9 | ⌥⌘1 … ⌥⌘9 |
 | Copy / paste in a terminal | Ctrl+Shift+C / Ctrl+Shift+V | ⌘C / ⌘V |
 | Find in a terminal | Ctrl+Shift+F | ⌘F |
 | Zoom in / out / reset | Ctrl+Shift+= / Ctrl+Shift+- / Ctrl+Shift+0 | ⌘= / ⌘- / ⌘0 |
@@ -178,7 +189,7 @@ shell's (Ctrl+B for tmux, readline and Claude Code); on macOS they use Cmd.
 
 | What | Linux | macOS | Windows |
 |---|---|---|---|
-| Layout, windows, session ids, settings, the encrypted Jira token (`state.json`) | `~/.config/anubis-emu/` | `~/Library/Application Support/anubis-emu/` | `%APPDATA%\anubis-emu\` |
+| Workspaces, layout, windows, session ids, settings, the encrypted Jira token (`state.json`) | `~/.config/anubis-emu/` | `~/Library/Application Support/anubis-emu/` | `%APPDATA%\anubis-emu\` |
 | Logs (lifecycle and errors only, never terminal content) | `…/logs/` in the same folder | same | same |
 
 Deleting that folder resets the app (layout, settings and the stored token).

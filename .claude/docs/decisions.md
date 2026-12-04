@@ -69,6 +69,40 @@ In a window running Claude, Shift+Enter sends ESC CR, which Claude Code reads as
 bytes its `/terminal-setup` binds). In a plain shell Shift+Enter stays Enter, because bash would read ESC CR as
 Meta-Return.
 
+### Workspaces
+The hierarchy is workspace → tabs → tiled shells. The registry of workspaces lives in `state.json` beside the tabs
+(`workspaces`, `activeWorkspaceId`, `Tab.workspaceId`), not inside projects: one workspace may hold several projects,
+and its `items` (project keys, folders, Jira keys) are references only, checked by zod (a list with a bad entry is
+dropped whole). Every tab of every workspace stays mounted, as hidden tabs always were, so switching never stops a
+shell; a hidden tab only drops its WebGL renderer.
+
+The rules are main's (`normalizeWorkspaces` in `shared/state.ts`, run on every parse, and `mergeLayout`):
+- there is always at least one workspace; a state with none (an older file) gets "Main" holding every tab, with the
+  old `activeTabId` as its selected tab;
+- each workspace keeps its own selected tab, always one of its own (else its first, or none); the top-level
+  `activeTabId` is the shown workspace's, so reopening a workspace shows the tab that was selected there;
+- a tab names a workspace that exists: a new tab naming an unknown one is refused (`windows:create`), a move to an
+  unknown one is ignored, and a tab naming none joins the shown workspace;
+- a workspace missing from a save was deleted: its tabs go with it, and their windows end like closing the tabs. The
+  page asks before deleting, and a new workspace is sent to main at once, so a shell opened right after it is
+  accepted;
+- closing a workspace's last tab leaves it empty (it shows New shell and New session).
+
+The page filters by workspace in one place, the `activeWorkspaceTabs` selector (store.ts): the Sessions tree, tab
+cycling and New session use it. Running, the toolbar's counts, Next and Resume all stay global.
+
+### Workspace shortcuts
+Linux and Windows: Ctrl+Shift+PageDown / PageUp for the next / previous workspace (Ctrl+PageDown / PageUp already step
+through tabs, so Shift is the natural "one level up"), and Ctrl+Shift+F1…F9 for workspace 1…9. Ctrl+Shift+digits were
+not free (views, zoom reset). Alt is never used: readline binds Alt+digit (digit-argument) and GNOME Terminal and
+Konsole use it for tabs, and on Windows (and some Linux layouts) AltGr is Ctrl+Alt, which types characters (on a
+German layout AltGr+Q is `@`). Ctrl+Alt+F-keys switch virtual consoles and KDE uses Ctrl+F1…F4 for desktops, but
+neither GNOME, KDE nor Windows binds Ctrl+Shift+F-keys or Ctrl+Shift+PageUp/PageDown by default. In a shell those keys
+only send escape sequences nothing binds, and the app swallows them like every app shortcut.
+
+macOS: ⌥⌘] / ⌥⌘[ and ⌥⌘1…9, matched by key code (Option changes the character). ⌘1…3 stay the views and ⇧⌘]/[ the tabs;
+⌃1…9 is left alone because Mission Control uses it for Spaces.
+
 ### Parent links are validated by main
 A window's `parentWinId` is kept only when the parent exists, is in the same tab, is not itself, and following parents
 never loops. Main enforces it (`stateMerge.ts`), the page draws the same rule (`sessionsTree.ts`), so the page can never

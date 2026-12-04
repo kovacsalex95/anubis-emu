@@ -31,6 +31,9 @@ a fresh profile, so the first-run steps show.
 15. Projects without a provider: + Project, then Start opens New session prefilled; Import… offers a checklist.
 16. Settings → Providers → Install META… into a new folder: it is trusted and Projects lists its projects; Start via
     META types `/start <KEY>` into META. Edit one of its command files: the provider is paused until trusted again.
+17. Workspaces: + makes `Workspace N`; a long job started in one finishes while another is shown; each keeps its
+    selected tab across switches and a restart; the next / previous / 1…9 workspace keys switch and type nothing
+    into the shell.
 
 ## Linux extras
 - rpm (Fedora) and deb (Ubuntu) install; the desktop entry appears with the icon; a second launch focuses the first.
@@ -42,6 +45,7 @@ a fresh profile, so the first-run steps show.
 - In a terminal, Cmd+V pastes **once** and Cmd+C copies the selection (the Edit menu's accelerators and the
   terminal's own handling must not both act; if they do, drop `copy`/`paste` from the terminal key handler on macOS).
 - Cmd+B / Cmd+1 do not type anything into the shell; Ctrl+B reaches tmux.
+- ⌥⌘] / ⌥⌘[ and ⌥⌘1…9 switch workspaces and type no character into the shell.
 - Keychain prompt appears when storing the Jira token.
 
 ## Windows (experimental) extras
@@ -51,3 +55,5 @@ a fresh profile, so the first-run steps show.
 - Status dots follow the session (ps inside WSL); "needs you" works with the app's hook installed inside the distro
   (its handler under the distro's `~/.local/share/anubis-emu/hooks/`).
 - Notifications show the app name (AppUserModelId).
+- Ctrl+Shift+F1…F9 and Ctrl+Shift+PageUp/PageDown switch workspaces; AltGr characters (e.g. `@` on a German
+  layout) still type into the shell.
