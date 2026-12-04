@@ -38,8 +38,9 @@ function load(obj: unknown) {
 describe('schema defaults', () => {
   it('loads an old state.json unchanged, with the new settings at their defaults', () => {
     const s = load(OLD);
-    expect(s.tabs).toEqual(OLD.tabs);
-    expect(s.windows).toEqual(OLD.windows);
+    // The one addition: whether each title is automatic (an app-made `shell 1` is; the tab's `A` is the user's).
+    expect(s.tabs).toEqual(OLD.tabs.map((t) => ({ ...t, titleAuto: false })));
+    expect(s.windows).toEqual(OLD.windows.map((w) => ({ ...w, titleAuto: true })));
     expect(s.activeTabId).toBe('t-1');
     expect(s.handledLaunchFiles).toEqual(OLD.handledLaunchFiles);
     expect(s.secrets).toEqual(OLD.secrets);

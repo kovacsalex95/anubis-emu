@@ -28,6 +28,7 @@ export function mergeLayout(current: PersistedState, save: LayoutSave): Persiste
           id: prev.id,
           tabId: w.tabId,
           title: w.title,
+          ...(w.titleAuto !== undefined ? { titleAuto: w.titleAuto } : prev.titleAuto !== undefined ? { titleAuto: prev.titleAuto } : {}),
           cwd: prev.cwd,
           kind: prev.kind,
           ...(w.color ? { color: w.color } : {}),
@@ -58,6 +59,8 @@ export function createWindow(current: PersistedState, req: WindowCreate, home: s
     id: req.id,
     tabId: req.tab.id,
     title: req.title,
+    // New shells start with an automatic name (decisions.md "Automatic names").
+    titleAuto: true,
     kind: 'shell',
     cwd: req.cwd.startsWith('/') ? req.cwd : home,
     ...(req.projectKey ? { projectKey: req.projectKey } : {}),

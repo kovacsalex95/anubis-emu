@@ -69,7 +69,7 @@ describe('createWindow and closeWindow', () => {
   it('adds a shell window, and its tab when main does not have it yet', () => {
     const res = createWindow(withClaude(), { id: 'w-9', tab, cwd: '/srv', title: 'shell 1' }, '/home/u');
     if (!res.ok) throw new Error('refused');
-    expect(res.win).toEqual({ id: 'w-9', tabId: 't-2', title: 'shell 1', kind: 'shell', cwd: '/srv' });
+    expect(res.win).toEqual({ id: 'w-9', tabId: 't-2', title: 'shell 1', titleAuto: true, kind: 'shell', cwd: '/srv' });
     expect(res.state.tabs.map((t) => t.id)).toEqual(['t-1', 't-2']);
   });
   it('refuses an id that exists, and drops a parent in another tab', () => {
