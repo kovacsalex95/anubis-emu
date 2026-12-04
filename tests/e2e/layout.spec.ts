@@ -12,9 +12,9 @@ test('three windows in two tabs come back after a restart', async () => {
   await expect(page.getByTestId('win-tab')).toHaveCount(1);
   await sessionsMenu(page, 'new-shell');
   await expect(page.getByTestId('win-tab')).toHaveCount(2);
+  // New tab opens with a shell of its own.
   await sessionsMenu(page, 'new-tab');
   await expect(page.getByTestId('tab')).toHaveCount(2);
-  await sessionsMenu(page, 'new-shell');
   await expect(page.getByTestId('win-tab')).toHaveCount(3);
 
   // Rename the third window.

@@ -68,6 +68,12 @@ export function createWindow(current: PersistedState, req: WindowCreate, home: s
   return { ok: true, state: { ...current, tabs, windows, activeTabId: current.activeTabId ?? req.tab.id }, win: windows[windows.length - 1]! };
 }
 
+/** Main's own update of a window's folder (its shell's live folder), so a restart reopens the shell there. */
+export function setWindowCwd(current: PersistedState, winId: string, cwd: string): PersistedState {
+  if (!current.windows.some((w) => w.id === winId && w.cwd !== cwd)) return current;
+  return { ...current, windows: current.windows.map((w) => (w.id === winId ? { ...w, cwd } : w)) };
+}
+
 /** Removes a window; its children lose their parent link. */
 export function closeWindow(current: PersistedState, winId: string): PersistedState {
   return {

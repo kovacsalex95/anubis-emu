@@ -4,7 +4,7 @@ import * as nodePty from 'node-pty';
 import type { IPty } from 'node-pty';
 import { sanitizeEnv } from '../env';
 import { parsePs, type ProcTable } from '../proc';
-import { xdgAppDirs, type AppDirs, type ExecOptions, type Host } from './types';
+import { parseReadlink, xdgAppDirs, type AppDirs, type ExecOptions, type Host } from './types';
 
 /** A WSL distro name as `wsl.exe -d` takes it. */
 export const DISTRO_RE = /^[A-Za-z0-9._-]{1,64}$/;
@@ -167,6 +167,18 @@ export class WslHost implements Host {
 
   shellPid(winId: string): number | undefined {
     return this.shells.get(winId);
+  }
+
+  /** `readlink` inside the distro. The Linux pid comes from the status snapshot; a new window may need a fresh one. */
+  async liveCwd(winId: string): Promise<string | null> {
+    if (!this.shells.has(winId)) await this.snapshot();
+    const pid = this.shells.get(winId);
+    if (pid === undefined || !Number.isInteger(pid) || pid <= 0) return null;
+    try {
+      return parseReadlink(await this.exec('readlink', [`/proc/${pid}/cwd`], { timeoutMs: 5000, maxBuffer: 64 * 1024 }));
+    } catch {
+      return null;
+    }
   }
 
   async isShellIdle(winId: string): Promise<boolean> {

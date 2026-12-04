@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readlinkSync } from 'node:fs';
 import { homedir, userInfo } from 'node:os';
 import { basename, delimiter, posix } from 'node:path';
 import * as nodePty from 'node-pty';
@@ -8,7 +8,7 @@ import { sanitizeEnv } from '../env';
 import { realOrNull } from '../fsutil';
 import { log } from '../log';
 import { LinuxProcSource, PsProcSource, readStat, type ProcessSource } from '../proc';
-import { macAppDirs, xdgAppDirs, type AppDirs, type ExecOptions, type Host } from './types';
+import { macAppDirs, parseLsofCwd, parseReadlink, xdgAppDirs, type AppDirs, type ExecOptions, type Host } from './types';
 
 const PATH_MARK = '__ANUBIS_PATH__';
 
@@ -44,6 +44,8 @@ export function parseLoginPath(stdout: string): string | null {
   return p.includes('/') ? p : null;
 }
 
+type Run = (cmd: string, args: string[], o?: ExecOptions) => Promise<string>;
+
 function run(cmd: string, args: string[], o: ExecOptions = {}): Promise<string> {
   return new Promise((resolve, reject) => {
     execFile(
@@ -65,8 +67,16 @@ export class PosixHost implements Host {
   readonly processes: ProcessSource;
   readonly supportsWatch = true;
   private readonly shell: string;
+  private readonly run: Run;
+  private readonly readlink: (p: string) => string;
 
-  constructor(readonly kind: 'linux' | 'darwin') {
+  /** `run` and `readlink` are for tests (fakes of `execFile` and `fs.readlinkSync`). */
+  constructor(
+    readonly kind: 'linux' | 'darwin',
+    opts: { run?: Run; readlink?: (p: string) => string } = {},
+  ) {
+    this.run = opts.run ?? run;
+    this.readlink = opts.readlink ?? ((p) => readlinkSync(p, 'utf8'));
     this.home = homedir();
     this.shell = resolveShell(kind);
     this.processes = kind === 'linux' ? new LinuxProcSource() : new PsProcSource((c, a) => this.exec(c, a, { timeoutMs: 5000 }));
@@ -74,7 +84,7 @@ export class PosixHost implements Host {
 
   async init(): Promise<void> {
     try {
-      const out = await run(this.shell, ['-lc', `printf '${PATH_MARK}%s\\n' "$PATH"`], { timeoutMs: 5000, maxBuffer: 256 * 1024 });
+      const out = await this.run(this.shell, ['-lc', `printf '${PATH_MARK}%s\\n' "$PATH"`], { timeoutMs: 5000, maxBuffer: 256 * 1024 });
       const p = parseLoginPath(out);
       if (p) process.env.PATH = mergePath(p, process.env.PATH);
     } catch {
@@ -93,6 +103,18 @@ export class PosixHost implements Host {
 
   shellPid(_winId: string, pty: IPty): number | undefined {
     return pty.pid;
+  }
+
+  /** Linux: the `/proc/<pid>/cwd` link (instant). macOS has no `/proc`: `lsof` (about 50–100 ms), so only on demand. */
+  async liveCwd(_winId: string, pty: IPty): Promise<string | null> {
+    const pid = pty.pid;
+    if (!Number.isInteger(pid) || pid <= 0) return null;
+    try {
+      if (this.kind === 'linux') return parseReadlink(this.readlink(`/proc/${pid}/cwd`));
+      return parseLsofCwd(await this.run('lsof', ['-a', '-p', String(pid), '-d', 'cwd', '-Fn'], { timeoutMs: 3000, maxBuffer: 64 * 1024 }));
+    } catch {
+      return null;
+    }
   }
 
   async isShellIdle(_winId: string, pty: IPty, shell: string): Promise<boolean> {
@@ -116,7 +138,7 @@ export class PosixHost implements Host {
   }
 
   exec(cmd: string, args: string[], o: ExecOptions = {}): Promise<string> {
-    return run(cmd, args, o);
+    return this.run(cmd, args, o);
   }
 
   async findClaude(): Promise<string | null> {

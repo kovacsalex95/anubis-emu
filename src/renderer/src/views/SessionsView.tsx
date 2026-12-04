@@ -1,7 +1,6 @@
 import { Plus, RefreshCw, SquarePlus, SquareTerminal } from 'lucide-react';
-import { useAnubis } from '../store';
 import { useUi } from '../ui';
-import { newShellWindow } from '../actions';
+import { newShellWindow, newTabWithShell } from '../actions';
 import { Menu, SectionHeader } from '../components/ui';
 import { SessionsTree } from './sessions/SessionsTree';
 import { startReadyJobs } from './sessions/jobs';
@@ -26,7 +25,7 @@ export function SessionsView() {
         <button type="button" className="btn sv-btn" title={labelWithKey('New Claude session', 'newSession')} data-testid="open-new-session" onClick={() => useUi.getState().openDialog('new-session')}>
           <Plus size={14} aria-hidden /> Session
         </button>
-        <button type="button" className="btn sv-btn" title="New tab" data-testid="new-tab" onClick={() => useAnubis.getState().addTab()}>
+        <button type="button" className="btn sv-btn" title="New tab" data-testid="new-tab" onClick={() => void newTabWithShell()}>
           <SquarePlus size={14} aria-hidden /> Tab
         </button>
         <button type="button" className="btn sv-btn" title={labelWithKey('New shell, split right', 'splitRight')} data-testid="new-shell" onClick={() => newShellWindow(undefined, 'right')}>

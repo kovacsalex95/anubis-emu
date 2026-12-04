@@ -16,7 +16,8 @@ import { registerProvidersIpc } from '../providers/ipc';
 import { listRepos } from '../roots';
 import { isSafeExternalUrl } from '../security';
 import { registerSessionsIpc } from '../sessions/ipc';
-import { closeWindow, createWindow, mergeLayout, publicState } from '../stateMerge';
+import { closeWindow, createWindow, mergeLayout, publicState, setWindowCwd } from '../stateMerge';
+import { acceptLiveCwd } from '../liveCwd';
 import { registerViewsIpc } from '../views/ipc';
 
 const MAX_LAYOUT_BYTES = 2 * 1024 * 1024;
@@ -68,6 +69,20 @@ export function registerIpc(handle: Handle, s: Services, quitting: () => boolean
     if (!res.ok) throw new IpcRefused('state');
     store.update(() => res.state);
     return res.win;
+  });
+  // The shell's current folder, for a new shell beside it; also stored, so a restart reopens the shell there.
+  handle('windows:liveCwd', [IdSchema], async (winId) => {
+    const win = store.get().windows.find((w) => w.id === winId);
+    if (!win) throw new IpcRefused('state');
+    const live = acceptLiveCwd(await ptys.liveCwd(winId), {
+      roots: store.get().settings.workspaceRoots,
+      home: host.home,
+      real: (p) => hfs.real(p),
+      isDir: isDirectory,
+    });
+    if (!live) return win.cwd;
+    store.update((st) => setWindowCwd(st, winId, live));
+    return live;
   });
   handle('windows:close', [IdSchema], (winId) => {
     ptys.close(winId);

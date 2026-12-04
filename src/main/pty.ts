@@ -39,6 +39,12 @@ export class PtyManager {
     return e ? this.host().shellPid(winId, e.pty) : undefined;
   }
 
+  /** The shell's current folder (a shell path), or null when the window has no shell or it cannot be read. */
+  async liveCwd(winId: string): Promise<string | null> {
+    const e = this.entries.get(winId);
+    return e ? this.host().liveCwd(winId, e.pty) : null;
+  }
+
   /** The quoting family of the window's shell; undefined when it has none. */
   family(winId: string): ShellFamily | null | undefined {
     const e = this.entries.get(winId);
