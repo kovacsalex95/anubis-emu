@@ -215,7 +215,9 @@ export const useAnubis = create<AnubisStore>((set, get) => ({
       const order = s.workspaces.some((w) => w.order !== undefined) ? { order: s.workspaces.length } : {};
       return { workspaces: [...s.workspaces, { ...ws, ...order }], activeWorkspaceId: id, activeTabId: null };
     });
-    schedulePersist();
+    // Sent at once: main refuses a window whose new tab names a workspace it does not know yet, and IPC calls
+    // arrive in order, so a shell opened right after this finds the workspace there.
+    void persistNow();
     return id;
   },
   switchWorkspace(id) {
