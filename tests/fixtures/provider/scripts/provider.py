@@ -4,6 +4,10 @@
 Its behaviour comes from the file `mode` beside the manifest (not a command file, so changing it does not pause the
 provider): `ok` (default), `sleep` (never answers), `big` (3 MB on stdout), `badline` (asks to type a line outside its
 patterns), `fail` (stderr and exit 1). Every action is appended to `actions.log`.
+
+Two more optional files beside the manifest: `extra-orchs.json` (a list of session names FIX-2's orchestrators gain)
+and `launch-cwd` (a folder: a labelled start then answers with a launch file for that orchestrator, in that folder,
+instead of a line for the planner).
 """
 import json
 import os
@@ -32,7 +36,16 @@ def common(m):
         sys.exit(1)
 
 
+def read_beside(name, default):
+    try:
+        with open(os.path.join(HERE, name), encoding="utf-8") as f:
+            return f.read().strip()
+    except OSError:
+        return default
+
+
 def snapshot():
+    extra = json.loads(read_beside("extra-orchs.json", "[]"))
     print(json.dumps({
         "protocol": 1,
         "generatedAt": "2026-12-03T10:00:00+01:00",
@@ -42,7 +55,7 @@ def snapshot():
             {"key": "NOJIRA-fixture-run", "title": "Running thing", "status": "running", "priority": 2,
              "orchestratorSession": "NOJIRA-fixture-run · orch"},
             {"key": "FIX-2", "title": "Two orchestrators", "status": "running", "priority": 3,
-             "orchestratorSessions": ["FIX-2 · orch", "FIX-2 · orch api"]},
+             "orchestratorSessions": ["FIX-2 · orch", "FIX-2 · orch api", *extra]},
             {"key": "bad key", "title": "dropped", "status": "ready"},
         ],
         "errors": [],
@@ -60,6 +73,13 @@ def action():
     a, key = req.get("action"), req.get("key", "")
     if a in ("start", "continue"):
         label = (req.get("args") or {}).get("label")
+        cwd = read_beside("launch-cwd", "")
+        if label and cwd:
+            path = os.path.join(HERE, f"launch-{key}-{label}.json")
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump({"version": 1, "key": key, "cwd": cwd, "name": f"{key} · orch {label}"}, f)
+            print(json.dumps({"kind": "launch", "launchFile": path}))
+            return
         print(json.dumps({"kind": "type", "line": f"/start {key} {label}" if label else f"/start {key}"}))
     elif a in ("done", "park"):
         print(json.dumps({"kind": "done", "message": f"{key}: {a}", "refresh": True}))
