@@ -107,6 +107,9 @@ function create(winId: string): Entry {
     // (the page's own listener runs the action). Copy, paste and find act on this terminal.
     const id = shortcutOf(e);
     if (!id) return true;
+    // Returning false only stops xterm. The browser's own action must be cancelled too: Ctrl+Shift+V is Chromium's
+    // "paste as plain text", which fires a paste event that xterm handles as well (the text arrived twice).
+    e.preventDefault();
     if (id === 'copy') {
       const sel = term.getSelection();
       if (sel) void api.clipboard.write(sel);

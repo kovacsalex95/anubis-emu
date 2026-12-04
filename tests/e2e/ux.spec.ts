@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, tempDir, typeLine } from './helpers';
 
@@ -64,5 +65,19 @@ test('zoom changes the terminal font size and saves it', async () => {
   await expect.poll(async () => (await page.evaluate(() => window.anubis.settings.get())).terminal.fontSize).toBe(15);
   await page.keyboard.press('Control+Shift+Digit0');
   await expect.poll(async () => (await page.evaluate(() => window.anubis.settings.get())).terminal.fontSize).toBe(13);
+  await app.close();
+});
+
+test('the paste shortcut pastes once', async () => {
+  const dir = tempDir('anubis-paste-');
+  const out = join(dir, 'pasted.txt');
+  const { app, page } = await launch(join(dir, 'userData'));
+  await page.locator('.xterm').first().click();
+  await typeLine(page, `head -n 1 > '${out}'`);
+  await page.evaluate(() => window.anubis.clipboard.write('paste-once-check'));
+  await page.waitForTimeout(500);
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+V' : 'Control+Shift+V');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => (existsSync(out) ? readFileSync(out, 'utf8') : '')).toBe('paste-once-check\n');
   await app.close();
 });
