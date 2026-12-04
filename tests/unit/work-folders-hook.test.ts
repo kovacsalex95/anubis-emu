@@ -162,6 +162,16 @@ describe('the hook installer, in a scratch HOME', () => {
     expect(JSON.stringify(next)).not.toContain('/old/');
     expect(readHookState(next).installed).toHaveLength(4);
   });
+  it('a handler an older build installed under another file name, in the app\'s hooks folder, counts as the app\'s and is replaced', () => {
+    const old = planSettings(structuredClone(OTHERS), 'install', "python3 '/h/x/.local/share/anubis-emu/hooks/older-events.py'");
+    expect(readHookState(old).installed).toHaveLength(4);
+    const next = planSettings(old, 'install', OWN_CMD);
+    expect(JSON.stringify(next)).not.toContain('older-events.py');
+    expect(readHookState(next).installed).toHaveLength(4);
+    // another app's handler, or a file outside a hooks folder, is not the app's
+    expect(readHookState(planSettings(structuredClone(OTHERS), 'install', "python3 '/h/x/.local/share/other-app/hooks/x.py'")).installed).toEqual([]);
+    expect(readHookState(planSettings(structuredClone(OTHERS), 'install', "python3 '/h/x/anubis-emu/hooks-x/x.py'")).installed).toEqual([]);
+  });
   it('replaceMeta removes META’s handler entries too', () => {
     const next = planSettings(structuredClone(OTHERS), 'install', OWN_CMD, { replaceMeta: true });
     expect(readHookState(next).metaEvents).toEqual([]);

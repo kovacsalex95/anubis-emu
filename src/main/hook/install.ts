@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 import type { AppDirs } from '../host';
+import { APP_DIR_NAME } from '../host/types';
 import { hfs } from '../host/fs';
 import { eventsDirOf } from '../status/events';
 
@@ -14,8 +15,12 @@ import { eventsDirOf } from '../status/events';
 
 export const HOOK_EVENTS = ['SessionStart', 'Stop', 'Notification', 'SessionEnd'] as const;
 export const HANDLER_NAME = 'anubis-events.py';
-/** What marks an entry as the app's (the installed path always holds this). */
-const OWN_MARK = `/anubis-emu/hooks/${HANDLER_NAME}`;
+const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/**
+ * What marks an entry as the app's: a Python handler in the app's own hooks folder (`…/<app dir>/hooks/<file>.py`).
+ * Any file name counts, so a handler an older build installed under another name is recognised and replaced.
+ */
+const OWN_RE = new RegExp(`/${escRe(APP_DIR_NAME)}/hooks/[^/'"\\s]+\\.py(['"]|\\s|$)`);
 /** An orchestrator's own handler (META's `…/scripts/events.py`), which the app's hook can take over. */
 const META_RE = /(^|[\s'"/])scripts\/events\.py['"]?\s*$/;
 
@@ -55,7 +60,7 @@ function commandsOf(group: unknown): string[] {
   return (group.hooks as HookEntry[]).map((h) => (isObj(h) && typeof h.command === 'string' ? h.command : ''));
 }
 
-const isOwn = (cmd: string): boolean => cmd.includes(OWN_MARK);
+const isOwn = (cmd: string): boolean => OWN_RE.test(cmd);
 const isMeta = (cmd: string): boolean => META_RE.test(cmd) && !isOwn(cmd);
 
 export type HookState = {
