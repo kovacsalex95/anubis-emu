@@ -85,8 +85,9 @@ decides only how an action runs (the New session dialog, `/start` typed into MET
 which actions exist (`SourceCan`): what a source cannot do is hidden, never greyed. Two differences stay on purpose:
 
 - **The main button.** Focus when the first orchestrator's window is live. Otherwise a built-in project, which has
-  no planner to ask, continues its newest live or resumable window and else starts; a snapshot project focuses its
-  first orchestrator's window even when it has ended (its pane offers Resume), and else asks its source, by status.
+  no planner to ask, continues its newest live or resumable window and else starts; a snapshot project continues its
+  first orchestrator's window (resuming it when it has ended and can be resumed, else showing it), and with no such
+  window asks its source, by status.
 - **Next.** A snapshot ranks by its own needs-you and priority; the built-in list by live windows, then the sprint.
 
 The collapsed-group setting keeps the built-in list's own ids (`builtin:<group>`), so a choice stored before stays.

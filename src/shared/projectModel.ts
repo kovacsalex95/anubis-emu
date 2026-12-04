@@ -289,8 +289,13 @@ function mainAction(p: Project, ctx: ProjectContext, can: ReadonlySet<SourceCan>
     if (ctx.resumable) return { id: 'continue', label: 'Continue', primary: true, title: 'Resume its last session', winId: ctx.resumable.id, resume: true };
     return can.has('start') ? { id: 'start', label: 'Start', primary: true, title: 'New session, prefilled' } : null;
   }
-  // A snapshot project: its orchestrator's window, even ended (its pane offers Resume), else the source decides.
-  if (ctx.orchWin && p.status !== 'candidate') return focus(ctx.orchWin);
+  // A snapshot project: its first orchestrator's window: resumed when it has ended and can be, else shown; with
+  // none, the source decides.
+  if (ctx.orchWin && p.status !== 'candidate') {
+    const first = ctx.orchestrators[0];
+    if (first?.resumable) return { id: 'continue', label: 'Continue', primary: true, title: 'Resume its orchestrator', winId: ctx.orchWin.id, resume: true };
+    return focus(ctx.orchWin);
+  }
   if (START_STATUSES.has(p.status) && can.has('start')) return { id: 'start', label: 'Start', primary: true, title: `${by} will write the opening prompt (/start ${p.key})` };
   if (CONTINUE_STATUSES.has(p.status) && can.has('continue')) return { id: 'continue', label: 'Continue', primary: true, title: `${by} picks up where it left off (/start ${p.key})` };
   return null;

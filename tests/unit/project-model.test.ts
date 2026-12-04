@@ -166,6 +166,15 @@ describe('several orchestrators', () => {
     expect(projectActions(p, ctx2, META_CAN)[0]!.winId).toBeUndefined();
   });
 
+  it('a snapshot project resumes its ended first orchestrator directly; one that cannot be resumed is shown', () => {
+    const p = fromSnapshot(meta(), 'meta');
+    const o = W('ABC-1 · orch');
+    const ended = projectContext(p, [o], statusMap({ [o.id]: 'exited' }), () => true);
+    expect(projectActions(p, ended, META_CAN)[0]).toMatchObject({ id: 'continue', winId: o.id, resume: true, primary: true });
+    const stale = projectContext(p, [o], statusMap({ [o.id]: 'exited' }), () => false);
+    expect(projectActions(p, stale, META_CAN)[0]).toMatchObject({ id: 'focus', winId: o.id });
+  });
+
   it('the menu lists every orchestrator: focus a live one, resume an ended one, start one not open', () => {
     const p = fromSnapshot(meta({ orchestratorSessions: ['ABC-1 · orch', 'ABC-1 · orch api', 'ABC-1 · orch web'] }), 'meta');
     const first = W('ABC-1 · orch');
