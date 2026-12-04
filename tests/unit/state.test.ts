@@ -137,7 +137,7 @@ describe('state.json', () => {
   });
   it('fills defaults, including auto as the launch permission mode', () => {
     expect(freshState().settings.defaultPermissionMode).toBe('auto');
-    expect(freshState().settings.autoEnter).toBe(false);
+    expect(freshState().settings.autoEnter).toBe(true);
   });
 });
 

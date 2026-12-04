@@ -59,8 +59,9 @@ behind the less obvious rules are in [.claude/docs/](.claude/docs/README.md).
 
 ## Using it: what to know
 
-- **A launch types a line; Enter is yours.** "New session", a launch card and Resume type the `claude …` line into the
-  window's shell and stop. You read it and press Enter (Settings → "Press Enter for me" changes this).
+- **A launch types a visible line, then presses Enter.** "New session", a launch card and Resume type the `claude …`
+  line into the window's shell, where you see it, and press Enter 300 ms later. Turn off Settings → "Press Enter for
+  me" to read each line and press Enter yourself.
 - **The line is cleared first.** Before typing, the app sends Ctrl+E, Ctrl+U, so anything half-typed at that prompt
   cannot merge into the command. It only types into a shell sitting at its prompt (a background job is fine).
 - **The default permission mode is `auto`**, not Claude Code's `default`. New session offers default / acceptEdits /

@@ -4,9 +4,10 @@ Reasoning behind rules that are not obvious from the code. Code comments name th
 
 ## Launching
 
-### Launch lines are typed, Enter is the user's
-A launch types `claude …` into the window's shell and stops. The user reads the line and presses Enter (Settings →
-"Press Enter for me" sends it after 300 ms). The app never runs a command the user cannot see. The page has no "run
+### Launch lines are typed visibly
+A launch types `claude …` into the window's shell, where the user sees it. "Press Enter for me" (on by default; a
+stored value is kept) sends Enter 300 ms later; with it off, the user reads the line and presses Enter. The app never
+runs a command the user cannot see. The page has no "run
 command" call; it sends a `LaunchSpec` and main builds the line from validated parts.
 
 ### Nothing typed contains control characters

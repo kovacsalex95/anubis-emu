@@ -218,7 +218,8 @@ export const SettingsObjectSchema = z
     .object({
       workspaceRoots: WorkspaceRootsSchema.default([]),
       metaRoot: MetaRootSchema.default(''),
-      autoEnter: z.boolean().default(false),
+      /** On for a fresh profile; a stored value is kept. */
+      autoEnter: z.boolean().default(true),
       defaultPermissionMode: PermissionModeSchema.default('auto'),
       notifications: z.preprocess((v) => fromBoolean(v ?? {}), NotificationsSchema).catch(() => NotificationsSchema.parse({})),
       jira: JiraSettingsSchema.default(() => JiraSettingsSchema.parse({})),

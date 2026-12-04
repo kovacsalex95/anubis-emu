@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from
 import { join } from 'node:path';
 import { launch, tempDir, typeLine, waitForFile } from './helpers';
 
-test('the dialog types a validated launch line, and Enter stays the user’s', async () => {
+test('the dialog types a validated launch line; with Press Enter for me off, Enter stays the user’s', async () => {
   const dir = realpathSync(tempDir('anubis-launch-'));
   const devRoot = join(dir, 'dev');
   const repo = join(devRoot, 'repo-a');
@@ -14,7 +14,7 @@ test('the dialog types a validated launch line, and Enter stays the user’s', a
 
   const { app, page } = await launch(join(dir, 'userData'));
   await expect(page.getByTestId('win-tab')).toHaveCount(1);
-  await page.evaluate((root) => window.anubis.settings.set({ workspaceRoots: [root] }), devRoot);
+  await page.evaluate((root) => window.anubis.settings.set({ workspaceRoots: [root], autoEnter: false }), devRoot);
   await page.reload();
   await expect(page.getByTestId('win-tab')).toHaveCount(1);
 
@@ -71,7 +71,7 @@ test('a launch outside the work folders is refused and its window removed', asyn
   mkdirSync(join(devRoot, 'r', '.git'), { recursive: true });
   const { app, page } = await launch(join(dir, 'userData'));
   await expect(page.getByTestId('win-tab')).toHaveCount(1);
-  await page.evaluate((root) => window.anubis.settings.set({ workspaceRoots: [root] }), devRoot);
+  await page.evaluate((root) => window.anubis.settings.set({ workspaceRoots: [root], autoEnter: false }), devRoot);
   const res = await page.evaluate(async (outside) => {
     const st = await window.anubis.state.get();
     return window.anubis.launch(st.windows[0]!.id, { cwd: outside, name: 'x' });
