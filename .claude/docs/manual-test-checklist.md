@@ -33,7 +33,7 @@ a fresh profile, so the first-run steps show.
     META types `/start <KEY>` into META. Edit one of its command files: the provider is paused until trusted again.
 17. A project's main-button menu → New orchestrator… → `api`: META gets `/start <KEY> api` (built-in list: New
     session as `<KEY> · orch api`); its workers show under it in the Sessions tree, the main button still Focuses the
-    first orchestrator.
+    first orchestrator. The same menu's New session (no orchestrator)… opens New session as `<KEY> · main`.
 
 ## Linux extras
 - rpm (Fedora) and deb (Ubuntu) install; the desktop entry appears with the icon; a second launch focuses the first.

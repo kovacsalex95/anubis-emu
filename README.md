@@ -128,7 +128,9 @@ starts it (the plain `pnpm test:e2e` round builds without one).
   label a short word or number (`api`, `frontend`, `2`). The main button (Focus, Continue, Start) targets the first;
   the small menu beside it lists them all and offers **New orchestrator…**, which asks for the label and starts it like
   Start does (a provider or META: `/start <KEY> <label>`; the built-in list: New session as `<KEY> · orch <label>`).
-  In the Sessions tree a worker sits under the orchestrator that launched it, else under the key's first one.
+  **New session (no orchestrator)…** in the same menu opens New session for the project as `<KEY> · main` (a raw
+  session, whatever the source; nothing is asked of the provider). In the Sessions tree a worker sits under the
+  orchestrator that launched it (or that its launch file names), else under the key's first one.
 - **Projects without a provider.** With no META folder set, the Projects view keeps its own list (`projects.json`):
   + Project (a Jira key or a slug, which becomes `NOJIRA-<slug>`), its repositories and an optional docs folder,
   Import… (plan folders, orchestrator repositories, recent sessions and the sprint, as a checklist), and one main

@@ -113,6 +113,11 @@ is listed before its source knows it.
 New session as `<KEY> · orch <label>`. META's template keeps the list in `project.toml`; an older file's single
 field is read as the list and stored as one at the next write, so its upgrade (version 3) has no data step.
 
+A project does not need an orchestrator: the same menu's "New session (no orchestrator)…" opens New session
+prefilled with the project's first repository and `<KEY> · main` (numbered when taken), for every source. It goes
+straight to the dialog, never through a provider, since nothing needs planning; `<KEY> · main` has no orchestrator
+role, so the session sits at its tab's level.
+
 ### Projects without a provider
 With no provider active, the Projects view keeps its own list (`projects.json`): a key, repositories and an optional
 docs folder per project. Ready jobs are looked for in each active project's docs folder, with the same launch-file

@@ -346,6 +346,18 @@ export function orchestratorMenu(ctx: ProjectContext): OrchestratorMenuItem[] {
   }));
 }
 
+/**
+ * A raw session for a project (no orchestrator role): `<KEY> · main`, or `<KEY> · main 2`, … when that name is
+ * taken by an open window. It sits at its tab's level in the Sessions tree.
+ */
+export function rawSessionName(key: string, taken: readonly string[]): string {
+  const used = new Set(taken);
+  for (let i = 1; ; i++) {
+    const name = i === 1 ? `${key} · main` : `${key} · main ${i}`;
+    if (!used.has(name)) return name;
+  }
+}
+
 /* ---- Next ---- */
 
 export type NextItem = {

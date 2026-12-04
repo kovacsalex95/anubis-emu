@@ -12,6 +12,7 @@ import {
   projectActions,
   projectContext,
   providerCan,
+  rawSessionName,
 } from '../../src/shared/projectModel';
 import type { BuiltinProject } from '../../src/shared/projects';
 import type { Win } from '../../src/shared/state';
@@ -185,6 +186,12 @@ describe('several orchestrators', () => {
       { sessionName: 'ABC-1 · orch api', label: 'orch api', act: 'resume', winId: api.id },
       { sessionName: 'ABC-1 · orch web', label: 'orch web', act: 'start', winId: null },
     ]);
+  });
+
+  it('a raw session is `<KEY> · main`, numbered when taken, and has no orchestrator role', () => {
+    expect(rawSessionName('ABC-1', [])).toBe('ABC-1 · main');
+    expect(rawSessionName('ABC-1', ['ABC-1 · main', 'ABC-1 · main 2', 'ABC-2 · main 3'])).toBe('ABC-1 · main 3');
+    expect(orchestratorNamesIn('ABC-1', [W('ABC-1 · main')])).toEqual([]);
   });
 
   it('a new orchestrator needs a source that can start', () => {

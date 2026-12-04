@@ -109,7 +109,7 @@ test('a built-in and a provider project look the same; New orchestrator… on a 
     await own.locator('.p-row').hover();
     await own.getByTestId('row-orchs').click();
     const items = page.getByRole('menuitem');
-    await expect(items).toHaveText(['Start orch', 'New orchestrator…']);
+    await expect(items).toHaveText(['Start orch', 'New orchestrator…', 'New session (no orchestrator)…']);
     await page.getByTestId('orch-new').click();
     await own.getByTestId('new-orch-label').fill('API x');
     await expect(own.getByTestId('new-orch-start')).toBeDisabled();
@@ -132,6 +132,15 @@ test('a built-in and a provider project look the same; New orchestrator… on a 
     // The same actions, minus what the fixture cannot do (archive) and what only the built-in store does.
     expect(theirButtons).toEqual(ownButtons.filter((b) => !['project-archived', 'project-edit', 'project-delete'].includes(b!)));
     expect(theirButtons).toEqual(['project-start', 'project-done', 'project-parked']);
+
+    // A raw session, with no orchestrator and no round trip to the provider: New session as `<KEY> · main`.
+    await theirs.locator('.p-row').hover();
+    await theirs.getByTestId('row-orchs').click();
+    await page.getByTestId('orch-raw').click();
+    await expect(ns.getByTestId('ns-name')).toHaveValue('FIX-1 · main');
+    await page.keyboard.press('Escape');
+    await expect(ns).toHaveCount(0);
+    expect(s.readRun('../provider/actions.log')).toBe('');
   } finally {
     s.stop();
     await app.close();

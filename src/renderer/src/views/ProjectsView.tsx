@@ -23,7 +23,7 @@ import { Chip, IconButton, KeyTag, Menu, Row, SectionHeader, useNow, type MenuIt
 import { useUi } from '../ui';
 import { RefreshButton } from '../components/ui/RefreshButton';
 import { LaunchCards, useLaunchCards } from './projects/LaunchCards';
-import { contextOf, openOrchestrator, runProjectAction, startProject, useProjectList, useProjects } from '../projects';
+import { contextOf, openOrchestrator, runProjectAction, startProject, startRawSession, useProjectList, useProjects } from '../projects';
 
 /**
  * The Projects view: one list of projects, whatever their source (the active provider's snapshot, META's folder, or
@@ -220,9 +220,9 @@ function ProjectRow(props: RowProps) {
             testId: 'orch-item',
           }),
         ),
-        ...(can.includes('newOrchestrator')
-          ? (['separator', { label: 'New orchestrator…', onSelect: () => (openDetail(), setLabelling(true)), testId: 'orch-new' }] as MenuItem[])
-          : []),
+        ...(ctx.orchestrators.length > 0 ? (['separator'] as MenuItem[]) : []),
+        ...(can.includes('newOrchestrator') ? [{ label: 'New orchestrator…', onSelect: () => (openDetail(), setLabelling(true)), testId: 'orch-new' } as MenuItem] : []),
+        { label: 'New session (no orchestrator)…', onSelect: () => startRawSession(p), testId: 'orch-raw' },
       ];
   return (
     <div className="p-item" data-testid="project" data-key={p.key} data-source={p.source} data-status={p.status} data-reassigned={reassigned || undefined}>
@@ -247,7 +247,7 @@ function ProjectRow(props: RowProps) {
                   {main.label}
                 </button>
               )}
-              {menu.length > 0 && <Menu label="Orchestrators" icon={ChevronDown} size="sm" testId="row-orchs" items={menu} />}
+              {menu.length > 0 && <Menu label="Orchestrators and sessions" icon={ChevronDown} size="sm" testId="row-orchs" items={menu} />}
             </span>
           ) : undefined
         }

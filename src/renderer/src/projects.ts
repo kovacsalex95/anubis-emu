@@ -10,6 +10,7 @@ import {
   orchestratorNamesIn,
   projectContext,
   providerCan,
+  rawSessionName,
   type Project,
   type ProjectAction,
   type ProjectContext,
@@ -157,6 +158,15 @@ export async function runProjectAction(p: Project, a: ProjectAction): Promise<st
       if (a.id === 'active') return null;
       return typeMetaCommand(a.id, p.key, a.id);
   }
+}
+
+/**
+ * "New session…": a raw session for the project, whatever its source (no orchestrator, no provider round trip): New
+ * session, prefilled with its first repository and `<KEY> · main` (decisions.md "Several orchestrators").
+ */
+export function startRawSession(p: Pick<Project, 'key' | 'repos'>): void {
+  const names = useAnubis.getState().windows.flatMap((w) => (w.claude ? [w.claude.name] : []));
+  useUi.getState().openNewSession({ cwd: p.repos[0] ?? null, name: rawSessionName(p.key, names), key: p.key });
 }
 
 /** One orchestrator from the main button's menu: show it, resume it, or start it. */
