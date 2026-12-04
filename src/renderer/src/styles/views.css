@@ -31,3 +31,8 @@
 .p-footer button.link.on { color: var(--accent); }
 
 .jira-text { white-space: pre-wrap; word-break: break-word; font-family: inherit; font-size: var(--fs-2); color: var(--fg-2); margin: 2px 0; max-height: 320px; overflow-y: auto; }
+/* The main button and its orchestrators menu, side by side. */
+.p-main { display: inline-flex; align-items: center; gap: 2px; }
+.p-newOrch { display: grid; gap: 4px; }
+.p-newOrch label { display: flex; align-items: center; gap: 8px; }
+.p-newOrch input { width: 14em; }

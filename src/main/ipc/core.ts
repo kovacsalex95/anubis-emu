@@ -4,6 +4,7 @@ import { hfs } from '../host/fs';
 import { z } from 'zod';
 import { IdSchema } from '../../shared/ids';
 import { KeySchema } from '../../shared/meta';
+import { ORCH_LABEL_RE } from '../../shared/sessions';
 import { posixAbsPath } from '../../shared/paths';
 import { LayoutSaveSchema, MetaRootSchema, SettingsPatchSchema, WindowCreateSchema, WorkspaceRootsSchema, type Settings } from '../../shared/state';
 import type { FolderProblems } from '../../shared/api';
@@ -135,7 +136,7 @@ export function registerIpc(handle: Handle, s: Services, quitting: () => boolean
   handle('meta:cards', [], () => s.meta.cards());
   handle('meta:launchCard', [IdSchema, FileSchema], (winId, file) => s.meta.launchCard(winId, file));
   handle('meta:dismissCard', [FileSchema], (file) => s.meta.dismissCard(file));
-  handle('meta:start', [KeySchema], (key) => s.meta.startViaMeta(key));
+  handle('meta:start', [KeySchema, z.string().regex(ORCH_LABEL_RE).nullable()], (key, label) => s.meta.startViaMeta(key, label));
   registerJiraIpc(handle, s.jira, () => pushSettings(store.get().settings));
 
   handle('app:info', [], async () => ({ claudeVersion: await s.claudeVersion }));

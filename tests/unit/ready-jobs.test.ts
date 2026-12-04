@@ -70,7 +70,7 @@ describe('discovery', () => {
         inboxNew: 0,
         sessions: [],
         docs: i === 1 ? null : `/d/${i}`,
-        orchestratorSession: null,
+        orchestratorSessions: [],
         assignee: null,
         reassigned: null,
       })),
@@ -130,7 +130,7 @@ describe('ReadyJobs', () => {
     store.update((s) => ({ ...s, settings: { ...s.settings, workspaceRoots: [f.dev] } }));
     const a = writeJob(join(f.docs, 'a'), { cwd: f.repo, name: 'PROJ-1 · w a' });
     const b = writeJob(join(f.docs, 'b'), { cwd: f.repo, name: 'PROJ-1 · w b' });
-    const view = { ok: true, generatedAt: null, fetchedAt: 0, errors: [], projects: [{ key: 'PROJ-1', status: 'running', docs: f.docs, orchestratorSession: 'PROJ-1 · orch' }] } as unknown as MetaView;
+    const view = { ok: true, generatedAt: null, fetchedAt: 0, errors: [], projects: [{ key: 'PROJ-1', status: 'running', docs: f.docs, orchestratorSessions: ['PROJ-1 · orch', 'PROJ-1 · orch api'] }] } as unknown as MetaView;
     const launch = vi.fn(async () => ({ ok: true as const, sessionId: 'x' }));
     const pushes: number[] = [];
     const jobs = new ReadyJobs({
@@ -165,7 +165,7 @@ describe('shared docs folders', () => {
     const store = new Store(join(f.dir, 'state.json'));
     store.update((s) => ({ ...s, settings: { ...s.settings, workspaceRoots: [f.dev] } }));
     writeJob(join(f.docs, 'a'), { cwd: f.repo, key: 'PROJ-2', name: 'PROJ-2 · w a' });
-    const proj = (key: string) => ({ key, status: 'running', docs: f.docs, orchestratorSession: null });
+    const proj = (key: string) => ({ key, status: 'running', docs: f.docs, orchestratorSessions: [] });
     const view = { ok: true, generatedAt: null, fetchedAt: 0, errors: [], projects: [proj('PROJ-1'), proj('PROJ-2')] } as unknown as MetaView;
     const jobs = new ReadyJobs({ store, snapshot: async () => view, metaCards: () => [], metaLaunch: async () => ({ ok: false, error: '' }), metaDismiss: () => {}, launch: async () => ({ ok: false, error: '' }), push: () => {}, watch: false });
     await jobs.rescan();

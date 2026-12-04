@@ -124,12 +124,12 @@ export function readWorkerJob(file: string, project: { key: string; docsReal: st
   return job;
 }
 
-/** The projects whose `docs` are searched, from a META view. */
+/** The projects whose `docs` are searched, from a META view. A ready job goes under the first orchestrator. */
 export function docsProjects(view: MetaView | null): DocsProject[] {
   if (!view?.ok) return [];
   return view.projects
     .filter((p) => ACTIVE_STATUSES.has(p.status) && !!p.docs && p.docs.startsWith('/'))
-    .map((p) => ({ key: p.key, docs: p.docs!, orchestratorSession: p.orchestratorSession }));
+    .map((p) => ({ key: p.key, docs: p.docs!, orchestratorSession: p.orchestratorSessions[0] ?? null }));
 }
 
 function fromCard(c: LaunchCard): ReadyJob {

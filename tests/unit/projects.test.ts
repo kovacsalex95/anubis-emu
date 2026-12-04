@@ -4,16 +4,9 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { ProjectsStore } from '../../src/main/projects/store';
 import { fromOrchestrators, fromPlans, fromSessions, importCandidates, transcriptDirName } from '../../src/main/projects/import';
-import {
-  builtinActions,
-  groupBuiltin,
-  nextFromMeta,
-  nextItems,
-  normalizeKey,
-  projectContext,
-  startPrefill,
-  type BuiltinProject,
-} from '../../src/shared/projects';
+import { normalizeKey, startPrefill, type BuiltinProject } from '../../src/shared/projects';
+import { BUILTIN_CAN, fromBuiltin, fromSnapshot, groupProjects, nextItems, projectActions, projectContext } from '../../src/shared/projectModel';
+import type { MetaProject } from '../../src/shared/meta';
 import { runningRows } from '../../src/shared/toolbarModel';
 import { buildTree } from '../../src/shared/sessionsTree';
 import type { Tab, Win } from '../../src/shared/state';
@@ -166,8 +159,11 @@ function W(name: string | null, extra: Partial<Win> = {}): Win {
 const statusMap = (m: Record<string, WinStatus>) => (id: string) => m[id];
 
 describe('built-in actions', () => {
-  const labels = (p: BuiltinProject, wins: Win[], st: Record<string, WinStatus>, resumable = false) =>
-    builtinActions(p, projectContext(p.key, wins, statusMap(st), () => resumable)).map((a) => `${a.label}${a.primary ? '*' : ''}`);
+  const acts = (b: BuiltinProject, wins: Win[], st: Record<string, WinStatus>, resumable = false) => {
+    const p = fromBuiltin(b);
+    return projectActions(p, projectContext(p, wins, statusMap(st), () => resumable), BUILTIN_CAN);
+  };
+  const labels = (b: BuiltinProject, wins: Win[], st: Record<string, WinStatus>, resumable = false) => acts(b, wins, st, resumable).map((a) => `${a.label}${a.primary ? '*' : ''}`);
 
   it('Start when nothing runs; Continue on a live window; Focus on the orchestrator', () => {
     expect(labels(P('A-1'), [], {})).toEqual(['Start*', 'Done', 'Park', 'Archive', 'Edit', 'Delete']);
@@ -179,8 +175,7 @@ describe('built-in actions', () => {
 
   it('Continue resumes the newest ended session when it can be resumed', () => {
     const w = W('A-1 · main');
-    const acts = builtinActions(P('A-1'), projectContext('A-1', [w], statusMap({ [w.id]: 'exited' }), () => true));
-    expect(acts[0]).toMatchObject({ id: 'continue', resume: true, winId: w.id });
+    expect(acts(P('A-1'), [w], { [w.id]: 'exited' }, true)[0]).toMatchObject({ id: 'continue', resume: true, winId: w.id });
     expect(labels(P('A-1'), [w], { [w.id]: 'exited' }, false)[0]).toBe('Start*');
   });
 
@@ -196,16 +191,19 @@ describe('built-in actions', () => {
     expect(labels(P('A-1', 'archived'), [], {})).toEqual(['Reopen', 'Edit', 'Delete']);
   });
 
-  it("Start's prefill: the first repo, · orch with a docs folder, else · main", () => {
+  it("Start's prefill: the first repo, · orch with a docs folder, else · main; a label names a further orchestrator", () => {
     expect(startPrefill(P('A-1'))).toEqual({ cwd: '/dev/app', name: 'A-1 · main', key: 'A-1' });
     expect(startPrefill(P('A-1', 'active', { docsDir: '/dev/docs', repos: [] }))).toEqual({ cwd: null, name: 'A-1 · orch', key: 'A-1' });
+    expect(startPrefill(P('A-1'), 'api')).toEqual({ cwd: '/dev/app', name: 'A-1 · orch api', key: 'A-1' });
   });
 
-  it('groups: needs you first, then active, parked, done, archived', () => {
+  it('groups: needs you first, then active, parked, done, archived; newest first inside one', () => {
     const w = W('B-2 · main');
-    const ctxOf = (p: BuiltinProject) => projectContext(p.key, [w], statusMap({ [w.id]: 'needs-you' }), () => false);
-    const g = groupBuiltin([P('A-1'), P('B-2'), P('C-3', 'parked'), P('D-4', 'done')], ctxOf);
-    expect(g.map((x) => `${x.id}:${x.projects.map((p) => p.key).join(',')}`)).toEqual(['needs:B-2', 'active:A-1', 'parked:C-3', 'done:D-4', 'archived:']);
+    const ctxOf = (p: ReturnType<typeof fromBuiltin>) => projectContext(p, [w], statusMap({ [w.id]: 'needs-you' }), () => false).needsYou;
+    const list = [P('A-1'), P('B-2'), P('C-3', 'parked'), P('D-4', 'done'), P('E-5', 'active', { createdAt: '2026-12-02T00:00:00Z' })].map((b) => fromBuiltin(b));
+    const g = groupProjects(list, ctxOf).filter((x) => ['needs', 'active', 'parked', 'done', 'archived'].includes(x.id));
+    expect(g.map((x) => `${x.id}:${x.projects.map((p) => p.key).join(',')}`)).toEqual(['needs:B-2', 'active:E-5,A-1', 'parked:C-3', 'done:D-4', 'archived:']);
+    expect(groupProjects(list, ctxOf).filter((x) => !['needs', 'active', 'parked', 'done', 'archived'].includes(x.id)).every((x) => x.projects.length === 0)).toBe(true);
   });
 });
 
@@ -218,13 +216,13 @@ describe("Next's ordering", () => {
       windows: [needs, live, ended],
       statusOf: statusMap({ [needs.id]: 'needs-you', [live.id]: 'idle', [ended.id]: 'exited' }),
       canResume: (w) => w.id === ended.id,
-      builtin: [
+      projects: [
         P('A-1', 'active', { createdAt: '2026-12-03T00:00:00Z' }),
         P('B-2', 'active', { createdAt: '2026-11-01T00:00:00Z' }),
         P('C-3', 'active', { createdAt: '2026-11-02T00:00:00Z' }),
         P('D-4', 'parked'),
         P('E-5', 'active', { jiraKey: 'J-7' }),
-      ],
+      ].map((b) => fromBuiltin(b)),
       jira: [
         { key: 'J-7', title: 'already E-5' },
         { key: 'J-8', title: 'new one' },
@@ -235,26 +233,31 @@ describe("Next's ordering", () => {
       'focus:Z-9 · w 1',
       'focus:B-2',
       'resume:C-3',
-      'start-builtin:A-1',
-      'start-builtin:E-5',
+      'start:A-1',
+      'start:E-5',
       'add-jira:J-8',
     ]);
   });
 
   it('a project whose only live session needs you is not listed twice', () => {
     const w = W('A-1 · main');
-    const items = nextItems({ windows: [w], statusOf: statusMap({ [w.id]: 'needs-you' }), canResume: () => false, builtin: [P('A-1')], jira: [] });
+    const items = nextItems({ windows: [w], statusOf: statusMap({ [w.id]: 'needs-you' }), canResume: () => false, projects: [fromBuiltin(P('A-1'))], jira: [] });
     expect(items).toHaveLength(1);
     expect(items[0]!.act).toEqual({ kind: 'focus', winId: w.id });
   });
 
   it("with META: needs you, then continue, then can start, by rank; focus when the orchestrator's window exists", () => {
-    const mp = (key: string, status: string, rank: number, needsYou: string | null = null) => ({ key, title: key, status, rank, needsYou, orchestratorSession: `${key} · orch` });
-    const items = nextFromMeta(
-      [mp('A-1', 'ready', 2), mp('B-2', 'running', 3), mp('C-3', 'waiting', 1, 'answer the question'), mp('D-4', 'candidate', 0), mp('E-5', 'parked', 1), mp('F-6', 'running', 1)],
-      (s) => (s === 'F-6 · orch' ? 'wF' : null),
-    );
-    expect(items.map((i) => `${i.key}:${i.act.kind}`)).toEqual(['C-3:meta-start', 'F-6:focus', 'B-2:meta-start', 'A-1:meta-start', 'D-4:meta-start']);
+    const mp = (key: string, status: string, rank: number, needsYou: string | null = null) =>
+      fromSnapshot({ key, title: key, status, rank, needsYou, orchestratorSessions: [`${key} · orch`] } as unknown as MetaProject, 'meta');
+    const f6 = W('F-6 · orch');
+    const items = nextItems({
+      projects: [mp('A-1', 'ready', 2), mp('B-2', 'running', 3), mp('C-3', 'waiting', 1, 'answer the question'), mp('D-4', 'candidate', 0), mp('E-5', 'parked', 1), mp('F-6', 'running', 1)],
+      windows: [f6],
+      statusOf: statusMap({ [f6.id]: 'exited' }),
+      canResume: () => false,
+      jira: [{ key: 'J-1', title: 'not offered with a provider' }],
+    });
+    expect(items.map((i) => `${i.key}:${i.act.kind}`)).toEqual(['C-3:start', 'F-6:focus', 'B-2:start', 'A-1:start', 'D-4:start']);
     expect(items[0]!.reason).toBe('needs you: answer the question');
   });
 });
