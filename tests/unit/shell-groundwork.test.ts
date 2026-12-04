@@ -48,7 +48,7 @@ describe('schema defaults', () => {
     expect(terminal.fontSize).toBe(13);
     expect(notifications).toEqual({ needsYou: false, finished: false }); // the old boolean, for both kinds
     const { jira: oldJira, notifications: _n, devRoot, ...oldRest } = OLD.settings;
-    expect(rest).toEqual({ ...oldRest, workspaceRoots: [devRoot] }); // the old dev root became the one work folder
+    expect(rest).toEqual({ ...oldRest, workspaceRoots: [devRoot], providers: [], activeProvider: '' }); // the old dev root became the one work folder; no provider
     expect(jira).toEqual({ ...oldJira, hidden: [] });
     expect(ui).toEqual({ view: 'sessions', sidebarWidth: 280, sidebarOpen: true, collapsedGroups: [] });
     expect(projects).toEqual({ showDone: false, showArchived: false });

@@ -111,6 +111,10 @@ export class PosixHost implements Host {
     pty.kill('SIGHUP');
   }
 
+  commandLine(cmd: string, args: readonly string[], cwd?: string): { file: string; args: string[]; cwd?: string } {
+    return { file: cmd, args: [...args], ...(cwd ? { cwd } : {}) };
+  }
+
   exec(cmd: string, args: string[], o: ExecOptions = {}): Promise<string> {
     return run(cmd, args, o);
   }

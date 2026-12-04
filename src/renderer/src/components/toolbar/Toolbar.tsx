@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useProjectsMode } from '../../providers';
 import { Activity, ListChecks } from 'lucide-react';
 import { buildTree } from '../../../../shared/sessionsTree';
 import { nextFromMeta, nextItems, type NextItem } from '../../../../shared/projects';
@@ -60,7 +61,7 @@ function useNextItems(): NextItem[] {
   const windows = useAnubis((s) => s.windows);
   const statuses = useAnubis((s) => s.statuses);
   const exited = useAnubis((s) => s.exited);
-  const builtin = useAnubis((s) => !s.settings?.metaRoot);
+  const builtin = useProjectsMode() === 'builtin';
   const projects = useProjects((s) => s.list);
   const sprint = useJira((s) => s.sprint);
   const meta = useMetaView((s) => s.view);

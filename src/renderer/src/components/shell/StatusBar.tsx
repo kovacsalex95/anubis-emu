@@ -4,6 +4,7 @@ import type { WinStatus } from '../../../../shared/status';
 import { useAnubis } from '../../store';
 import { useUi } from '../../ui';
 import { useMetaView } from '../../meta';
+import { useProviders } from '../../providers';
 import { useJira } from '../../jira';
 import { revealWindow } from '../TabView';
 import { StatusDot } from '../ui';
@@ -38,6 +39,8 @@ export function StatusBar() {
   const jiraAt = useJira((s) => s.syncedAt);
   // Background polls show a small spinner in their item.
   const metaLoading = useMetaView((s) => s.loading);
+  const planner = useProviders((s) => s.planner);
+  const source = meta?.ok && meta.provider ? meta.provider.name : 'META';
   const jiraLoading = useJira((s) => s.loading);
   const [claude, setClaude] = useState<string | null | undefined>(undefined);
   useEffect(() => {
@@ -73,9 +76,14 @@ export function StatusBar() {
       </button>
       <span className="sb-grow" />
       {!(meta && !meta.ok && meta.notConfigured) && (
-        <span className="sb-item static" data-testid="sb-meta" title={meta && !meta.ok ? meta.error : "META's snapshot time"}>
+        <span className="sb-item static" data-testid="sb-meta" title={meta && !meta.ok ? meta.error : `${source}'s snapshot time`}>
           {metaLoading && <Loader size={10} className="spin sb-spin" aria-label="loading" data-testid="sb-meta-spin" />}
-          META {metaAt ?? '—'}
+          {source} {metaAt ?? '—'}
+        </span>
+      )}
+      {planner && planner.queued > 0 && (
+        <span className="sb-item static" data-testid="sb-planner" title={`Lines waiting for ${planner.name}'s planner session to be idle`}>
+          Planner: {planner.queued} queued
         </span>
       )}
       <span className="sb-item static" data-testid="sb-jira" title="Jira: last sync">

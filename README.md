@@ -78,6 +78,12 @@ behind the less obvious rules are in [.claude/docs/](.claude/docs/README.md).
   button per row: **Start** (New session, prefilled), **Continue** (focus or resume the last session) or **Focus**.
   A Jira issue offers "Add to projects". Ready jobs are also looked for in each active project's docs folder; the
   launch-file format is in [docs/contracts/launch-file.md](docs/contracts/launch-file.md).
+- **Providers.** A provider is an outside program (a folder with `anubis-provider.json`) that brings projects and
+  actions; META is one. Settings → Integrations → Providers shows its exact commands and the lines it may type before
+  you trust it, and pauses it when any of its files change. Its commands run with no shell, with a timeout and an
+  output cap, where the shells run (inside WSL on Windows). One provider is active at a time; its snapshot fills the
+  Projects view. Lines it asks to type go only to its own planner session (`claude -n "<its session name>"`, opened on
+  demand in its folder), only when they match the patterns it declared, and only while that session is idle.
 - **The toolbar** above the terminals shows the active tab, **Next** (what needs you, then what to continue or start)
   and **Running** (every live Claude session as a tree; Enter or a click focuses it).
 - **Quitting ends the shells.** If a session is busy or waiting for you, quitting asks first. After the next start a

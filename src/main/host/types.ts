@@ -49,6 +49,12 @@ export interface Host {
   isShellIdle(winId: string, pty: IPty, shell: string): Promise<boolean>;
   /** Ends a shell: SIGHUP on Linux and macOS, as a terminal closing a tab; ends `wsl.exe` on Windows. */
   closeShell(pty: IPty): void;
+  /**
+   * How to start `cmd args` in the shell's world with `execFile` (no shell): the program on this machine, its
+   * arguments, and the cwd on this machine. `cwd` is a shell path. Linux and macOS: the program itself; Windows:
+   * `wsl.exe` running it in the distro, in `cwd`, with the login PATH.
+   */
+  commandLine(cmd: string, args: readonly string[], cwd?: string): { file: string; args: string[]; cwd?: string };
   /** Runs a program in the shell's world with the login PATH, no shell, and resolves with its stdout. */
   exec(cmd: string, args: string[], o?: ExecOptions): Promise<string>;
   /** The `claude` executable (a shell path), or null. */

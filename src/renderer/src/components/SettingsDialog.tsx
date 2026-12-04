@@ -7,6 +7,7 @@ import { useAnubis } from '../store';
 import { useUi, type SettingsSection } from '../ui';
 import { JiraSettings } from './JiraSettings';
 import { HookSettings } from './settings/HookSettings';
+import { ProviderSettings } from './settings/ProviderSettings';
 import { RootsEditor } from './settings/RootsEditor';
 import { Modal } from './ui';
 
@@ -195,7 +196,14 @@ export function SettingsDialog() {
         </>
       )}
 
-      {section === 'integrations' && <HookSettings />}
+      {section === 'integrations' && (
+        <>
+          <h4>Claude Code hook</h4>
+          <HookSettings />
+          <h4>Providers</h4>
+          <ProviderSettings />
+        </>
+      )}
       {section === 'jira' && <JiraSettings />}
       {error && <p className="error">{error}</p>}
     </Modal>

@@ -1,11 +1,13 @@
 import { join } from 'node:path';
 import type { Win } from '../../shared/state';
 import type { StatusMap } from '../../shared/status';
+import type { MetaView } from '../../shared/meta';
 import { JiraService, type TokenCrypto } from '../jira/service';
 import { Launcher } from '../launch/launcher';
 import { log } from '../log';
 import { MetaBridge } from '../meta/bridge';
 import { ProjectsStore } from '../projects/store';
+import { ProviderHost } from '../providers/host';
 import { PtyManager } from '../pty';
 import { ReadyJobs } from '../sessions/readyJobs';
 import { StatusEngine } from '../status/engine';
@@ -24,6 +26,10 @@ export type Services = {
   jira: JiraService;
   /** The built-in projects (their `docsDir` feeds the ready jobs). */
   projects: ProjectsStore;
+  /** The provider host: its snapshot replaces META's when a provider is active. */
+  providers: ProviderHost;
+  /** The active provider's snapshot, else META's. */
+  projectsSnapshot(force: boolean): Promise<MetaView>;
   page: Page;
   host: Host;
   /** `claude --version`, read once at start; null when claude is missing or the call failed. */
@@ -70,6 +76,7 @@ export async function createServices(o: ServicesOptions): Promise<Services> {
   // assigned before the engine starts.
   let meta: MetaBridge | null = null;
   let readyJobs: ReadyJobs | null = null;
+  let providers: ProviderHost | null = null;
   const status = new StatusEngine({
     store,
     ptys,
@@ -77,6 +84,7 @@ export async function createServices(o: ServicesOptions): Promise<Services> {
     pushStatuses: (m: StatusMap) => {
       page.send('status:update', m);
       meta?.onStatuses();
+      providers?.onStatuses();
     },
     pushWindows,
     onNeedsYou: o.onNeedsYou,
@@ -98,9 +106,19 @@ export async function createServices(o: ServicesOptions): Promise<Services> {
     reveal: (winId) => page.send('window:reveal', winId),
   });
   const bridge = meta;
+  const provHost = new ProviderHost({
+    store,
+    ptys,
+    statusOf: (winId) => status.statusOf(winId),
+    launch: (winId, spec, opts) => launcher.launch(winId, spec, opts),
+    reveal: (winId) => page.send('window:reveal', winId),
+    send: (channel, payload) => page.send(channel, payload),
+  });
+  providers = provHost;
+  const projectsSnapshot = (force: boolean) => (provHost.activeEntry() ? provHost.snapshot(force) : bridge.snapshot(force));
   const jobs = new ReadyJobs({
     store,
-    snapshot: () => bridge.snapshot(false),
+    snapshot: () => projectsSnapshot(false),
     metaCards: () => bridge.cards(),
     metaLaunch: (winId, file) => bridge.launchCard(winId, file),
     metaDismiss: (file) => bridge.dismissCard(file),
@@ -125,6 +143,8 @@ export async function createServices(o: ServicesOptions): Promise<Services> {
     readyJobs: jobs,
     jira,
     projects,
+    providers: provHost,
+    projectsSnapshot,
     page,
     host,
     claudeVersion: readClaudeVersion(host, claudePath),

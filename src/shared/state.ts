@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { IdSchema } from './ids';
 import { LaunchSpecSchema, PermissionModeSchema, UUID_RE, NAME_RE } from './launch';
 import { posixAbsPath } from './paths';
+import { MAX_PROVIDERS, ProviderEntrySchema } from './provider';
 
 /** Eight colours readable on the dark theme. */
 export const COLORS = ['blue', 'teal', 'green', 'yellow', 'orange', 'red', 'pink', 'purple'] as const;
@@ -224,6 +225,10 @@ export const SettingsObjectSchema = z
       projects: ProjectsSettingsSchema.catch(() => ProjectsSettingsSchema.parse({})).default(() => ProjectsSettingsSchema.parse({})),
       terminal: TerminalSettingsSchema.catch(() => TerminalSettingsSchema.parse({})).default(() => TerminalSettingsSchema.parse({})),
       wslDistro: WslDistroSchema.catch('').default(''),
+      /** Trusted providers (main writes these through `providers:*`; `settings:set` cannot). */
+      providers: z.array(ProviderEntrySchema).max(MAX_PROVIDERS).catch([]).default([]),
+      /** The one active provider's id, or '' for none (the built-in list). */
+      activeProvider: z.string().max(40).catch('').default(''),
     })
     .strip();
 export const SettingsSchema = z.preprocess(migrateSettings, SettingsObjectSchema);

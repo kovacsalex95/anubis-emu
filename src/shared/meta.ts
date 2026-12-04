@@ -75,9 +75,15 @@ export type MetaProject = {
   orchestratorSession: string | null;
   assignee: string | null;
   reassigned: boolean | null;
+  /** Provider only: whether Start is advised, with reasons. */
+  canStart?: 'ok' | 'warn' | 'block' | null;
+  canStartReasons?: string[];
 };
+
+/** Set when the view comes from the active provider's `snapshot` (not from META's folder). */
+export type ViewProvider = { id: string; name: string; capabilities: string[]; statuses: string[] };
 export type MetaView =
-  | { ok: true; generatedAt: string | null; fetchedAt: number; projects: MetaProject[]; errors: string[] }
+  | { ok: true; generatedAt: string | null; fetchedAt: number; projects: MetaProject[]; errors: string[]; provider?: ViewProvider }
   /** `notConfigured`: no META folder is set; the UI then says nothing about META. */
   | { ok: false; error: string; fetchedAt: number; notConfigured?: boolean };
 

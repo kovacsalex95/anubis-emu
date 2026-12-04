@@ -35,10 +35,14 @@ export class Launcher {
 
   constructor(private readonly deps: Deps) {}
 
-  async launch(winId: string, raw: unknown): Promise<LaunchResult> {
+  /**
+   * `opts` is main's only (never from the page): `extraRoots` lets a trusted provider's planner start in its own
+   * folder, `submit` presses Enter whatever `autoEnter` says (the planner launch is submitted).
+   */
+  async launch(winId: string, raw: unknown, opts: { extraRoots?: readonly string[]; submit?: boolean } = {}): Promise<LaunchResult> {
     const { store, ptys } = this.deps;
     const settings = store.get().settings;
-    const v = validateSpec(raw, settings.workspaceRoots);
+    const v = validateSpec(raw, [...settings.workspaceRoots, ...(opts.extraRoots ?? [])]);
     if (!v.ok) return v;
     const spec = v.spec;
     const win = store.get().windows.find((w) => w.id === winId);
@@ -63,7 +67,8 @@ export class Launcher {
         return { ok: false, error: errText(err) };
       }
       ptys.input(winId, CLEAR_LINE + line);
-      if (settings.autoEnter) {
+      const submit = settings.autoEnter || opts.submit === true;
+      if (submit) {
         setTimeout(() => {
           if (ptys.has(winId)) ptys.input(winId, '\r');
         }, ENTER_DELAY_MS);
@@ -86,7 +91,7 @@ export class Launcher {
       }));
       this.deps.pushWindows(next.windows.filter((w) => w.id === winId));
       this.deps.onTyped?.(winId, sessionId);
-      log('info', 'launch typed', { winId, resume: !!spec.resume, autoEnter: settings.autoEnter });
+      log('info', 'launch typed', { winId, resume: !!spec.resume, autoEnter: submit });
       return { ok: true, sessionId };
     } finally {
       this.busy.delete(winId);

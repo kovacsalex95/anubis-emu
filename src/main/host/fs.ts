@@ -61,6 +61,10 @@ export const hfs = {
       return null;
     }
   },
+  /** Throws like readFileSync. */
+  readBytes(p: string): Buffer {
+    return readFileSync(hp(p));
+  },
   /** The file's text, or null when it does not exist. Other errors throw. */
   readTextOrNull(p: string): string | null {
     try {

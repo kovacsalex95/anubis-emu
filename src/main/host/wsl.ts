@@ -180,9 +180,13 @@ export class WslHost implements Host {
     pty.kill();
   }
 
-  /** Runs through the login shell, so PATH is the one the user's shells have. */
+  /** Through the login shell, so PATH is the one the user's shells have; `exec` replaces the shell with the program. */
+  commandLine(cmd: string, args: readonly string[], cwd?: string): { file: string; args: string[]; cwd?: string } {
+    return { file: 'wsl.exe', args: [...this.base(), ...(cwd ? ['--cd', cwd] : []), '-e', this.shell, '-lc', 'exec "$0" "$@"', cmd, ...args] };
+  }
+
   exec(cmd: string, args: string[], o: ExecOptions = {}): Promise<string> {
-    return this.run([...this.base(), ...(o.cwd ? ['--cd', o.cwd] : []), '-e', this.shell, '-lc', 'exec "$0" "$@"', cmd, ...args], o);
+    return this.run(this.commandLine(cmd, args, o.cwd).args, o);
   }
 
   async findClaude(): Promise<string | null> {

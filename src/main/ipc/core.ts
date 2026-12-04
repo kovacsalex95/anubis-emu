@@ -12,6 +12,7 @@ import { IpcRefused, type makeHandle } from '../ipc';
 import { registerJiraIpc } from '../jira/ipc';
 import { registerHookIpc } from '../hook/ipc';
 import { registerProjectsIpc } from '../projects/ipc';
+import { registerProvidersIpc } from '../providers/ipc';
 import { listRepos } from '../roots';
 import { isSafeExternalUrl } from '../security';
 import { registerSessionsIpc } from '../sessions/ipc';
@@ -129,7 +130,8 @@ export function registerIpc(handle: Handle, s: Services, quitting: () => boolean
   });
 
   const FileSchema = posixAbsPath(4096);
-  handle('meta:snapshot', [z.boolean()], (force) => s.meta.snapshot(force));
+  // With an active provider, the Projects view (and Next, the Jira badges) read its snapshot instead.
+  handle('meta:snapshot', [z.boolean()], (force) => s.projectsSnapshot(force));
   handle('meta:cards', [], () => s.meta.cards());
   handle('meta:launchCard', [IdSchema, FileSchema], (winId, file) => s.meta.launchCard(winId, file));
   handle('meta:dismissCard', [FileSchema], (file) => s.meta.dismissCard(file));
@@ -147,4 +149,5 @@ export function registerIpc(handle: Handle, s: Services, quitting: () => boolean
   registerViewsIpc(handle, s);
   registerHookIpc(handle, host);
   registerProjectsIpc(handle, s);
+  registerProvidersIpc(handle, s.providers, () => s.meta.invalidate());
 }

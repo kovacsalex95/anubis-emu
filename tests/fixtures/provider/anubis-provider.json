@@ -1,0 +1,15 @@
+{
+  "protocol": 1,
+  "name": "Fixture",
+  "description": "A tiny provider for Anubis's tests",
+  "commands": {
+    "snapshot": ["python3", "scripts/provider.py", "snapshot"],
+    "action": ["python3", "scripts/provider.py", "action"]
+  },
+  "planner": {
+    "sessionName": "Fixture planner",
+    "cwd": ".",
+    "typePatterns": ["^/start [A-Z][A-Z0-9]{0,15}-[0-9A-Z]{1,20}$", "^/start NOJIRA-[a-z0-9-]{1,60}$", "^/next$"]
+  },
+  "capabilities": ["projects", "start", "continue", "done", "park", "next", "frobnicate"]
+}

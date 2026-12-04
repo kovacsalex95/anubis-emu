@@ -7,6 +7,7 @@ import { revealWindow } from '../components/TabView';
 import { Chip, KeyTag, Row, SectionHeader, useNow } from '../components/ui';
 import { RefreshButton } from '../components/ui/RefreshButton';
 import { BuiltinProjectsView } from './projects/BuiltinProjects';
+import { ACTION_OF, useProjectsMode } from '../providers';
 import { LaunchCards, useLaunchCards } from './projects/LaunchCards';
 import { typeMetaCommand } from './projects/metaCommand';
 import {
@@ -28,9 +29,9 @@ import {
  * All META text is React text.
  */
 export function ProjectsView() {
-  // With no provider (no META folder set), the built-in list.
-  const builtin = useAnubis((s) => !s.settings?.metaRoot);
-  return builtin ? <BuiltinProjectsView /> : <MetaProjectsView />;
+  // The active provider's snapshot, else META's folder, else the built-in list.
+  const mode = useProjectsMode();
+  return mode === 'builtin' ? <BuiltinProjectsView /> : <MetaProjectsView />;
 }
 
 function MetaProjectsView() {
@@ -49,7 +50,7 @@ function MetaProjectsView() {
           testId="meta-refresh"
         />
       </SectionHeader>
-      <div className="view-body" data-testid="projects-panel">
+      <div className="view-body" data-testid="projects-panel" data-mode={view?.ok && view.provider ? 'provider' : 'meta'}>
         <LaunchCards cards={cards} />
         {!view && <p className="v-note">Loading…</p>}
         {view && !view.ok && (
@@ -59,10 +60,10 @@ function MetaProjectsView() {
         )}
         {view?.ok && view.errors.length > 0 && (
           <p className="v-note" title={view.errors.join('\n')}>
-            META reported {view.errors.length} source error(s): {view.errors[0]}
+            {view.provider?.name ?? 'META'} reported {view.errors.length} source error(s): {view.errors[0]}
           </p>
         )}
-        {view?.ok && view.projects.length === 0 && <p className="v-note">No projects in META.</p>}
+        {view?.ok && view.projects.length === 0 && <p className="v-note">No projects in {view.provider?.name ?? 'META'}.</p>}
         {view?.ok && view.projects.length > 0 && <Groups projects={view.projects} cards={cards} />}
       </div>
     </>
@@ -143,7 +144,7 @@ function ProjectRow(props: {
   const { p, open, onToggle, setNote } = props;
   const now = useNow();
   const orchWinId = useAnubis((s) => (p.orchestratorSession ? (s.windows.find((w) => w.claude?.name === p.orchestratorSession)?.id ?? null) : null));
-  const main = actionsFor(p, orchWinId).find((a) => a.primary);
+  const main = useActions(p, orchWinId).find((a) => a.primary);
   const age = ageOf(p, now);
   const reassigned = isReassigned(p);
   return (
@@ -198,7 +199,7 @@ function ProjectRow(props: {
 
 function ProjectDetail({ p, cards, note, setNote }: { p: MetaProject; cards: LaunchCard[]; note: string | undefined; setNote: (t: string) => void }) {
   const orchWinId = useAnubis((s) => (p.orchestratorSession ? (s.windows.find((w) => w.claude?.name === p.orchestratorSession)?.id ?? null) : null));
-  const actions = actionsFor(p, orchWinId);
+  const actions = useActions(p, orchWinId);
   const run = async (a: ProjectAction) => {
     const n = await runMetaAction(p, a);
     if (n) setNote(n);
@@ -244,12 +245,28 @@ function ProjectDetail({ p, cards, note, setNote }: { p: MetaProject; cards: Lau
   );
 }
 
+/** With a provider, the actions follow its `capabilities`, and its name is in the tooltips only. */
+function useActions(p: MetaProject, orchWinId: string | null): ProjectAction[] {
+  const provider = useMetaView((s) => (s.view?.ok ? s.view.provider : undefined));
+  const all = actionsFor(p, orchWinId, provider?.name ?? 'META');
+  if (!provider) return all;
+  return all
+    .filter((a) => a.kind === 'focus' || provider.capabilities.includes(ACTION_OF[a.id] ?? ''))
+    .map((a) => (a.kind === 'meta' ? { ...a, title: providerTitle(provider.name, a.id, p.key) } : a));
+}
+
+function providerTitle(name: string, id: string, key: string): string {
+  if (id === 'start') return `${name} will write the opening prompt for ${key}`;
+  if (id === 'continue') return `${name} picks up where it left off`;
+  return `${name}: ${ACTION_OF[id] ?? id} ${key}`;
+}
+
 async function runMetaAction(p: MetaProject, a: ProjectAction): Promise<string | null> {
   if (a.kind === 'focus') {
     revealWindow(a.winId);
     return null;
   }
-  return typeMetaCommand(a.cmd, p.key);
+  return typeMetaCommand(a.cmd, p.key, a.id);
 }
 
 function Line({ label, children, className }: { label: string; children: string; className?: string }) {

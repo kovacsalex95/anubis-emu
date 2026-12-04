@@ -10,6 +10,7 @@ import { Chip, IconButton, KeyTag, Row, SectionHeader } from '../components/ui';
 import { typeMetaCommand } from './projects/metaCommand';
 import { RefreshButton } from '../components/ui/RefreshButton';
 import { useProjects } from '../projects';
+import { useProjectsMode } from '../providers';
 import { pruneHidden, splitHidden } from '../../../shared/viewsModel';
 
 type SprintIssue = { key: string; summary: string; status: string; statusCategory: string; url: string };
@@ -161,7 +162,8 @@ function IssueRow({
 function IssueDetail({ issueKey, url, summary }: { issueKey: string; url: string; summary: string }) {
   const [res, setRes] = useState<JiraIssueResult | null>(null);
   // Without a provider, "Add to projects" (prefilled from the issue); with one, Start through it.
-  const builtin = useAnubis((s) => !s.settings?.metaRoot);
+  const builtin = useProjectsMode() === 'builtin';
+  const metaView = useMetaView((s) => s.view);
   const inProjects = useProjects((s) => s.list.find((p) => p.key === issueKey || p.jiraKey === issueKey)?.key ?? null);
   const [note, setNote] = useState('');
   useEffect(() => {
@@ -186,7 +188,7 @@ function IssueDetail({ issueKey, url, summary }: { issueKey: string; url: string
       )}
       <div className="p-btns">
         {!builtin && (
-          <button type="button" className="btn" data-testid="jira-start-via-meta" title={`META will write the opening prompt (/start ${issueKey})`} onClick={async () => setNote(await typeMetaCommand('start', issueKey))}>
+          <button type="button" className="btn" data-testid="jira-start-via-meta" title={metaView?.ok && metaView.provider ? `${metaView.provider.name} will write the opening prompt` : `META will write the opening prompt (/start ${issueKey})`} onClick={async () => setNote(await typeMetaCommand('start', issueKey))}>
             Start
           </button>
         )}
