@@ -464,6 +464,7 @@ function WinRow({
 
   const menu: MenuItem[] = [
     { label: 'Rename', icon: Pencil, hint: 'F2', onSelect: () => onEdit(true) },
+    { label: 'Automatic name', checked: !!win.titleAuto, testId: 'win-auto-name', onSelect: () => toggleAutoName('win', win.id, !win.titleAuto) },
     { label: 'Colour', icon: Palette, onSelect: () => colorAt('win', win.id, `[data-testid="session-win"][data-win-id="${win.id}"]`) },
     ...(isOrch ? [{ label: 'Split as worker', icon: Columns2, testId: 'split-as-worker', onSelect: () => splitAsWorker(win.id) } as MenuItem] : []),
     'separator',

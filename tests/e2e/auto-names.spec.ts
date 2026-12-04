@@ -96,3 +96,36 @@ test('shells are named after their folder and branch, follow cd, and stop after 
   expect(st.tabs[0]!.color).toBe('blue');
   await app.close();
 });
+
+test('a fresh profile’s first tab is named automatically; window rows in the tree have the checkbox too', async () => {
+  const dir = tempDir('anubis-auto-names-fresh-');
+  const { app, page } = await launch(join(dir, 'userData'));
+  await expect(page.getByTestId('win-tab')).toHaveCount(1);
+  const st0 = await page.evaluate(() => window.anubis.state.get());
+  const tab = st0.tabs[0]!;
+  const win = st0.windows[0]!;
+  // The shell starts at home: the window and the tab are named `~`.
+  await expect(page.locator(`[data-testid="tab"][data-tab-id="${tab.id}"] .tab-title`)).toHaveText('~', { timeout: 10_000 });
+  await page.locator(`[data-testid="tab"][data-tab-id="${tab.id}"]`).hover();
+  await page.locator(`[data-testid="tab"][data-tab-id="${tab.id}"] [data-testid="tab-more"]`).click();
+  await expect(page.getByTestId('tab-auto-name')).toHaveAttribute('aria-checked', 'true');
+  await page.keyboard.press('Escape');
+
+  // The window's row in the Sessions tree: unchecking keeps the name and stops updates; checking turns them back on.
+  const row = page.locator(`[data-testid="session-win"][data-win-id="${win.id}"]`);
+  const openRowMenu = async () => {
+    await row.hover();
+    await row.getByTestId('win-more').click();
+    return page.getByTestId('win-auto-name');
+  };
+  await expect(await openRowMenu()).toHaveAttribute('aria-checked', 'true');
+  await page.getByTestId('win-auto-name').click();
+  await expect(await openRowMenu()).toHaveAttribute('aria-checked', 'false');
+  await page.keyboard.press('Escape');
+  await expect(title(page, win.id)).toHaveText('~');
+  await openRowMenu();
+  await page.getByTestId('win-auto-name').click();
+  await expect(await openRowMenu()).toHaveAttribute('aria-checked', 'true');
+  await page.keyboard.press('Escape');
+  await app.close();
+});

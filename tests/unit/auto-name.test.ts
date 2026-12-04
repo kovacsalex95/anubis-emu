@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { claudeName, fitTitle, folderLabel, parseBranch, parseShortHash, shellName, tabName } from '../../src/shared/autoName';
+import { claudeName, titleAfterLaunch, fitTitle, folderLabel, parseBranch, parseShortHash, shellName, tabName } from '../../src/shared/autoName';
 import { gitBranch } from '../../src/main/gitBranch';
 import { mergeLayout } from '../../src/main/stateMerge';
 import { LayoutSaveSchema, migrateTitleAuto, PersistedStateSchema, TitleSchema } from '../../src/shared/state';
@@ -34,6 +34,14 @@ describe('Claude window names', () => {
     expect(claudeName({ sessionName: 'ABC-123 · main', projectKey: 'ABC-123' })).toBe('ABC-123 · main');
     expect(claudeName({ sessionName: null, projectKey: 'NOJIRA-side-tool' })).toBe('NOJIRA-side-tool');
     expect(claudeName({})).toBeNull();
+  });
+});
+
+describe('launches', () => {
+  it('name an automatic window after the session; a name the user chose stays', () => {
+    expect(titleAfterLaunch({ title: 'shell 1', titleAuto: true }, 'ABC-123 · main')).toBe('ABC-123 · main');
+    expect(titleAfterLaunch({ title: 'mine', titleAuto: false }, 'ABC-123 · main')).toBe('mine');
+    expect(titleAfterLaunch({ title: 'mine' }, 'ABC-123 · main')).toBe('mine');
   });
 });
 
@@ -90,7 +98,7 @@ describe('titleAuto in state.json', () => {
   it('migration: app-made titles are automatic, every other title is the user’s', () => {
     expect(
       migrateTitleAuto([{ title: 'Tab 3' }, { title: 'shell 12' }, { title: 'Main' }, { title: 'Tab 3b' }, { title: 'shell 1', titleAuto: false }, 'junk']),
-    ).toEqual([{ title: 'Tab 3', titleAuto: true }, { title: 'shell 12', titleAuto: true }, { title: 'Main', titleAuto: false }, { title: 'Tab 3b', titleAuto: false }, { title: 'shell 1', titleAuto: false }, 'junk']);
+    ).toEqual([{ title: 'Tab 3', titleAuto: true }, { title: 'shell 12', titleAuto: true }, { title: 'Main', titleAuto: true }, { title: 'Tab 3b', titleAuto: false }, { title: 'shell 1', titleAuto: false }, 'junk']);
     expect(migrateTitleAuto(undefined)).toBeUndefined();
   });
   it('an old file loads with nothing lost, and the flag set', () => {

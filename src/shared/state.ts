@@ -18,8 +18,8 @@ export const TitleSchema = z.string().min(1).max(60);
 export const TitleAutoSchema = z.boolean().optional();
 
 /**
- * Tabs and windows from a state.json older than `titleAuto`: a title the app made (`Tab 3`, `shell 2`) counts as
- * automatic, any other as the user's. Items that already carry the flag, and anything that is not an object, are
+ * Tabs and windows from a state.json older than `titleAuto`: a title the app made (`Tab 3`, `shell 2`, the first
+ * start's `Main`) counts as automatic, any other as the user's. Items that already carry the flag, and anything that is not an object, are
  * left as they are.
  */
 export function migrateTitleAuto(items: unknown): unknown {
@@ -28,7 +28,7 @@ export function migrateTitleAuto(items: unknown): unknown {
     if (!it || typeof it !== 'object' || Array.isArray(it)) return it;
     const o = it as Record<string, unknown>;
     if (typeof o.titleAuto === 'boolean') return o;
-    return { ...o, titleAuto: typeof o.title === 'string' && /^(?:Tab|shell) \d+$/.test(o.title) };
+    return { ...o, titleAuto: typeof o.title === 'string' && /^(?:(?:Tab|shell) \d+|Main)$/.test(o.title) };
   });
 }
 

@@ -36,6 +36,13 @@ export function shellName(f: { cwd: string; branch: string | null; home?: string
   return fitTitle(`${head}${SEP}${branch}`) ?? head;
 }
 
+/**
+ * A window's title after a launch: the session's name while the title is automatic; a name the user chose stays.
+ */
+export function titleAfterLaunch(w: { title: string; titleAuto?: boolean | undefined }, sessionName: string): string {
+  return w.titleAuto ? sessionName : w.title;
+}
+
 /** A Claude window: its session's name; without one, the project key it was launched for; else null (keep). */
 export function claudeName(w: { sessionName?: string | null; projectKey?: string | null }): string | null {
   return fitTitle(w.sessionName) ?? fitTitle(w.projectKey);

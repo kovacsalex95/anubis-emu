@@ -90,14 +90,16 @@ Claude window after its session (else its project key), a tab after its windows'
 shared folder, else the first window (`src/shared/autoName.ts`, pure). A rename by the user clears it; the
 "Automatic name" checkbox sets it again and renames at once, or clears it and keeps the name. A flag rather than
 guessing from the text, so a user's name that happens to look like a folder is never overwritten. Older state files
-get the flag from the title: only `Tab N` and `shell N` (what the app used to make) count as automatic. A new tab made
-with a name (a project key, `Main`) starts with the flag off, so those names stay.
+get the flag from the title: only `Tab N`, `shell N` and `Main` (what the app used to make) count as automatic. The
+first start's tab is automatic; a new tab made with a name (a project key, a provider) starts with the flag off, so
+that name stays.
 
 Names change only on events (a shell opens; a new shell or tab is made from a window; a pane gets focus) and a
 5-second re-check of the visible tab's automatic shells, never on a fast timer, never while that title's rename field
 is open, and never touching colours: names that move while you read them are the risk. The branch comes from
 `git -C <dir> branch --show-current` run where the shells run (no shell, 3 s timeout), a short hash for a detached
-HEAD. A launch still names its Claude window after the session, as before.
+HEAD. Two modes only, automatic or the user's: a launch names its Claude window after the session only while the
+title is automatic, and keeps a name the user chose (`titleAfterLaunch`).
 
 ## Projects and providers
 

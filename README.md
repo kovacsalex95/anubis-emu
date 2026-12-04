@@ -150,9 +150,10 @@ starts it (the plain `pnpm test:e2e` round builds without one).
 - **Automatic names.** A shell is named after its folder and git branch (`example-app · main`), a Claude window after
   its session, and a tab after the project key its windows share, else the folder its shells share, else its first
   window. Names follow you (when a shell opens, a split or tab is made from it, a pane gets focus, and every few
-  seconds for the visible tab) until you rename the tab or window. **Automatic name** in the pane's and the tab's
-  right-click menu turns updates back on (and renames at once) or off (keeping the name). Older layouts keep their
-  names: only `Tab N` and `shell N` count as automatic.
+  seconds for the visible tab) until you rename the tab or window. Each name is either automatic or yours: **Automatic
+  name** in the pane's right-click menu and in the Sessions tree's tab and window menus turns updates back on (and
+  renames at once) or off (keeping the name). A name you chose also stays when you launch Claude in that window. Older
+  layouts keep their names: only `Tab N`, `shell N` and the first start's `Main` count as automatic.
 - **The toolbar** above the terminals shows the active tab, **Next** (what needs you, then what to continue or start)
   and **Running** (every live Claude session as a tree; Enter or a click focuses it).
 - **Quitting ends the shells.** If a session is busy or waiting for you, quitting asks first. After the next start a

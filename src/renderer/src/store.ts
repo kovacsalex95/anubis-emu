@@ -142,7 +142,7 @@ export const useAnubis = create<AnubisStore>((set, get) => ({
     const tab: Tab = {
       id,
       title: title ?? `Tab ${n + 1}`,
-      // A tab the app names itself keeps an automatic name; one made with a name (a project key) keeps that.
+      // A tab the app names itself keeps an automatic name; one made with a name (a project key) keeps that name.
       titleAuto: title === undefined,
       color: color ?? TAB_COLORS[n % TAB_COLORS.length] ?? 'blue',
       ...(projectKey ? { projectKey } : {}),
@@ -306,7 +306,7 @@ async function loadOnce(): Promise<void> {
     activeTabId: st.activeTabId ?? st.tabs[0]?.id ?? null,
   });
   if (st.tabs.length === 0) {
-    const tabId = get().addTab('Main');
+    const tabId = get().addTab();
     await get().addWindow(tabId);
     await persistNow();
   }
