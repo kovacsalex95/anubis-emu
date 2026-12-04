@@ -2,7 +2,7 @@
 
 An Electron app that holds terminal windows for Claude Code sessions, launches them by **visibly typing** the
 command, shows each session's status, and puts an orchestrator's (META's) projects and your Jira sprint beside them.
-It reads the META orchestrator repo and never writes it.
+It reads the META orchestrator repo; it writes one only to install or upgrade it, when you ask.
 
 ## Platforms
 

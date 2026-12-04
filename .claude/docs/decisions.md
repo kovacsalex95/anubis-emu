@@ -46,9 +46,11 @@ save a tree main would have to guess about.
 
 ## META
 
-### The app never writes META's repo
-It runs `snapshot.py --json`, reads launch files and the events file, and types whitelisted commands
-(`/start <KEY>`, `/close <KEY> done|parked|archived`) into the running META session without Enter.
+### The app writes META's repo only when the user asks
+Day to day it runs `snapshot.py --json` (or the provider's commands), reads launch files and the events log, and types
+whitelisted commands (`/start <KEY>`, `/close <KEY> done|parked|archived`) into the running META session. It writes a
+META folder only for Install META… (a new or empty folder) and Upgrade… (only the code paths of `MANIFEST.code`, after
+the user has seen the list); a provider's own actions change its files through its own scripts.
 
 ### Project keys
 A key is a Jira key (`PROJ-123`, `XY-9A7B`) or `NOJIRA-<slug>`. Keys are the only user-ish text allowed in a META

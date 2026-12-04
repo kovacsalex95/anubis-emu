@@ -44,7 +44,7 @@ test (there is no CI; macOS and Windows are checked by hand).
 
 - **Checks per workstream:** `pnpm typecheck && pnpm lint && pnpm test && pnpm test:e2e`. All green before a workstream
   is done. New logic gets unit tests in `tests/unit/`; pure logic stays in `src/shared/` or a side-effect-free main module.
-- **Shell-world paths are POSIX on every platform.** devRoot, metaRoot, window cwd, prompt and launch-file paths are the
+- **Shell-world paths are POSIX on every platform.** Work folders, the META folder, window cwd, prompt and launch-file paths are the
   paths the shell sees (on Windows: inside WSL). Code that handles them uses `path.posix`, never bare `path`. Only the Host
   adapter (workstream D) turns them into paths the Electron process can open.
 - **Comments explain why, in words.** No ticket-like codes; put long reasoning in `decisions.md` and name the section.
