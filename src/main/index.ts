@@ -13,6 +13,7 @@ import { makeHandle, makeSenderCheck } from './ipc';
 import { registerIpc } from './ipc/core';
 import { bundledProviderDirs, metaSource } from './providers/ipc';
 import type { TokenCrypto } from './jira/service';
+import { fakeCrypto, fakeJiraFetch } from './jira/fake';
 import { initLog, log } from './log';
 import { hardenSession, hardenWebContents } from './security';
 
@@ -71,6 +72,9 @@ function configuredDistro(stateFile: string): string | undefined {
   }
 }
 
+/** Tests only: an unpackaged build started with `ANUBIS_FAKE_JIRA=<fixture.json>` talks to a fake Jira (jira/fake.ts). */
+const fakeJira = !app.isPackaged && process.env.ANUBIS_FAKE_JIRA ? process.env.ANUBIS_FAKE_JIRA : null;
+
 const page = new Page();
 let quit: QuitGuard | null = null;
 
@@ -99,7 +103,8 @@ app.whenReady().then(async () => {
   const services = await createServices({
     userData,
     host,
-    crypto: electronCrypto,
+    crypto: fakeJira ? fakeCrypto : electronCrypto,
+    ...(fakeJira ? { jiraFetch: fakeJiraFetch(fakeJira) } : {}),
     page,
     onNeedsYou: (win) => notifier.needsYou(win),
     onFinished: (win) => notifier.finished(win),

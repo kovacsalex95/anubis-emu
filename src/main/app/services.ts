@@ -56,6 +56,8 @@ async function readClaudeVersion(host: Host, claudePath: string | null): Promise
 export type ServicesOptions = {
   userData: string;
   crypto: TokenCrypto;
+  /** Tests only: the fake Jira's fetch (jira/fake.ts). */
+  jiraFetch?: typeof fetch;
   page: Page;
   /** Initialised, and set as the current Host. */
   host: Host;
@@ -152,7 +154,7 @@ export async function createServices(o: ServicesOptions): Promise<Services> {
   });
   readyJobs = jobs;
   projects.onChange(() => void jobs.rescan());
-  const jira = new JiraService({ store, crypto: o.crypto });
+  const jira = new JiraService({ store, crypto: o.crypto, ...(o.jiraFetch ? { fetch: o.jiraFetch } : {}) });
 
   return {
     store,
