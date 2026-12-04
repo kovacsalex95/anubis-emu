@@ -54,8 +54,8 @@ and spends usage: it is not part of the normal round. The META e2e test runs onl
 `~/dev/orchestrator` (or `ANUBIS_META_ROOT`).
 
 There is no CI for macOS and Windows: before a release run
-[.claude/docs/manual-test-checklist.md](.claude/docs/manual-test-checklist.md) on each. The work plan and the reasons
-behind the less obvious rules are in [.claude/docs/](.claude/docs/README.md).
+[.claude/docs/manual-test-checklist.md](.claude/docs/manual-test-checklist.md) on each. The reasons behind the less
+obvious rules, and the code conventions, are in [.claude/docs/decisions.md](.claude/docs/decisions.md).
 
 ## Using it: what to know
 

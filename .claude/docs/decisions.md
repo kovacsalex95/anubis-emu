@@ -1,14 +1,27 @@
 # Decisions
 
-Reasoning behind rules that are not obvious from the code. Code comments name the section.
+Why anubis-emu does some things the way it does: the rules that are not obvious from the code. Code comments point
+here by section name (`decisions.md "Section name"`), so rename a section only together with those comments.
+
+## Conventions
+
+- **Shell-world paths are POSIX on every platform.** Work folders, the META folder, window cwd, prompt and launch-file
+  paths are the paths the shell sees (on Windows: inside WSL). Code that handles them uses `path.posix`, never bare
+  `path`. Only the host layer (`src/main/host/`) turns them into paths the Electron process can open.
+- **Comments explain why, in words.** No ticket-like codes; long reasoning goes here, and the comment names the section.
+- **Security rules stay:** every IPC handler goes through `makeHandle` (sender check + zod tuple); text from META, Jira,
+  providers and launch files is rendered as React text only; nothing typed into a shell contains control characters.
+- **Checks before a change is done:** `pnpm typecheck && pnpm lint && pnpm test && pnpm test:e2e`, plus `pnpm test:meta`
+  when the META template changes. New logic gets unit tests in `tests/unit/`; pure logic stays in `src/shared/` or a
+  side-effect-free main module.
 
 ## Launching
 
 ### Launch lines are typed visibly
 A launch types `claude …` into the window's shell, where the user sees it. "Press Enter for me" (on by default; a
 stored value is kept) sends Enter 300 ms later; with it off, the user reads the line and presses Enter. The app never
-runs a command the user cannot see. The page has no "run
-command" call; it sends a `LaunchSpec` and main builds the line from validated parts.
+runs a command the user cannot see. The page has no "run command" call; it sends a `LaunchSpec` and main builds the
+line from validated parts.
 
 ### Nothing typed contains control characters
 A newline typed into a shell is an Enter key. Every string that ends up in a typed line is refused if it contains
@@ -25,7 +38,23 @@ Claude Code's CLI has no `--permission-mode default`; `default` means "no flag".
 Before typing, the app sends Ctrl+E, Ctrl+U: end of line, then delete to the start. Ctrl+U alone (bash) only deletes
 left of the cursor, so text right of the cursor would join the command.
 
+## Work folders
+
+### Everything happens under a work folder
+The user names the folders that hold their git repositories (Settings → General; the first start proposes `~/dev`
+when it exists). New session lists the repositories one level under each; every launch cwd, launch file and project
+folder must resolve, symlinks followed, under one of them (`roots.ts`). When work folders nest, the deepest one wins.
+There are no personal defaults: with none set, nothing launches.
+
 ## Sessions and status
+
+### The app's own hook
+Status comes from a small Claude Code hook the app installs into `~/.claude/settings.json` where Claude Code runs (on
+Windows: inside WSL). The handler is copied into the app's data folder and gets the events folder as an argument, so
+it holds no platform logic. The user sees the exact change before it is written; other hooks are kept, a backup is
+made, and the app can remove its entries again. Without the hook, windows show only busy and idle (from
+`claude agents`). An orchestrator's own events hook (META's `scripts/events.py`) can be replaced by the app's, on
+request, so events are not logged twice.
 
 ### Needs-you rule
 A window needs you when the newest hook event of its session is a `Notification` of type `permission_prompt` or
@@ -33,7 +62,7 @@ A window needs you when the newest hook event of its session is a `Notification`
 
 ### Resume needs a turn
 Claude Code keeps no conversation for a session that never had a turn, so `--resume` of such a session fails. A window
-records `talked` once its session was seen `busy` or META's hook wrote a `Stop` for it, and Resume is offered only then.
+records `talked` once its session was seen `busy` or the hook logged a `Stop` for it, and Resume is offered only then.
 
 ### Shift+Enter bytes
 In a window running Claude, Shift+Enter sends ESC CR, which Claude Code reads as a newline in its prompt box (the same
@@ -44,6 +73,29 @@ Meta-Return.
 A window's `parentWinId` is kept only when the parent exists, is in the same tab, is not itself, and following parents
 never loops. Main enforces it (`stateMerge.ts`), the page draws the same rule (`sessionsTree.ts`), so the page can never
 save a tree main would have to guess about.
+
+## Projects and providers
+
+### Projects without a provider
+With no provider active, the Projects view keeps its own list (`projects.json`): a key, repositories and an optional
+docs folder per project. Ready jobs are looked for in each active project's docs folder, with the same launch-file
+rules as a provider's.
+
+### Providers are trusted by hash
+A provider is a folder with `anubis-provider.json`. Before trusting it the user sees its exact commands and the line
+patterns it may type. Trust stores the SHA-256 of the manifest and every command file; they are checked before every
+run, and any change pauses the provider until the user trusts it again. Trusting is refused if anything changed since
+the preview the user saw.
+
+### Provider commands run without a shell
+A provider's commands run with `execFile` (no shell), a sanitised environment, a timeout and a cap on output, in the
+provider folder, where the shells run (inside WSL on Windows). Output over the cap counts as a failure, not as a
+truncated answer.
+
+### The planner only gets lines it declared
+Lines a provider asks to type go only to its planner session (a Claude session with the provider's declared name, in
+its folder, opened on demand), only when they match the patterns in its manifest, only while that session is idle,
+and one at a time: the next waits until the session has taken the previous one.
 
 ## META
 
@@ -64,7 +116,7 @@ minutes for META to become idle and types `/start <KEY>` into it, again without 
 ### Worker launch files
 Orchestrators write `*.launch.json` files under their project's `docs` folder. Such a file is accepted only when its key
 is the project's, its name starts with `<KEY> · `, its real prompt path is under the project's real `docs` path, and the
-spec passes the normal launch validation (cwd under devRoot, prompt readable). `note` is one line; `after` names a job
+spec passes the normal launch validation (cwd under a work folder, prompt readable). `note` is one line; `after` names a job
 this one waits for (shown dimmed, "Launch anyway"). A bad file becomes a job that can only be dismissed.
 
 ### Reassigned projects
@@ -74,6 +126,15 @@ treated as reassigned.
 ### Collapsed groups
 Some Projects groups (Parked) start collapsed. `settings.ui.collapsedGroups` stores the groups the user flipped from
 their default, so changing a default later does not invert everyone's choice.
+
+## Jira
+
+### Read-only, scoped token by default
+Jira is only read. A scoped token (`read:jira-work`, `read:jira-user`) through Atlassian's API gateway is the default;
+the site's cloud id comes from its public `/_edge/tenant_info`, with no credentials sent. A classic token keeps
+working. The token is stored only as OS secret-store ciphertext, decrypted per request, and never returned, logged or
+put in an error or URL. On Linux, a secret store that would keep it as plain text is refused. A 200 answer without an
+account id (the anonymous user) counts as a failed test.
 
 ## Packaging and security
 

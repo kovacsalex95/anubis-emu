@@ -1,28 +1,36 @@
 # Manual test checklist
 
-No CI covers macOS or Windows. Run this on each platform before calling a release good. Linux also runs
+anubis-emu has no CI for macOS or Windows. Run this on each platform before calling a release good. Linux also runs
 `pnpm typecheck && pnpm lint && pnpm test && pnpm test:e2e`.
 
-Prepare: a scratch git repo under the dev root; `claude` installed (on Windows: inside the WSL distro).
+Prepare: a scratch git repo under a work folder; `claude` and `python3` installed (on Windows: inside the WSL distro);
+a fresh profile, so the first-run steps show.
 
 ## Every platform
 1. Install the package; start it from the desktop/launcher (not a terminal) — the status bar shows a Claude Code version.
+   The first start asks for work folders (proposing `~/dev` when it exists).
 2. A new window opens a login shell in the expected folder; `echo $PATH` contains the dir `claude` is in.
 3. `vi` and `htop` draw full screen with colours; quitting leaves a clean prompt. Resize the app and drag a split:
    `htop` follows.
 4. Run `cat -v`, press every app shortcut (view switch, sidebar, new tab cycling): nothing is printed. Plain Ctrl+B
    prints `^B`.
-5. New session → pick the scratch repo, name `TEST-1 · orch`, a prompt file → the line is typed, not run. Press Enter:
-   status goes starting → busy → idle; Shift+Enter in Claude's prompt adds a newline.
-6. Close the window while busy → confirm dialog. Quit with a busy session → quit dialog lists it.
-7. Restart: the resume banner offers the session; Resume types `claude --resume …`.
-8. Run `sleep 300 &` in a shell, then launch into it: allowed (background job is not "busy").
-9. Copy (shortcut and right-click), paste, find, zoom in/out/reset.
-10. Open 20+ windows across 3 tabs; switch tabs repeatedly: every visible terminal renders, no blank panes.
-11. Settings: Esc with unsaved edits asks; a non-existent dev root shows a field error; Browse… picks a folder.
-12. Jira: store a token, Test connection, sprint loads; restart → still configured.
-13. With focus elsewhere, a permission prompt in Claude raises a "needs you" notification; clicking it shows the window.
-14. META (if available): Projects lists projects; Start via META types `/start <KEY>` into META.
+5. Settings → Integrations → install the hook: the exact change to `~/.claude/settings.json` is shown first; after Yes
+   the file has the app's entries and a `settings.json.anubis-bak` backup.
+6. New session → pick the scratch repo, name `TEST-1 · orch`, a prompt file → the line is typed, then Enter follows
+   ("Press Enter for me" is on). Status goes starting → busy → idle; Shift+Enter in Claude's prompt adds a newline.
+   Turn "Press Enter for me" off: the next launch types the line and waits for your Enter.
+7. Close the window while busy → confirm dialog. Quit with a busy session → quit dialog lists it.
+8. Restart: the resume banner offers the session; Resume types `claude --resume …`.
+9. Run `sleep 300 &` in a shell, then launch into it: allowed (background job is not "busy").
+10. Copy (shortcut and right-click), paste, find, zoom in/out/reset.
+11. Open 20+ windows across 3 tabs; switch tabs repeatedly: every visible terminal renders, no blank panes.
+12. Settings: Esc with unsaved edits asks; a non-existent work folder shows a field error; Browse… picks a folder.
+13. Jira: store a scoped token (the cloud id is filled in on Save), Test connection, sprint loads; restart → still
+    configured.
+14. With focus elsewhere, a permission prompt in Claude raises a "needs you" notification; clicking it shows the window.
+15. Projects without a provider: + Project, then Start opens New session prefilled; Import… offers a checklist.
+16. Settings → Providers → Install META… into a new folder: it is trusted and Projects lists its projects; Start via
+    META types `/start <KEY>` into META. Edit one of its command files: the provider is paused until trusted again.
 
 ## Linux extras
 - rpm (Fedora) and deb (Ubuntu) install; the desktop entry appears with the icon; a second launch focuses the first.
@@ -40,5 +48,6 @@ Prepare: a scratch git repo under the dev root; `claude` installed (on Windows: 
 - Without WSL: an error box says WSL 2 is needed (with the install hint) and the app quits.
 - With WSL: windows open the distro's login shell in the Linux folder; the cwd shown is a Linux path.
 - Prompt file Browse… inside `\\wsl.localhost\…` works; a `C:\` file is mapped to `/mnt/c/…`.
-- Status dots follow the session (ps inside WSL); "needs you" works when META's hook writes events in the distro.
+- Status dots follow the session (ps inside WSL); "needs you" works with the app's hook installed inside the distro
+  (its handler under the distro's `~/.local/share/anubis-emu/hooks/`).
 - Notifications show the app name (AppUserModelId).

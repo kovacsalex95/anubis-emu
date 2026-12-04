@@ -1,5 +1,5 @@
 # Packaging. Build each platform on its own OS (node-pty is a native module): pnpm dist:linux | dist:mac | dist:win.
-# Fuses are flipped in build/afterPack.cjs. See .claude/docs/ws-g-packaging.md.
+# Fuses are flipped in build/afterPack.cjs. See .claude/docs/decisions.md "Electron fuses; asar integrity".
 appId: io.github.kovacsalex95.anubis-emu
 productName: anubis-emu
 directories:
