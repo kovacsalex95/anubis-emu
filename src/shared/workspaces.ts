@@ -1,4 +1,5 @@
 import type { Tab, Workspace } from './state';
+import { itemsTitle } from './workspaceItems';
 
 /** The top bar's order: a manual `order` first, else list order (a stable sort). */
 export function sortedWorkspaces<T extends Pick<Workspace, 'order'>>(list: readonly T[]): T[] {
@@ -11,11 +12,17 @@ export function sortedWorkspaces<T extends Pick<Workspace, 'order'>>(list: reado
 const AUTO_RE = /^Workspace (\d+)$/;
 
 /**
- * A workspace's automatic name. For now that is `Workspace N`: a workspace that already has such a name keeps it,
- * any other gets the lowest N no other workspace uses. Its items (projects, folders, Jira issues) will name it once
- * they exist; `items` is here for that.
+ * A workspace's automatic name: what its items are called (`itemsTitle`: its first project's title or key, else its
+ * first Jira issue's key, else its first folder's name), else `Workspace N`: a workspace that already has such a
+ * name keeps it, any other gets the lowest N no other workspace uses. `projectTitle` looks a project's title up.
  */
-export function autoWorkspaceTitle(self: Pick<Workspace, 'id' | 'title' | 'items'> | null, all: readonly Pick<Workspace, 'id' | 'title'>[]): string {
+export function autoWorkspaceTitle(
+  self: Pick<Workspace, 'id' | 'title' | 'items'> | null,
+  all: readonly Pick<Workspace, 'id' | 'title'>[],
+  projectTitle?: (key: string) => string | undefined,
+): string {
+  const fromItems = self ? itemsTitle(self.items, projectTitle) : null;
+  if (fromItems) return fromItems;
   if (self && AUTO_RE.test(self.title) && !all.some((w) => w.id !== self.id && w.title === self.title)) return self.title;
   const used = new Set(all.filter((w) => w.id !== self?.id).map((w) => Number(AUTO_RE.exec(w.title)?.[1] ?? 0)));
   let n = 1;
