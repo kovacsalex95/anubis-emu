@@ -91,6 +91,45 @@ The rules are main's (`normalizeWorkspaces` in `shared/state.ts`, run on every p
 The page filters by workspace in one place, the `activeWorkspaceTabs` selector (store.ts): the Sessions tree, tab
 cycling and New session use it. Running, the toolbar's counts, Next and Resume all stay global.
 
+### Workspace items
+A workspace holds references only: project keys, shell paths and Jira issue keys (`Workspace.items`). **Main owns
+them.** The page changes them only through `workspaces:setItems`, which checks the whole list with zod (a bad entry
+refuses the call, unlike the stored shape, which drops a bad list whole) and checks every folder that is new to the
+list: it must exist and resolve under a work folder, like every launch folder (`checkDir` in
+`shared/workspaceItems.ts`). A folder that has gone since it was added stays until it is removed, so removing
+another item never fails because of it. Layout saves cannot change items (`mergeLayout` keeps main's, and a
+workspace new in a save starts with none), so a stale page can never undo a change.
+
+Removing an item is only a reference change: it never closes a tab or ends a session. Adding a project opens its
+tabs (`projectTabsPlan`): one per orchestrator, as the Sessions tree already groups them (orchestrator and workers
+in one tab). The tab holding an orchestrator moves into the workspace, unless another workspace also lists the
+project (then that one keeps it, and this one gets a new tab); an orchestrator with no window gets a new tab named
+after it, and a project with none yet gets one tab named after its key. An empty tab of a project shows the
+project's main button (`ProjectTabCard`), so Start and Continue work from where the session will open: New
+session's prefill looks for the project's tab **in the shown workspace** only (C's open point, settled this way),
+which is the tab the workspace just made. This runs when the project is added, not again later.
+
+Folders are the workspace's default folders: New session lists them first, and a new tab or shell with no window
+of the shown workspace focused opens in the first one (`workspaceHome` in `actions.ts`); with one focused, the
+live-folder rule wins. Jira issues show in the Jira view's "Workspace" section through `jira.issue` (one call per
+key, cached by main for 5 minutes), so they show whether or not they are in the sprint.
+
+**Search.** `jira.search` is a new call on the same enhanced search endpoint (`POST /rest/api/3/search/jql`), which
+the scoped token's `read:jira-work` covers. A key or a link is fetched by key instead (a JQL `key = …` fails for a
+project that does not exist). Other text is never pasted into JQL raw (`jqlText`): control characters and the
+characters Jira's text search reads as operators become spaces (they would need a double escape and mean nothing to
+a word search), what is left is cut at 200 characters, and `"` is escaped, so the string literal always ends where
+it should. Two searches put the user's own issues first (`assignee = currentUser()`, then the rest), newest first,
+20 in all; JQL has no "order by is mine".
+
+**Automatic name.** While `titleAuto` is on, a workspace is named after its items: the first project's title (else
+its key), else the first Jira key, else the first folder's name, else `Workspace N`. The three lists are stored
+apart, so "first" means projects, then Jira issues, then folders, rather than the order they were added in.
+
+**The fake Jira.** e2e tests start the unpackaged app with `ANUBIS_FAKE_JIRA=<fixture.json>` (`jira/fake.ts`): Jira
+calls are answered from the fixture and the token "store" does not encrypt, so no test touches a real site or the
+user's keyring. A packaged build ignores the variable, as it ignores `ANUBIS_USER_DATA`.
+
 ### Workspace shortcuts
 Linux and Windows: Ctrl+Shift+PageDown / PageUp for the next / previous workspace (Ctrl+PageDown / PageUp already step
 through tabs, so Shift is the natural "one level up"), and Ctrl+Shift+F1…F9 for workspace 1…9. Ctrl+Shift+digits were

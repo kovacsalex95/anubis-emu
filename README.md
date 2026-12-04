@@ -160,13 +160,30 @@ starts it (the plain `pnpm test:e2e` round builds without one).
   never touched), refuses while any of them has uncommitted changes, runs its migration and commits. When META's own
   hook is installed, **Replace META's hook…** swaps it for Anubis's. Its tests: `pnpm test:meta` (makes a venv with
   pytest).
-- **Workspaces** are the tabs at the very top: workspace → tabs → tiled shells. Each holds its own tabs (and, later,
-  projects, folders and Jira issues). Click one to show it, with the tab that was selected there; `+` makes a new,
+- **Workspaces** are the tabs at the very top: workspace → tabs → tiled shells. Each holds its own tabs, and its
+  **items**: projects, folders and Jira issues (below). Click one to show it, with the tab that was selected there; `+` makes a new,
   empty one (`Workspace N`); right-click renames, colours, turns **Automatic name** on or off (a rename turns it off) or
   deletes it (it asks first, and ends that workspace's shells; the last workspace stays); drag to reorder. **Every
   workspace keeps running** while another is shown. The Sessions tree, New tab, New session and the shell buttons
   work in the shown workspace; a tab's menu → **Move to workspace…** moves it with its windows. An older profile opens
   with everything in one workspace, "Main". Each workspace tab shows its busy and needs-you counts.
+- **A workspace's items.** The Sessions view shows the shown workspace's projects, folders and Jira issues above the
+  tree, each list with `+` (the picker) and `×`. The picker (also in a workspace's right-click menu, an empty
+  workspace, and the palette's "Workspace: add …") has three parts: every project of the Projects view, with a filter
+  (those already in are ticked); a folder, typed or picked with Browse…, which must exist under a work folder; and a
+  Jira issue by key (`ABC-123`), by link (`https://<site>/browse/ABC-123`, or one with `selectedIssue=ABC-123`), or by
+  **search** (your own issues first, at most 20). The Projects view's row menu and a Jira issue's **Add to
+  workspace…** tick or untick it in any workspace, or make a new one. Removing an item (`×`, the picker, the palette's
+  "Workspace: remove …") never closes a tab or ends a session. What they do:
+  - **a project** gets one tab per orchestrator in the workspace (its workers tiled beside it): the tab that holds it
+    moves here, unless another workspace lists the project too; else a new tab named after it shows the project's
+    main button (Start, Continue or Focus) until a window opens there;
+  - **folders** are the workspace's default folders: New session lists them first (and picks the first), and New tab
+    or a new shell with no window focused opens in the first one;
+  - **Jira issues** are listed in the Jira view's "Workspace" section even when they are not in your sprint; **Start
+    session** on an issue opens New session as `<KEY> · main` in the workspace's first folder.
+  While a workspace's name is automatic, it follows its items: the first project's title, else the first Jira key,
+  else the first folder's name, else `Workspace N`.
 - **New shells open where you are.** Split right or down, the Shell button and New tab start the new shell in the
   folder the source shell is in now (after any `cd`), not the one it started in. New tab takes the window that has
   focus (else the active tab's active window, else home) and opens with a shell. The folder must exist and be under a

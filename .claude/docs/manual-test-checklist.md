@@ -41,6 +41,10 @@ a fresh profile, so the first-run steps show.
 19. A project's main-button menu → New orchestrator… → `api`: META gets `/start <KEY> api` (built-in list: New
     session as `<KEY> · orch api`); its workers show under it in the Sessions tree, the main button still Focuses the
     first orchestrator. The same menu's New session (no orchestrator)… opens New session as `<KEY> · main`.
+20. A new workspace → Add projects, folders, Jira…: tick a project (its orchestrator's tab opens, or a tab with
+    Start), add a folder with Browse… (a folder outside the work folders is refused), find a Jira issue by key, by
+    link and by a search with quotes in it. New tab there opens in the folder (`pwd`); New session lists it first. The
+    Jira view shows the issue under "Workspace". Restart: the items are kept. `×` on each: every tab stays.
 
 ## Linux extras
 - rpm (Fedora) and deb (Ubuntu) install; the desktop entry appears with the icon; a second launch focuses the first.
@@ -59,6 +63,8 @@ a fresh profile, so the first-run steps show.
 - Without WSL: an error box says WSL 2 is needed (with the install hint) and the app quits.
 - With WSL: windows open the distro's login shell in the Linux folder; the cwd shown is a Linux path.
 - Prompt file Browse… inside `\\wsl.localhost\…` works; a `C:\` file is mapped to `/mnt/c/…`.
+- A workspace folder picked with Browse… inside `\\wsl.localhost\…` is stored as its Linux path and accepted under a
+  work folder; a typed `~/dev/app` resolves to the distro's home.
 - Status dots follow the session (ps inside WSL); "needs you" works with the app's hook installed inside the distro
   (its handler under the distro's `~/.local/share/anubis-emu/hooks/`).
 - Notifications show the app name (AppUserModelId).

@@ -64,8 +64,9 @@ export type Tab = z.infer<typeof TabSchema>;
 export const MAX_WORKSPACES = 20;
 
 /**
- * What a workspace holds besides its tabs: references only (project keys, shell paths, Jira issue keys). The
- * pickers that fill them come later; the shape is checked now so a stored list is never trusted blindly.
+ * What a workspace holds besides its tabs: references only (project keys, shell paths, Jira issue keys). Main
+ * changes them only through `workspaces:setItems` (decisions.md "Workspace items"); a stored list is still checked
+ * here, so it is never trusted blindly.
  */
 export const WorkspaceItemsSchema = z
   .object({
@@ -78,14 +79,14 @@ export type WorkspaceItems = z.infer<typeof WorkspaceItemsSchema>;
 export const emptyItems = (): WorkspaceItems => ({ projects: [], dirs: [], jira: [] });
 
 /**
- * A workspace: a named group of tabs (and, later, of projects, folders and Jira issues), shown as a tab at the top.
+ * A workspace: a named group of tabs, and of projects, folders and Jira issues (`items`), shown as a tab at the top.
  * The registry of workspaces lives here, beside the tabs, not inside projects: one workspace may hold several.
  */
 export const WorkspaceSchema = z
   .object({
     id: IdSchema,
     title: TitleSchema,
-    /** The title follows the automatic rule (`Workspace N` for now) until the user renames it. */
+    /** The title follows the automatic rule (its items' name, else `Workspace N`) until the user renames it. */
     titleAuto: z.boolean().catch(false).default(false),
     color: ColorSchema,
     /** Manual position in the top bar; unset = list order. */
