@@ -1,5 +1,6 @@
 import type { WinStatus } from '../../shared/status';
 import { useAnubis } from './store';
+import { refreshWindowName } from './autoNames';
 import { newId } from './ids';
 import { destroy } from './terminals';
 import { useUi } from './ui';
@@ -64,6 +65,8 @@ export async function liveCwd(winId: string): Promise<string | undefined> {
   try {
     const cwd = await window.anubis.windows.liveCwd(winId);
     useAnubis.setState((s) => ({ windows: s.windows.map((w) => (w.id === winId && w.cwd !== cwd ? { ...w, cwd } : w)) }));
+    // A new shell or tab is made from this window: a moment to bring its automatic name up to date.
+    void refreshWindowName(winId);
     return cwd;
   } catch {
     return stored();

@@ -1,0 +1,97 @@
+import { useEffect } from 'react';
+import { claudeName, shellName, tabName } from '../../shared/autoName';
+import { useAnubis } from './store';
+
+/**
+ * Keeps automatic names up to date (decisions.md "Automatic names"). Only on events: a shell opens, a new shell or
+ * tab is made from a window, a pane gets focus, and a slow re-check of the visible tab. Never while that title's
+ * rename field is open, and never for a title the user renamed.
+ */
+
+const POLL_MS = 5000;
+
+/** Titles whose rename field is open (`tab:<id>`, `win:<id>`). */
+const renaming = new Set<string>();
+
+/** Marks a title's rename field open while `editing` is true (PaneHeader, the Sessions tree rows). */
+export function useRenaming(kind: 'tab' | 'win', id: string, editing: boolean): void {
+  useEffect(() => {
+    if (!editing) return;
+    const key = `${kind}:${id}`;
+    renaming.add(key);
+    return () => {
+      renaming.delete(key);
+    };
+  }, [kind, id, editing]);
+}
+
+function apply(kind: 'tab' | 'win', id: string, title: string | null): void {
+  if (!title || renaming.has(`${kind}:${id}`)) return;
+  useAnubis.getState().setAutoTitle(kind, id, title);
+}
+
+/** Recomputes the tab's name from its windows (their stored folders, which `refreshWindowName` keeps current). */
+export function refreshTabName(tabId: string): void {
+  const st = useAnubis.getState();
+  const tab = st.tabs.find((t) => t.id === tabId);
+  if (!tab?.titleAuto) return;
+  const wins = st.windows
+    .map((w, i) => ({ w, i }))
+    .filter(({ w }) => w.tabId === tabId)
+    .sort((a, b) => (a.w.order ?? a.i) - (b.w.order ?? b.i) || a.i - b.i)
+    .map(({ w }) => ({ kind: w.kind, title: w.title, cwd: w.cwd, projectKey: w.projectKey }));
+  apply('tab', tabId, tabName({ windows: wins, home: st.home }));
+}
+
+/** Recomputes the window's name (a shell: from its live folder and branch), then its tab's. */
+export async function refreshWindowName(winId: string): Promise<void> {
+  const st = useAnubis.getState();
+  const win = st.windows.find((w) => w.id === winId);
+  if (!win) return;
+  const tabAuto = !!st.tabs.find((t) => t.id === win.tabId)?.titleAuto;
+  if (win.kind === 'claude') {
+    if (win.titleAuto) apply('win', winId, claudeName({ sessionName: win.claude?.name ?? null, projectKey: win.projectKey ?? null }));
+  } else if (win.titleAuto || tabAuto) {
+    let info: { cwd: string; branch: string | null };
+    try {
+      info = await window.anubis.windows.folder(winId);
+    } catch {
+      return; // the window is gone
+    }
+    useAnubis.setState((s) => ({ windows: s.windows.map((w) => (w.id === winId && w.cwd !== info.cwd ? { ...w, cwd: info.cwd } : w)) }));
+    if (useAnubis.getState().windows.find((w) => w.id === winId)?.titleAuto) apply('win', winId, shellName({ ...info, home: useAnubis.getState().home }));
+  }
+  refreshTabName(win.tabId);
+}
+
+/** After the "Automatic name" checkbox is ticked: the name is recomputed at once. */
+export function refreshNow(kind: 'tab' | 'win', id: string): void {
+  if (kind === 'win') {
+    void refreshWindowName(id);
+    return;
+  }
+  const wins = useAnubis.getState().windows.filter((w) => w.tabId === id);
+  if (wins.length === 0) refreshTabName(id);
+  for (const w of wins) void refreshWindowName(w.id);
+}
+
+/** Focus changes and the visible tab's slow re-check. Returns the function that stops both. */
+export function startAutoNames(): () => void {
+  const unsubscribe = useAnubis.subscribe((s, prev) => {
+    if (s.activeWinId && s.activeWinId !== prev.activeWinId) void refreshWindowName(s.activeWinId);
+  });
+  const timer = setInterval(() => {
+    if (document.visibilityState !== 'visible') return;
+    const st = useAnubis.getState();
+    const tabId = st.activeTabId;
+    if (!tabId) return;
+    const tabAuto = !!st.tabs.find((t) => t.id === tabId)?.titleAuto;
+    const wins = st.windows.filter((w) => w.tabId === tabId && w.kind === 'shell' && (w.titleAuto || tabAuto));
+    if (wins.length === 0) refreshTabName(tabId);
+    for (const w of wins) void refreshWindowName(w.id);
+  }, POLL_MS);
+  return () => {
+    unsubscribe();
+    clearInterval(timer);
+  };
+}

@@ -10,6 +10,8 @@ import { canResume, resumeAllInTab, resumeWindow } from '../../resume';
 import { revealWindow } from '../../components/TabView';
 import { Badge, IconButton, KeyTag, Menu, Row, StatusDot, statusText, useNow, type MenuItem } from '../../components/ui';
 import { closedSet, useReadyJobs } from './jobs';
+import { toggleAutoName } from '../../components/PaneHeader';
+import { useRenaming } from '../../autoNames';
 import { dismissJob, launchJob, moveToNewTab, moveToTab, setParent, showPromptPath, splitAsWorker, writeOrder, writeTabOrder } from './treeActions';
 
 /** A visible row of the tree, in display order (keyboard navigation and ARIA levels). */
@@ -354,6 +356,7 @@ function TabRow({
   onToggle: () => void;
 }) {
   const tab = item.node.tab;
+  useRenaming('tab', tab.id, editing);
   const needs = useAnubis((s) => s.windows.filter((w) => w.tabId === tab.id && s.statuses[w.id]?.status === 'needs-you').length);
   const resumable = useAnubis((s) => s.windows.filter((w) => w.tabId === tab.id && canResume(w, s.statuses[w.id], !!s.exited[w.id])).length);
   const done = (v: string | null) => {
@@ -363,6 +366,7 @@ function TabRow({
   };
   const items: MenuItem[] = [
     { label: 'Rename', icon: Pencil, hint: 'F2', onSelect: () => onEdit(true) },
+    { label: 'Automatic name', checked: !!tab.titleAuto, testId: 'tab-auto-name', onSelect: () => toggleAutoName('tab', tab.id, !tab.titleAuto) },
     { label: 'Colour', icon: Palette, onSelect: () => colorAt('tab', tab.id, `[data-testid="tab"][data-tab-id="${tab.id}"]`) },
     {
       label: 'New session here',
@@ -434,6 +438,7 @@ function WinRow({
   windows: Tree;
 }) {
   const { win, role, label, lifted } = item.node;
+  useRenaming('win', win.id, editing);
   const info = useAnubis((s) => s.statuses[win.id]);
   const resumable = useAnubis((s) => canResume(s.windows.find((w) => w.id === win.id), s.statuses[win.id], !!s.exited[win.id]));
   const now = useNow();

@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { MoreHorizontal, type LucideIcon } from 'lucide-react';
+import { Check, MoreHorizontal, type LucideIcon } from 'lucide-react';
 import { IconButton } from './IconButton';
 
 export type MenuItem =
@@ -13,6 +13,8 @@ export type MenuItem =
       danger?: boolean;
       disabled?: boolean;
       testId?: string;
+      /** A checkbox item (`menuitemcheckbox`): shows a tick when true. */
+      checked?: boolean;
     }
   | 'separator';
 
@@ -39,7 +41,7 @@ export function MenuPopup({ label, items, anchor, onClose, inside, header, testI
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const popup = useRef<HTMLDivElement>(null);
   const id = useId();
-  const enabled = () => [...(popup.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([disabled])') ?? [])];
+  const enabled = () => [...(popup.current?.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]:not([disabled])') ?? [])];
 
   useLayoutEffect(() => {
     if (!popup.current) return;
@@ -104,7 +106,8 @@ export function MenuPopup({ label, items, anchor, onClose, inside, header, testI
           <button
             key={it.label}
             type="button"
-            role="menuitem"
+            role={it.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
+            aria-checked={it.checked}
             className={it.danger ? 'menu-item danger' : 'menu-item'}
             disabled={it.disabled}
             data-testid={it.testId}
@@ -113,7 +116,13 @@ export function MenuPopup({ label, items, anchor, onClose, inside, header, testI
               it.onSelect();
             }}
           >
-            {it.icon ? <it.icon size={14} strokeWidth={1.75} aria-hidden /> : <span className="menu-ico" />}
+            {it.checked !== undefined ? (
+              it.checked ? <Check size={14} strokeWidth={1.75} aria-hidden /> : <span className="menu-ico" />
+            ) : it.icon ? (
+              <it.icon size={14} strokeWidth={1.75} aria-hidden />
+            ) : (
+              <span className="menu-ico" />
+            )}
             <span className="menu-label">{it.label}</span>
             {it.hint && <span className="menu-hint">{it.hint}</span>}
           </button>

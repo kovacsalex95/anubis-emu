@@ -9,9 +9,18 @@ import { useAnubis } from '../store';
 import { useUi } from '../ui';
 import { closeWindowAsked, newShellWindow } from '../actions';
 import { canResume, resumeWindow } from '../resume';
+import { refreshNow, useRenaming } from '../autoNames';
 import { IconButton, StatusDot } from './ui';
 import { keyLabel, labelWithKey } from '../platform';
 import { shortenHome } from '../../../shared/paths';
+
+/**
+ * The "Automatic name" checkbox: on, the name is recomputed at once and kept up to date; off, the current name stays.
+ */
+export function toggleAutoName(kind: 'tab' | 'win', id: string, on: boolean): void {
+  useAnubis.getState().setTitleAuto(kind, id, on);
+  if (on) refreshNow(kind, id);
+}
 
 /** `/home/user/dev/x` → `~/dev/x`. */
 export const shortPath = shortenHome;
@@ -30,6 +39,7 @@ export function PaneHeader(props: IDockviewPanelHeaderProps) {
   const resumable = useAnubis((s) => canResume(s.windows.find((w) => w.id === winId), s.statuses[winId], !!s.exited[winId]));
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
+  useRenaming('win', winId, editing);
   if (!win) return null;
 
   const commit = () => {
@@ -48,6 +58,7 @@ export function PaneHeader(props: IDockviewPanelHeaderProps) {
     const others = st.tabs.filter((t) => t.id !== win.tabId);
     const items: MenuItem[] = [
       { label: 'Rename', icon: Pencil, onSelect: startRename },
+      { label: 'Automatic name', checked: !!win.titleAuto, testId: 'ctx-auto-name', onSelect: () => toggleAutoName('win', winId, !win.titleAuto) },
       { label: 'Colour…', icon: Palette, onSelect: () => useUi.getState().openColor({ kind: 'win', id: winId, x: e.clientX, y: e.clientY }) },
       { label: 'Split right', icon: Columns2, hint: keyLabel('splitRight'), onSelect: () => void newShellWindow(undefined, 'right', winId) },
       { label: 'Split down', icon: Rows2, hint: keyLabel('splitDown'), onSelect: () => void newShellWindow(undefined, 'below', winId) },
