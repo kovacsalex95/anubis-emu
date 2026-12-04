@@ -61,7 +61,7 @@ describe('JQL escaping', () => {
   });
   it('turns Lucene operators and control characters into spaces', () => {
     expect(jqlText('foo* (bar) +baz -qux ~1 a:b [x] {y} ^z ? !w a&&b a||b /re/')).toBe('"foo bar baz qux 1 a b x y z w a b a b re"');
-    expect(jqlText('a\nb\tc\u0000d e')).toBe('"a b c d e"');
+    expect(jqlText('a\nb\tc\u0000d\u2028e')).toBe('"a b c d e"');
   });
   it('cuts long text', () => {
     expect(jqlText('x'.repeat(500)).length).toBe(202);
