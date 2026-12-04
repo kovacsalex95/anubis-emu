@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { closeWindow, createWindow, mergeLayout, publicState } from '../../src/main/stateMerge';
+import { closeWindow, createWindow, mergeLayout, publicState, setWorkspaceItems } from '../../src/main/stateMerge';
 import { freshState, loadState } from '../../src/main/store';
 import { LayoutSaveSchema, migrateTitleAuto, normalizeWorkspaces, PersistedStateSchema, type PersistedState, type Workspace } from '../../src/shared/state';
 import { autoWorkspaceTitle, nthWorkspace, reorderWorkspaces, sortedWorkspaces, stepWorkspace, tabsOf } from '../../src/shared/workspaces';
@@ -285,3 +285,30 @@ describe('the top bar helpers', () => {
     expect(tabsOf([{ id: 1, workspaceId: 'a' }, { id: 2, workspaceId: 'b' }, { id: 3, workspaceId: 'a' }], 'a').map((t) => t.id)).toEqual([1, 3]);
   });
 });
+
+describe('workspace items are main\'s', () => {
+  const items = { projects: ['ABC-1'], dirs: ['/home/you/dev/app'], jira: ['ABC-123'] };
+  it('setWorkspaceItems stores them on a known workspace, and refuses an unknown one', () => {
+    const cur = twoWorkspaces();
+    const next = setWorkspaceItems(cur, 'ws-2', items)!;
+    expect(next.workspaces.find((w) => w.id === 'ws-2')?.items).toEqual(items);
+    expect(next.workspaces.find((w) => w.id === 'ws-main')?.items).toEqual({ projects: [], dirs: [], jira: [] });
+    expect(setWorkspaceItems(cur, 'ws-nope', items)).toBeNull();
+  });
+  it('a layout save cannot change them, and a new workspace in a save starts with none', () => {
+    const cur = setWorkspaceItems(twoWorkspaces(), 'ws-2', items)!;
+    const forged = cur.workspaces.map((w) => ({ ...w, items: { projects: ['NOJIRA-side-tool'], dirs: ['/'], jira: [] } }));
+    const next = mergeLayout(cur, { tabs: cur.tabs, windows: [], activeTabId: cur.activeTabId, workspaces: [...forged, ws('ws-3', { items: { projects: ['ABC-9'], dirs: [], jira: [] } })] });
+    expect(next.workspaces.find((w) => w.id === 'ws-2')?.items).toEqual(items);
+    expect(next.workspaces.find((w) => w.id === 'ws-main')?.items).toEqual({ projects: [], dirs: [], jira: [] });
+    expect(next.workspaces.find((w) => w.id === 'ws-3')?.items).toEqual({ projects: [], dirs: [], jira: [] });
+  });
+  it('they survive a save without workspaces, and a reload from disk', () => {
+    const cur = setWorkspaceItems(twoWorkspaces(), 'ws-2', items)!;
+    const next = mergeLayout(cur, { tabs: cur.tabs, windows: [], activeTabId: cur.activeTabId });
+    expect(next.workspaces.find((w) => w.id === 'ws-2')?.items).toEqual(items);
+    const again = PersistedStateSchema.parse(JSON.parse(JSON.stringify(next)));
+    expect(again.workspaces.find((w) => w.id === 'ws-2')?.items).toEqual(items);
+  });
+});
+

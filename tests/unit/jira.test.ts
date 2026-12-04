@@ -295,6 +295,51 @@ describe('scoped token, gateway, cloud id', () => {
   });
 });
 
+describe('search (the workspace picker)', () => {
+  const issue = (key: string) => ({ key, fields: { summary: `about ${key}`, status: { name: 'To Do', statusCategory: { key: 'new' } } } });
+  it('escapes the text into JQL and asks for the user\'s own issues first, then the rest, 20 in all', async () => {
+    const s = await configured();
+    let n = 0;
+    s.setReply(() => {
+      n++;
+      const issues = n === 1 ? Array.from({ length: 3 }, (_, i) => issue(`ABC-${i + 1}`)) : [issue('ABC-3'), issue('ABC-9')];
+      return new Response(JSON.stringify({ issues }), { status: 200 });
+    });
+    const res = await s.svc.search('login "bug" OR project = X');
+    expect(res.ok && res.issues.map((i) => i.key)).toEqual(['ABC-1', 'ABC-2', 'ABC-3', 'ABC-9']);
+    expect(s.calls).toHaveLength(2);
+    const [a, b] = s.calls.map((c) => JSON.parse(String(c.init.body)) as { jql: string; maxResults: number });
+    expect(c0(s.calls).url).toBe('https://your-site.atlassian.net/rest/api/3/search/jql');
+    expect(a!.jql).toBe('text ~ "login \\"bug\\" OR project = X" AND assignee = currentUser() ORDER BY updated DESC');
+    expect(a!.maxResults).toBe(20);
+    expect(b!.jql).toBe('text ~ "login \\"bug\\" OR project = X" AND (assignee != currentUser() OR assignee is EMPTY) ORDER BY updated DESC');
+    expect(b!.maxResults).toBe(17);
+  });
+  it('skips the second search when the first fills the list', async () => {
+    const s = await configured();
+    s.setReply(() => new Response(JSON.stringify({ issues: Array.from({ length: 25 }, (_, i) => issue(`ABC-${i + 1}`)) }), { status: 200 }));
+    const res = await s.svc.search('anything');
+    expect(res.ok && res.issues).toHaveLength(20);
+    expect(s.calls).toHaveLength(1);
+  });
+  it('fetches a key or a link by key, with no search', async () => {
+    const s = await configured();
+    s.setReply(() => new Response(JSON.stringify({ key: 'ABC-123', fields: { summary: 'One issue', status: { name: 'Done' } } }), { status: 200 }));
+    const res = await s.svc.search('https://your-site.atlassian.net/browse/abc-123');
+    expect(res).toMatchObject({ ok: true, issues: [{ key: 'ABC-123', summary: 'One issue', status: 'Done' }] });
+    expect(s.calls).toHaveLength(1);
+    expect(c0(s.calls).url).toContain('/rest/api/3/issue/ABC-123?');
+    expect(c0(s.calls).init.method).toBe('GET');
+  });
+  it('sends nothing for text with nothing to search', async () => {
+    const s = await configured();
+    expect(await s.svc.search('*** ()')).toEqual({ ok: true, issues: [] });
+    expect(s.calls).toHaveLength(0);
+  });
+});
+
+const c0 = (calls: { url: string; init: RequestInit }[]) => calls[0]!;
+
 describe('IPC: no handler returns the token ', () => {
   it('calls every Jira channel; none answers with the token or its ciphertext', async () => {
     const s = await configured();
@@ -309,6 +354,7 @@ describe('IPC: no handler returns the token ', () => {
       'jira:setToken': [TOKEN],
       'jira:mySprint': [true],
       'jira:issue': ['PROJ-1'],
+      'jira:search': ['login bug'],
       'jira:discoverCloudId': ['your-site.atlassian.net'],
     };
     const cipher = s.store.get().secrets.jiraToken!;

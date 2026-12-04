@@ -63,6 +63,8 @@ export type JiraErrorKind = 'not-configured' | 'token-rejected' | 'rate-limited'
 export type JiraFail = { ok: false; kind: JiraErrorKind; error: string };
 /** `truncated`: the sprint has more issues than the app lists (it stops at 500). */
 export type JiraSprint = { ok: true; fetchedAt: number; issues: JiraIssueRow[]; truncated: boolean } | JiraFail;
+/** The workspace picker's search: at most 20 issues, the user's own first. */
+export type JiraSearchResult = { ok: true; issues: JiraIssueRow[] } | JiraFail;
 export type JiraIssueResult = { ok: true; issue: JiraDetail } | JiraFail;
 export type JiraTestResult = { ok: true; displayName: string; baseUrl: string } | JiraFail;
 export type SetTokenResult = { ok: true } | { ok: false; error: string };

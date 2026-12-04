@@ -14,10 +14,11 @@ import { registerJiraIpc } from '../jira/ipc';
 import { registerHookIpc } from '../hook/ipc';
 import { registerProjectsIpc } from '../projects/ipc';
 import { registerProvidersIpc } from '../providers/ipc';
-import { listRepos } from '../roots';
+import { listRepos, rootOf } from '../roots';
 import { isSafeExternalUrl } from '../security';
 import { registerSessionsIpc } from '../sessions/ipc';
-import { closeWindow, createWindow, mergeLayout, publicState, setWindowCwd } from '../stateMerge';
+import { closeWindow, createWindow, mergeLayout, publicState, setWindowCwd, setWorkspaceItems } from '../stateMerge';
+import { checkDir, WorkspaceItemsInputSchema, type DirCheck } from '../../shared/workspaceItems';
 import { acceptLiveCwd } from '../liveCwd';
 import { gitBranch } from '../gitBranch';
 import { registerViewsIpc } from '../views/ipc';
@@ -91,6 +92,25 @@ export function registerIpc(handle: Handle, s: Services, quitting: () => boolean
   handle('windows:folder', [IdSchema], async (winId) => {
     const cwd = await liveCwd(winId);
     return { cwd, branch: await gitBranch(host, cwd) };
+  });
+  // A workspace's items (decisions.md "Workspace items"): zod-checked, and a folder must exist under a work folder.
+  const dirCheck = (p: string): DirCheck =>
+    checkDir(p, host.home, { real: (x) => hfs.real(x), isDir: isDirectory, rootOf: (real) => rootOf(real, store.get().settings.workspaceRoots) });
+  handle('workspaces:checkDir', [z.string().max(4096)], (p) => dirCheck(p));
+  handle('workspaces:setItems', [IdSchema, WorkspaceItemsInputSchema], (workspaceId, items) => {
+    const ws = store.get().workspaces.find((w) => w.id === workspaceId);
+    if (!ws) throw new IpcRefused('state');
+    // Only a folder that is new to the list is checked: one that has gone since stays until it is removed.
+    for (const d of items.dirs) {
+      if (ws.items.dirs.includes(d)) continue;
+      const c = dirCheck(d);
+      if (!c.ok) return { ok: false as const, error: c.error };
+      if (c.path !== d) return { ok: false as const, error: `Not a plain folder path: ${d}` };
+    }
+    const next = setWorkspaceItems(store.get(), workspaceId, items);
+    if (!next) throw new IpcRefused('state');
+    store.update(() => next);
+    return { ok: true as const, items };
   });
   handle('windows:close', [IdSchema], (winId) => {
     ptys.close(winId);

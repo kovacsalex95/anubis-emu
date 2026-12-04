@@ -64,6 +64,10 @@ const api: AnubisApi = {
     liveCwd: (winId) => ipcRenderer.invoke('windows:liveCwd', winId),
     folder: (winId) => ipcRenderer.invoke('windows:folder', winId),
   },
+  workspaces: {
+    checkDir: (path) => ipcRenderer.invoke('workspaces:checkDir', path),
+    setItems: (workspaceId, items) => ipcRenderer.invoke('workspaces:setItems', workspaceId, items),
+  },
   launch: (winId, spec) => ipcRenderer.invoke('launch', winId, spec),
   repos: { list: () => ipcRenderer.invoke('repos:list') },
   status: {
@@ -92,6 +96,7 @@ const api: AnubisApi = {
     discoverCloudId: (site) => ipcRenderer.invoke('jira:discoverCloudId', site),
     mySprint: (force) => ipcRenderer.invoke('jira:mySprint', force),
     issue: (key) => ipcRenderer.invoke('jira:issue', key),
+    search: (text) => ipcRenderer.invoke('jira:search', text),
   },
   settings: {
     get: () => ipcRenderer.invoke('settings:get'),

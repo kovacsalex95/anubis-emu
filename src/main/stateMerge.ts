@@ -1,5 +1,5 @@
 import { suggestedRoot } from './roots';
-import { normalizeWorkspaces, type LayoutSave, type PersistedState, type PublicState, type Tab, type Win, type WindowCreate } from '../shared/state';
+import { emptyItems, normalizeWorkspaces, type LayoutSave, type PersistedState, type PublicState, type Tab, type WorkspaceItems, type Win, type WindowCreate } from '../shared/state';
 
 /**
  * Who owns what in state.json:
@@ -72,7 +72,9 @@ export function mergeLayout(current: PersistedState, save: LayoutSave): Persiste
   validParents(windows);
   // The page's selected tab becomes its workspace's selected tab (when it is one of that workspace's tabs).
   const shown = save.activeTabId ? tabs.find((t) => t.id === save.activeTabId) : undefined;
-  const merged = workspaces.map((w) => (shown && shown.workspaceId === w.id ? { ...w, activeTabId: shown.id } : w));
+  // Items are main's (`setWorkspaceItems`): a save never changes them, and a new workspace starts with none.
+  const itemsOf = new Map(current.workspaces.map((w) => [w.id, w.items]));
+  const merged = workspaces.map((w) => ({ ...w, items: itemsOf.get(w.id) ?? emptyItems(), ...(shown && shown.workspaceId === w.id ? { activeTabId: shown.id } : {}) }));
   return normalizeWorkspaces({ ...current, tabs, windows, workspaces: merged, activeWorkspaceId, activeTabId: shown?.id ?? null });
 }
 
@@ -158,4 +160,13 @@ export function validParents(windows: Win[]): void {
     }
     if (!ok) delete w.parentWinId;
   }
+}
+
+/**
+ * A workspace's new items (already checked: zod, and every new folder by `checkDir`). Null when main does not know
+ * the workspace. Only `workspaces:setItems` changes items; layout saves keep them (decisions.md "Workspace items").
+ */
+export function setWorkspaceItems(current: PersistedState, workspaceId: string, items: WorkspaceItems): PersistedState | null {
+  if (!current.workspaces.some((w) => w.id === workspaceId)) return null;
+  return { ...current, workspaces: current.workspaces.map((w) => (w.id === workspaceId ? { ...w, items } : w)) };
 }

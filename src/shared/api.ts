@@ -1,4 +1,5 @@
-import type { PublicState, Win, LayoutSave, Settings, SettingsPatch, WindowCreate } from './state';
+import type { PublicState, Win, LayoutSave, Settings, SettingsPatch, WindowCreate, WorkspaceItems } from './state';
+import type { DirCheck } from './workspaceItems';
 import type { LaunchSpec } from './launch';
 import type { StatusMap } from './status';
 import type { LaunchCard, MetaView, StartViaMetaResult } from './meta';
@@ -8,7 +9,7 @@ import type { IntegrationsApi } from './integrationsApi';
 import type { ProjectsApi } from './projectsApi';
 import type { ProvidersApi } from './providersApi';
 import type { Platform } from './shortcuts';
-import type { CloudIdResult, JiraIssueResult, JiraSettingsPatch, JiraSprint, JiraStatus, JiraTestResult, SetTokenResult } from './jira';
+import type { CloudIdResult, JiraIssueResult, JiraSearchResult, JiraSettingsPatch, JiraSprint, JiraStatus, JiraTestResult, SetTokenResult } from './jira';
 
 export type LaunchResult = { ok: true; sessionId: string } | { ok: false; error: string };
 export type { SettingsPatch };
@@ -44,6 +45,13 @@ export interface AnubisApi {
     liveCwd(winId: string): Promise<string>;
     /** `liveCwd`, plus the git branch there (a short hash when detached; null outside git): for automatic names. */
     folder(winId: string): Promise<{ cwd: string; branch: string | null }>;
+  };
+  /** A workspace's items (projects, folders, Jira issues): main checks and stores them; layout saves never change them. */
+  workspaces: {
+    /** Whether a folder can be a workspace's folder: it exists and is under a work folder. */
+    checkDir(path: string): Promise<DirCheck>;
+    /** Replaces the workspace's items; refused (with the reason) when a new folder fails `checkDir`. */
+    setItems(workspaceId: string, items: WorkspaceItems): Promise<{ ok: true; items: WorkspaceItems } | { ok: false; error: string }>;
   };
   /** Validates the spec and types the command line into the window's shell. Never takes a string command. */
   launch(winId: string, spec: LaunchSpec): Promise<LaunchResult>;
@@ -81,6 +89,8 @@ export interface AnubisApi {
     discoverCloudId(site: string): Promise<CloudIdResult>;
     mySprint(force: boolean): Promise<JiraSprint>;
     issue(key: string): Promise<JiraIssueResult>;
+    /** A key, a link or free text (escaped into JQL by main): at most 20 issues, the user's own first. */
+    search(text: string): Promise<JiraSearchResult>;
   };
   settings: {
     get(): Promise<Settings>;

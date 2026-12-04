@@ -9,6 +9,7 @@ import {
   type JiraFail,
   type JiraIssueResult,
   type JiraIssueRow,
+  type JiraSearchResult,
   type JiraSettingsPatch,
   type JiraSprint,
   type JiraStatus,
@@ -18,6 +19,7 @@ import {
 import { log } from '../log';
 import type { Store } from '../store';
 import { adfToText } from './adf';
+import { MAX_SEARCH_RESULTS, parseJiraRef, searchJqls } from '../../shared/workspaceItems';
 
 /** safeStorage, behind an interface (tests use a fake). */
 export type TokenCrypto = {
@@ -309,6 +311,51 @@ export class JiraService {
     }
   }
 
+  private row(i: SearchIssue): JiraIssueRow {
+    return {
+      key: i.key,
+      summary: i.fields.summary,
+      status: i.fields.status?.name ?? '',
+      statusCategory: i.fields.status?.statusCategory?.key ?? '',
+      priority: i.fields.priority?.name ?? '',
+      type: i.fields.issuetype?.name ?? '',
+      parent: i.fields.parent?.key ?? null,
+      updated: i.fields.updated ?? '',
+      url: this.browseUrl(i.key),
+    };
+  }
+
+  /** One page of an enhanced search (`POST /rest/api/3/search/jql`), at most `max` issues. */
+  private async searchPage(jql: string, max: number): Promise<SearchIssue[]> {
+    const p = SearchSchema.safeParse(await this.call('POST', '/rest/api/3/search/jql', { jql, fields: SPRINT_FIELDS, maxResults: max }));
+    if (!p.success) throw new JiraError(fail('unavailable', 'source unavailable (unexpected answer)'));
+    return p.data.issues.slice(0, max);
+  }
+
+  /**
+   * The workspace picker's search (decisions.md "Workspace items"). A key or a link is fetched by key; any other text
+   * is a text search, escaped into JQL (`searchJqls`), the user's own issues first, at most 20 in all. Not cached:
+   * it runs when the person asks.
+   */
+  async search(text: string): Promise<JiraSearchResult> {
+    const key = parseJiraRef(text);
+    if (key) {
+      const one = await this.issue(key);
+      if (!one.ok) return one;
+      const i = one.issue;
+      return { ok: true, issues: [{ key: i.key, summary: i.summary, status: i.status, statusCategory: '', priority: i.priority, type: '', parent: i.parent, updated: '', url: i.url }] };
+    }
+    const q = searchJqls(text);
+    if (!q) return { ok: true, issues: [] };
+    return this.guard(async (): Promise<JiraSearchResult> => {
+      const mine = await this.searchPage(q.mine, MAX_SEARCH_RESULTS);
+      const others = mine.length < MAX_SEARCH_RESULTS ? await this.searchPage(q.others, MAX_SEARCH_RESULTS - mine.length) : [];
+      const seen = new Set<string>();
+      const issues = [...mine, ...others].filter((i) => (seen.has(i.key) ? false : (seen.add(i.key), true))).map((i) => this.row(i));
+      return { ok: true, issues };
+    });
+  }
+
   async mySprint(force: boolean): Promise<JiraSprint> {
     if (!force && this.sprint && this.now() - this.sprint.at < CACHE_MS) return this.sprint.value;
     const value = await this.guard(async (): Promise<JiraSprint> => {
@@ -333,17 +380,7 @@ export class JiraService {
         }
       }
       if (found.length > MAX_SPRINT_ISSUES) truncated = true;
-      const issues: JiraIssueRow[] = found.slice(0, MAX_SPRINT_ISSUES).map((i) => ({
-        key: i.key,
-        summary: i.fields.summary,
-        status: i.fields.status?.name ?? '',
-        statusCategory: i.fields.status?.statusCategory?.key ?? '',
-        priority: i.fields.priority?.name ?? '',
-        type: i.fields.issuetype?.name ?? '',
-        parent: i.fields.parent?.key ?? null,
-        updated: i.fields.updated ?? '',
-        url: this.browseUrl(i.key),
-      }));
+      const issues = found.slice(0, MAX_SPRINT_ISSUES).map((i) => this.row(i));
       return { ok: true, fetchedAt: this.now(), issues, truncated };
     });
     if (value.ok || value.kind !== 'rate-limited') this.sprint = { at: this.now(), value };
