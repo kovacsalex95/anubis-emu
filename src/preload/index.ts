@@ -61,6 +61,8 @@ const api: AnubisApi = {
   windows: {
     create: (req) => ipcRenderer.invoke('windows:create', req),
     close: (winId) => ipcRenderer.invoke('windows:close', winId),
+    liveCwd: (winId) => ipcRenderer.invoke('windows:liveCwd', winId),
+    folder: (winId) => ipcRenderer.invoke('windows:folder', winId),
   },
   launch: (winId, spec) => ipcRenderer.invoke('launch', winId, spec),
   repos: { list: () => ipcRenderer.invoke('repos:list') },

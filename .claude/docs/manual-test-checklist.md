@@ -35,6 +35,11 @@ a fresh profile, so the first-run steps show.
     selected tab across switches and a restart; the next / previous / 1…9 workspace keys switch and type nothing
     into the shell.
 
+17. `cd` into a subfolder of the scratch repo, then split right, use the Shell button and New tab: `pwd` in each new
+    shell prints the subfolder (macOS: `lsof`; Windows: `readlink` inside WSL). The pane shows `<repo> · <branch>`;
+    after `cd ..` and a click on another pane and back, the name follows. Rename it: it stops; right-click →
+    Automatic name brings it back.
+
 ## Linux extras
 - rpm (Fedora) and deb (Ubuntu) install; the desktop entry appears with the icon; a second launch focuses the first.
 - Without KWallet/Secret Service, the Jira token is refused with the KWallet hint.

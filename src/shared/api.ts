@@ -37,6 +37,13 @@ export interface AnubisApi {
     create(req: WindowCreate): Promise<Win>;
     /** Removes the window and ends its shell. */
     close(winId: string): Promise<void>;
+    /**
+     * The folder the window's shell is in now (main checks it: it exists, under a work folder or home), else its
+     * stored folder. Main also stores it as the window's folder.
+     */
+    liveCwd(winId: string): Promise<string>;
+    /** `liveCwd`, plus the git branch there (a short hash when detached; null outside git): for automatic names. */
+    folder(winId: string): Promise<{ cwd: string; branch: string | null }>;
   };
   /** Validates the spec and types the command line into the window's shell. Never takes a string command. */
   launch(winId: string, spec: LaunchSpec): Promise<LaunchResult>;

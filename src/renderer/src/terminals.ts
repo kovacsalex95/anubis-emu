@@ -5,6 +5,7 @@ import { SearchAddon } from '@xterm/addon-search';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import { Unicode11Addon } from '@xterm/addon-unicode11';
 import { useAnubis } from './store';
+import { refreshWindowName } from './autoNames';
 import { shiftEnterDecision } from '../../shared/keys';
 import { shortcutOf } from './platform';
 import { FONT_SIZE_DEFAULT, type TerminalSettings } from '../../shared/state';
@@ -161,6 +162,7 @@ async function openPty(winId: string, entry: Entry): Promise<void> {
     await window.anubis.pty.open(winId, entry.term.cols, entry.term.rows);
     entry.ptyOpen = true;
     useAnubis.getState().setExited(winId, false);
+    void refreshWindowName(winId);
   } catch (err) {
     entry.term.write(`\x1b[31m[could not open a shell: ${String(err).slice(0, 200)}]\x1b[0m\r\n`);
   } finally {

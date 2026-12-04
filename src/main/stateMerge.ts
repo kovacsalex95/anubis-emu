@@ -57,6 +57,7 @@ export function mergeLayout(current: PersistedState, save: LayoutSave): Persiste
           id: prev.id,
           tabId: w.tabId,
           title: w.title,
+          ...(w.titleAuto !== undefined ? { titleAuto: w.titleAuto } : prev.titleAuto !== undefined ? { titleAuto: prev.titleAuto } : {}),
           cwd: prev.cwd,
           kind: prev.kind,
           ...(w.color ? { color: w.color } : {}),
@@ -92,6 +93,8 @@ export function createWindow(current: PersistedState, req: WindowCreate, home: s
     id: req.id,
     tabId: req.tab.id,
     title: req.title,
+    // New shells start with an automatic name (decisions.md "Automatic names").
+    titleAuto: true,
     kind: 'shell',
     cwd: req.cwd.startsWith('/') ? req.cwd : home,
     ...(req.projectKey ? { projectKey: req.projectKey } : {}),
@@ -100,6 +103,12 @@ export function createWindow(current: PersistedState, req: WindowCreate, home: s
   const windows = [...current.windows, win];
   validParents(windows);
   return { ok: true, state: normalizeWorkspaces({ ...current, tabs, windows }), win: windows[windows.length - 1]! };
+}
+
+/** Main's own update of a window's folder (its shell's live folder), so a restart reopens the shell there. */
+export function setWindowCwd(current: PersistedState, winId: string, cwd: string): PersistedState {
+  if (!current.windows.some((w) => w.id === winId && w.cwd !== cwd)) return current;
+  return { ...current, windows: current.windows.map((w) => (w.id === winId ? { ...w, cwd } : w)) };
 }
 
 /** Removes a window; its children lose their parent link. */

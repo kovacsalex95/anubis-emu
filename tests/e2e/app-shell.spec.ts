@@ -34,7 +34,6 @@ test('Ctrl+Shift+1/2/3 switch views, Ctrl+Shift+B collapses the sidebar, the Ses
   // Two tabs; focus the first tab's window from the list.
   await sessionsMenu(page, 'new-tab');
   await expect(page.getByTestId('tab')).toHaveCount(2);
-  await sessionsMenu(page, 'new-shell');
   await expect(page.getByTestId('session-win')).toHaveCount(2);
   const first = page.getByTestId('session-win').first();
   const firstId = await first.getAttribute('data-win-id');

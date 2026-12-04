@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { closeWindow, createWindow, mergeLayout, publicState } from '../../src/main/stateMerge';
 import { freshState, loadState } from '../../src/main/store';
-import { LayoutSaveSchema, normalizeWorkspaces, PersistedStateSchema, type PersistedState, type Workspace } from '../../src/shared/state';
+import { LayoutSaveSchema, migrateTitleAuto, normalizeWorkspaces, PersistedStateSchema, type PersistedState, type Workspace } from '../../src/shared/state';
 import { autoWorkspaceTitle, nthWorkspace, reorderWorkspaces, sortedWorkspaces, stepWorkspace, tabsOf } from '../../src/shared/workspaces';
 
 vi.mock('../../src/main/log', () => ({ log: () => {}, errText: () => '' }));
@@ -66,10 +66,11 @@ describe('the workspace migration', () => {
     const raw = oldProfile();
     const s = PersistedStateSchema.parse(raw);
     const { workspaces: _w, activeWorkspaceId: _a, ...rest } = s;
-    const tabs = (raw.tabs as object[]).map((t) => ({ ...t, workspaceId: 'ws-main' }));
+    // Besides its workspace, each tab and window gains only whether its title is automatic (migrateTitleAuto).
+    const tabs = (migrateTitleAuto(raw.tabs) as object[]).map((t) => ({ ...t, workspaceId: 'ws-main' }));
     expect({ ...rest, tabs }).toEqual({ ...rest, tabs: s.tabs });
-    expect(s.tabs[0]).toEqual({ ...(raw.tabs as object[])[0], workspaceId: 'ws-main' });
-    expect(s.windows).toEqual(raw.windows);
+    expect(s.tabs[0]).toEqual({ ...(migrateTitleAuto(raw.tabs) as object[])[0], workspaceId: 'ws-main' });
+    expect(s.windows).toEqual(migrateTitleAuto(raw.windows));
     expect(s.secrets.jiraToken).toBe('ciphertext');
     expect(s.handledLaunchFiles).toEqual(['/home/you/dev/app/docs/a.launch.json']);
     expect(s.settings.ui.view).toBe('jira');
@@ -97,7 +98,9 @@ describe('the workspace migration', () => {
   it('is idempotent, and keeps a state that already has workspaces as it is', () => {
     const once = twoWorkspaces();
     expect(normalizeWorkspaces(once)).toEqual(once);
-    expect(PersistedStateSchema.parse(JSON.parse(JSON.stringify(once)))).toEqual(once);
+    const withFlags = { ...once, tabs: migrateTitleAuto(once.tabs), windows: migrateTitleAuto(once.windows) };
+    expect(PersistedStateSchema.parse(JSON.parse(JSON.stringify(once)))).toEqual(withFlags);
+    expect(PersistedStateSchema.parse(JSON.parse(JSON.stringify(withFlags)))).toEqual(withFlags);
   });
 
   it('repairs what a hand-edited file may hold', () => {

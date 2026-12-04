@@ -8,6 +8,7 @@ import type { Store } from '../store';
 import { buildCommand } from './command';
 import { CLEAR_LINE } from './quote';
 import { validateSpec } from './validate';
+import { titleAfterLaunch } from '../../shared/autoName';
 
 export type LaunchResult = { ok: true; sessionId: string } | { ok: false; error: string };
 
@@ -84,7 +85,7 @@ export class Launcher {
             : {
                 ...w,
                 kind: 'claude' as const,
-                title: spec.name,
+                title: titleAfterLaunch(w, spec.name),
                 claude: { sessionId, name: spec.name, lastLaunch: keepLaunch, startedAt: new Date().toISOString(), seen: false, ...(spec.resume && win.claude?.talked ? { talked: true } : {}) },
               },
         ),

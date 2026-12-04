@@ -108,6 +108,33 @@ A window's `parentWinId` is kept only when the parent exists, is in the same tab
 never loops. Main enforces it (`stateMerge.ts`), the page draws the same rule (`sessionsTree.ts`), so the page can never
 save a tree main would have to guess about.
 
+### New shells open in the live folder
+Split, the Shell button and New tab open in the source shell's current folder, read at that moment through the Host
+(`Host.liveCwd`): `readlink /proc/<pid>/cwd` on Linux and inside WSL, `lsof -a -p <pid> -d cwd -Fn` on macOS (no
+`/proc`; about 50–100 ms, so only on demand, never polled). OSC 7 would need a line in the user's shell config, so it
+is not used. It is the shell's own folder even while a program runs in the foreground: a new shell beside Claude
+belongs where Claude was started. Main keeps the folder only when it exists and is under a work folder or the home
+folder (symlinks followed, as for launches); otherwise the window's stored folder is used. Main also stores it as the
+window's `cwd` (it owns that field), so a restart reopens the shell where it was. New tab now opens with a shell,
+since a tab "from here" is useless without one.
+
+### Automatic names
+A tab or window carries `titleAuto`. While it is set, the app renames it: a shell after its folder and branch, a
+Claude window after its session (else its project key), a tab after its windows' shared project key, else their
+shared folder, else the first window (`src/shared/autoName.ts`, pure). A rename by the user clears it; the
+"Automatic name" checkbox sets it again and renames at once, or clears it and keeps the name. A flag rather than
+guessing from the text, so a user's name that happens to look like a folder is never overwritten. Older state files
+get the flag from the title: only `Tab N`, `shell N` and `Main` (what the app used to make) count as automatic. The
+first start's tab is automatic; a new tab made with a name (a project key, a provider) starts with the flag off, so
+that name stays.
+
+Names change only on events (a shell opens; a new shell or tab is made from a window; a pane gets focus) and a
+5-second re-check of the visible tab's automatic shells, never on a fast timer, never while that title's rename field
+is open, and never touching colours: names that move while you read them are the risk. The branch comes from
+`git -C <dir> branch --show-current` run where the shells run (no shell, 3 s timeout), a short hash for a detached
+HEAD. Two modes only, automatic or the user's: a launch names its Claude window after the session only while the
+title is automatic, and keeps a name the user chose (`titleAfterLaunch`).
+
 ## Projects and providers
 
 ### Projects without a provider

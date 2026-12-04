@@ -46,6 +46,11 @@ export interface Host {
   spawnShell(o: { winId: string; cwd: string; cols: number; rows: number }): { pty: IPty; shell: string };
   /** The shell's process id in the shell's world (WSL: the Linux pid, found from the window's marker). */
   shellPid(winId: string, pty: IPty): number | undefined;
+  /**
+   * The shell's current folder (a shell path), or null when it cannot be read. It is the shell's own folder even
+   * while a program (claude, say) runs in the foreground: that is where a new shell beside it should start.
+   */
+  liveCwd(winId: string, pty: IPty): Promise<string | null>;
   /** True when the shell sits at its prompt (it is the terminal's foreground process group). */
   isShellIdle(winId: string, pty: IPty, shell: string): Promise<boolean>;
   /** Ends a shell: SIGHUP on Linux and macOS, as a terminal closing a tab; ends `wsl.exe` on Windows. */
@@ -70,4 +75,23 @@ export interface Host {
   readonly supportsWatch: boolean;
   /** Settings text naming the OS secret store. */
   secretStoreName(): string;
+}
+
+/**
+ * A folder as `readlink /proc/<pid>/cwd` prints it: an absolute path, on the last line (a login profile may print
+ * before it inside WSL). Linux marks a folder that was removed with ` (deleted)`; no shell can open there, so that
+ * is null too.
+ */
+export function parseReadlink(out: string): string | null {
+  const p = out.replace(/\r/g, '').split('\n').filter(Boolean).at(-1) ?? '';
+  if (!p.startsWith('/') || p.endsWith(' (deleted)')) return null;
+  return p;
+}
+
+/** The folder from `lsof -a -p <pid> -d cwd -Fn` (macOS): the first `n` field, an absolute path. */
+export function parseLsofCwd(out: string): string | null {
+  for (const line of out.split('\n')) {
+    if (line.startsWith('n/')) return line.slice(1).replace(/\r$/, '');
+  }
+  return null;
 }

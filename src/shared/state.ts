@@ -13,6 +13,27 @@ export type Color = z.infer<typeof ColorSchema>;
 
 export const TitleSchema = z.string().min(1).max(60);
 
+/**
+ * `titleAuto`: the app keeps the title up to date (decisions.md "Automatic names"). A rename turns it off; the
+ * "Automatic name" checkbox turns it back on. Absent counts as off.
+ */
+export const TitleAutoSchema = z.boolean().optional();
+
+/**
+ * Tabs and windows from a state.json older than `titleAuto`: a title the app made (`Tab 3`, `shell 2`, the first
+ * start's `Main`) counts as automatic, any other as the user's. Items that already carry the flag, and anything that is not an object, are
+ * left as they are.
+ */
+export function migrateTitleAuto(items: unknown): unknown {
+  if (!Array.isArray(items)) return items;
+  return items.map((it: unknown) => {
+    if (!it || typeof it !== 'object' || Array.isArray(it)) return it;
+    const o = it as Record<string, unknown>;
+    if (typeof o.titleAuto === 'boolean') return o;
+    return { ...o, titleAuto: typeof o.title === 'string' && /^(?:(?:Tab|shell) \d+|Main)$/.test(o.title) };
+  });
+}
+
 /** dockview's own JSON: opaque to main, bounded in size by the save handler. */
 export const LayoutSchema = z.unknown();
 
@@ -23,6 +44,7 @@ export const TabSchema = z
   .object({
     id: IdSchema,
     title: TitleSchema,
+    titleAuto: TitleAutoSchema,
     color: ColorSchema,
     projectKey: z.string().max(40).optional(),
     layout: LayoutSchema.optional(),
@@ -100,6 +122,7 @@ export const WinSchema = z
     id: IdSchema,
     tabId: IdSchema,
     title: TitleSchema,
+    titleAuto: TitleAutoSchema,
     color: ColorSchema.optional(),
     kind: z.enum(['claude', 'shell']),
     cwd: posixAbsPath(4096),
@@ -303,8 +326,8 @@ export type LayoutSave = z.infer<typeof LayoutSaveSchema>;
 export const PersistedStateObjectSchema = z
     .object({
       version: z.literal(1),
-      tabs: z.array(TabSchema).default([]),
-      windows: z.array(WinSchema).default([]),
+      tabs: z.preprocess(migrateTitleAuto, z.array(TabSchema)).default([]),
+      windows: z.preprocess(migrateTitleAuto, z.array(WinSchema)).default([]),
       /** The shown tab: always the active workspace's `activeTabId` (kept in step by `normalizeWorkspaces`). */
       activeTabId: IdSchema.nullable().default(null),
       /** Absent in an older file: `normalizeWorkspaces` then puts every tab into one workspace, "Main". */

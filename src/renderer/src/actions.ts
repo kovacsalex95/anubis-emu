@@ -1,5 +1,6 @@
 import type { WinStatus } from '../../shared/status';
 import { useAnubis } from './store';
+import { refreshWindowName } from './autoNames';
 import { newId } from './ids';
 import { destroy } from './terminals';
 import { useUi } from './ui';
@@ -85,9 +86,26 @@ export function deleteWorkspaceAsked(workspaceId: string): void {
 }
 
 /**
+ * The folder `winId`'s shell is in now, from main (which checks it and stores it as the window's folder); the
+ * stored folder when the shell is gone or main refuses (decisions.md "New shells open in the live folder").
+ */
+export async function liveCwd(winId: string): Promise<string | undefined> {
+  const stored = () => useAnubis.getState().windows.find((w) => w.id === winId)?.cwd;
+  try {
+    const cwd = await window.anubis.windows.liveCwd(winId);
+    useAnubis.setState((s) => ({ windows: s.windows.map((w) => (w.id === winId && w.cwd !== cwd ? { ...w, cwd } : w)) }));
+    // A new shell or tab is made from this window: a moment to bring its automatic name up to date.
+    void refreshWindowName(winId);
+    return cwd;
+  } catch {
+    return stored();
+  }
+}
+
+/**
  * A new shell window, split `right` of or `below` the focused window (dockview's active panel when
- * no window of the tab has had focus), opening in that window's cwd. `fromWinId` (a pane header's
- * split buttons) names the window to split instead; `parentWinId` makes the new window its child in the tree.
+ * no window of the tab has had focus), opening in the folder that window's shell is in now. `fromWinId` (a pane
+ * header's split buttons) names the window to split instead; `parentWinId` makes the new window its child in the tree.
  * Main still checks the cwd: an absolute path, and a directory when the shell opens (else home).
  */
 export async function newShellWindow(tabId?: string, direction: SplitDirection = 'right', fromWinId?: string, parentWinId?: string): Promise<string | null> {
@@ -100,10 +118,28 @@ export async function newShellWindow(tabId?: string, direction: SplitDirection =
   const id = newId('w');
   setPendingPlacement(id, direction, focused);
   try {
-    return await st.addWindow(target, { id, ...(from ? { cwd: from.cwd } : {}), ...(parentWinId ? { parentWinId } : {}) });
+    const cwd = from ? await liveCwd(from.id) : undefined;
+    return await useAnubis.getState().addWindow(target, { id, ...(cwd ? { cwd } : {}), ...(parentWinId ? { parentWinId } : {}) });
   } catch (err) {
     console.error('new window refused', err);
     return null;
   }
 }
 
+/**
+ * New tab: a tab with one shell, in the live folder of the window focused when it was asked for; with none, the
+ * active tab's active window; else home.
+ */
+export async function newTabWithShell(): Promise<string | null> {
+  const st = useAnubis.getState();
+  const active = st.activeTabId ? dockApis.get(st.activeTabId)?.activePanel?.id : undefined;
+  const from = st.windows.find((w) => w.id === st.activeWinId) ?? st.windows.find((w) => w.id === active && w.tabId === st.activeTabId);
+  const cwd = from ? await liveCwd(from.id) : undefined;
+  const tabId = useAnubis.getState().addTab();
+  try {
+    return await useAnubis.getState().addWindow(tabId, cwd ? { cwd } : {});
+  } catch (err) {
+    console.error('new window refused', err);
+    return null;
+  }
+}

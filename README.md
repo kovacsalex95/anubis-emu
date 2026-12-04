@@ -149,6 +149,18 @@ starts it (the plain `pnpm test:e2e` round builds without one).
   workspace keeps running** while another is shown. The Sessions tree, New tab, New session and the shell buttons
   work in the shown workspace; a tab's menu → **Move to workspace…** moves it with its windows. An older profile opens
   with everything in one workspace, "Main". Each workspace tab shows its busy and needs-you counts.
+- **New shells open where you are.** Split right or down, the Shell button and New tab start the new shell in the
+  folder the source shell is in now (after any `cd`), not the one it started in. New tab takes the window that has
+  focus (else the active tab's active window, else home) and opens with a shell. The folder must exist and be under a
+  work folder or your home, else the window's own folder is used; it is also saved, so a restart reopens the shell
+  there. Linux and WSL read it from `/proc`; macOS runs `lsof` at those moments only.
+- **Automatic names.** A shell is named after its folder and git branch (`example-app · main`), a Claude window after
+  its session, and a tab after the project key its windows share, else the folder its shells share, else its first
+  window. Names follow you (when a shell opens, a split or tab is made from it, a pane gets focus, and every few
+  seconds for the visible tab) until you rename the tab or window. Each name is either automatic or yours: **Automatic
+  name** in the pane's right-click menu and in the Sessions tree's tab and window menus turns updates back on (and
+  renames at once) or off (keeping the name). A name you chose also stays when you launch Claude in that window. Older
+  layouts keep their names: only `Tab N`, `shell N` and the first start's `Main` count as automatic.
 - **The toolbar** above the terminals shows the active tab, **Next** (what needs you, then what to continue or start)
   and **Running** (every live Claude session of every workspace as a tree, each tab named with its workspace; Enter or
   a click focuses it, switching workspace when needed).

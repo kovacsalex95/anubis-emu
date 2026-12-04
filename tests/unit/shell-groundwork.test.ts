@@ -38,9 +38,10 @@ function load(obj: unknown) {
 describe('schema defaults', () => {
   it('loads an old state.json unchanged, with the new settings at their defaults', () => {
     const s = load(OLD);
-    // Each tab now names its workspace (the migration's "Main"); nothing else changes.
-    expect(s.tabs).toEqual(OLD.tabs.map((t) => ({ ...t, workspaceId: 'ws-main' })));
-    expect(s.windows).toEqual(OLD.windows);
+    // Each tab now names its workspace (the migration's "Main") and whether its title is automatic (an app-made
+    // `shell 1` is; the tab's `A` is the user's). Nothing else changes.
+    expect(s.tabs).toEqual(OLD.tabs.map((t) => ({ ...t, workspaceId: 'ws-main', titleAuto: false })));
+    expect(s.windows).toEqual(OLD.windows.map((w) => ({ ...w, titleAuto: true })));
     expect(s.activeTabId).toBe('t-1');
     expect(s.handledLaunchFiles).toEqual(OLD.handledLaunchFiles);
     expect(s.secrets).toEqual(OLD.secrets);

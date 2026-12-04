@@ -37,6 +37,7 @@ type AnubisStore = {
   addTab(title?: string, color?: Color, projectKey?: string): string;
   /** Closes the tab's windows (main ends their shells) and removes the tab. */
   closeTab(tabId: string): void;
+  /** The user's rename: also stops automatic names for the tab (no-op when the title is unchanged). */
   renameTab(tabId: string, title: string): void;
   setTabColor(tabId: string, color: Color): void;
   /** Shows the tab, switching to its workspace when it is in another one. */
@@ -60,7 +61,12 @@ type AnubisStore = {
   addWindow(tabId: string, opts?: NewWindow): Promise<string>;
   /** Main removes the window and ends its shell. */
   closeWindow(winId: string): void;
+  /** The user's rename: also stops automatic names for the window (no-op when the title is unchanged). */
   renameWindow(winId: string, title: string): void;
+  /** An automatic name: applied only while the title is automatic. */
+  setAutoTitle(kind: 'tab' | 'win', id: string, title: string): void;
+  /** The "Automatic name" checkbox. */
+  setTitleAuto(kind: 'tab' | 'win', id: string, on: boolean): void;
   setWindowColor(winId: string, color: Color | undefined): void;
   setExited(winId: string, exited: boolean): void;
   setSearchOpen(winId: string, open: boolean): void;
@@ -170,6 +176,8 @@ export const useAnubis = create<AnubisStore>((set, get) => ({
     const tab: Tab = {
       id,
       title: title ?? `Tab ${n + 1}`,
+      // A tab the app names itself keeps an automatic name; one made with a name (a project key) keeps that name.
+      titleAuto: title === undefined,
       color: color ?? TAB_COLORS[n % TAB_COLORS.length] ?? 'blue',
       ...(projectKey ? { projectKey } : {}),
       workspaceId: get().activeWorkspaceId,
@@ -194,7 +202,8 @@ export const useAnubis = create<AnubisStore>((set, get) => ({
     schedulePersist();
   },
   renameTab(tabId, title) {
-    set((s) => ({ tabs: s.tabs.map((t) => (t.id === tabId ? { ...t, title } : t)) }));
+    if (get().tabs.find((t) => t.id === tabId)?.title === title) return;
+    set((s) => ({ tabs: s.tabs.map((t) => (t.id === tabId ? { ...t, title, titleAuto: false } : t)) }));
     schedulePersist();
   },
   setTabColor(tabId, color) {
@@ -306,7 +315,20 @@ export const useAnubis = create<AnubisStore>((set, get) => ({
     reportRefusal(window.anubis.windows.close(winId));
   },
   renameWindow(winId, title) {
-    set((s) => ({ windows: s.windows.map((w) => (w.id === winId ? { ...w, title } : w)) }));
+    if (get().windows.find((w) => w.id === winId)?.title === title) return;
+    set((s) => ({ windows: s.windows.map((w) => (w.id === winId ? { ...w, title, titleAuto: false } : w)) }));
+    schedulePersist();
+  },
+  setAutoTitle(kind, id, title) {
+    const cur = kind === 'tab' ? get().tabs.find((t) => t.id === id) : get().windows.find((w) => w.id === id);
+    if (!cur?.titleAuto || cur.title === title) return;
+    if (kind === 'tab') set((s) => ({ tabs: s.tabs.map((t) => (t.id === id ? { ...t, title } : t)) }));
+    else set((s) => ({ windows: s.windows.map((w) => (w.id === id ? { ...w, title } : w)) }));
+    schedulePersist();
+  },
+  setTitleAuto(kind, id, on) {
+    if (kind === 'tab') set((s) => ({ tabs: s.tabs.map((t) => (t.id === id ? { ...t, titleAuto: on } : t)) }));
+    else set((s) => ({ windows: s.windows.map((w) => (w.id === id ? { ...w, titleAuto: on } : w)) }));
     schedulePersist();
   },
   setWindowColor(winId, color) {
@@ -403,7 +425,7 @@ async function loadOnce(): Promise<void> {
   });
   // A fresh profile starts with one tab and a shell; an emptied workspace (or profile with workspaces) stays empty.
   if (st.tabs.length === 0 && st.workspaces.length <= 1) {
-    const tabId = get().addTab('Main');
+    const tabId = get().addTab();
     await get().addWindow(tabId);
     await persistNow();
   }
