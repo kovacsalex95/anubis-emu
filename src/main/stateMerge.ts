@@ -1,14 +1,37 @@
 import { suggestedRoot } from './roots';
-import type { LayoutSave, PersistedState, PublicState, Win, WindowCreate } from '../shared/state';
+import { normalizeWorkspaces, type LayoutSave, type PersistedState, type PublicState, type Tab, type Win, type WindowCreate } from '../shared/state';
 
 /**
  * Who owns what in state.json:
  * - main creates and removes windows (`createWindow`, `closeWindow`) and owns `cwd`, `kind` and `claude`
  *   (set by the launcher and the status engine), so the page can never invent a session id, turn a shell into a
  *   Claude window, or open a shell somewhere main did not agree to;
- * - the page owns tabs (and their dockview layout), and each window's title, colour, tab, parent and order, sent as
- *   layout saves.
+ * - the page owns workspaces, tabs (and their dockview layout), and each window's title, colour, tab, parent and
+ *   order, sent as layout saves. Main keeps the workspace rules (`normalizeWorkspaces` in shared/state.ts, and
+ *   `workspaceTabs` here).
  */
+
+/**
+ * Which workspace each saved tab goes to (decisions.md "Workspaces"):
+ * - a workspace in the save: there;
+ * - a workspace main had that the save no longer has (it was deleted): the tab goes with it, and so do its windows;
+ * - an unknown workspace (or none): the tab stays where it was, or, when new, joins the active workspace.
+ */
+function workspaceTabs(current: PersistedState, tabs: Tab[], workspaceIds: Set<string>, activeWorkspaceId: string): Tab[] {
+  const deleted = new Set(current.workspaces.map((w) => w.id).filter((id) => !workspaceIds.has(id)));
+  const before = new Map(current.tabs.map((t) => [t.id, t.workspaceId]));
+  const out: Tab[] = [];
+  for (const t of tabs) {
+    if (t.workspaceId && workspaceIds.has(t.workspaceId)) out.push(t);
+    else if (t.workspaceId && deleted.has(t.workspaceId)) continue;
+    else {
+      const prev = before.get(t.id);
+      if (prev && deleted.has(prev)) continue;
+      out.push({ ...t, workspaceId: prev && workspaceIds.has(prev) ? prev : activeWorkspaceId });
+    }
+  }
+  return out;
+}
 
 /**
  * Applies a layout save. Tabs are the page's list. Windows: a window main knows takes the page's fields when the save
@@ -16,8 +39,14 @@ import type { LayoutSave, PersistedState, PublicState, Win, WindowCreate } from 
  * windows main does not know are ignored; a window whose tab is gone is removed (the page closes those shells).
  */
 export function mergeLayout(current: PersistedState, save: LayoutSave): PersistedState {
-  const tabIds = new Set<string>();
-  const tabs = save.tabs.filter((t) => (tabIds.has(t.id) ? false : (tabIds.add(t.id), true)));
+  const workspaces = save.workspaces ?? current.workspaces;
+  const workspaceIds = new Set(workspaces.map((w) => w.id));
+  const wanted = save.activeWorkspaceId ?? current.activeWorkspaceId;
+  const activeWorkspaceId = wanted && workspaceIds.has(wanted) ? wanted : workspaces[0]!.id;
+  const unique = new Set<string>();
+  const deduped = save.tabs.filter((t) => (unique.has(t.id) ? false : (unique.add(t.id), true)));
+  const tabs = workspaceTabs(current, deduped, workspaceIds, activeWorkspaceId);
+  const tabIds = new Set(tabs.map((t) => t.id));
   const fromPage = new Map<string, LayoutSave['windows'][number]>();
   for (const w of save.windows) if (!fromPage.has(w.id)) fromPage.set(w.id, w);
   const windows: Win[] = [];
@@ -40,11 +69,13 @@ export function mergeLayout(current: PersistedState, save: LayoutSave): Persiste
     if (tabIds.has(merged.tabId)) windows.push(merged);
   }
   validParents(windows);
-  const activeTabId = save.activeTabId && tabIds.has(save.activeTabId) ? save.activeTabId : (tabs[0]?.id ?? null);
-  return { ...current, tabs, windows, activeTabId };
+  // The page's selected tab becomes its workspace's selected tab (when it is one of that workspace's tabs).
+  const shown = save.activeTabId ? tabs.find((t) => t.id === save.activeTabId) : undefined;
+  const merged = workspaces.map((w) => (shown && shown.workspaceId === w.id ? { ...w, activeTabId: shown.id } : w));
+  return normalizeWorkspaces({ ...current, tabs, windows, workspaces: merged, activeWorkspaceId, activeTabId: shown?.id ?? null });
 }
 
-export type CreateResult = { ok: true; state: PersistedState; win: Win } | { ok: false; error: 'exists' | 'tab' };
+export type CreateResult = { ok: true; state: PersistedState; win: Win } | { ok: false; error: 'exists' | 'tab' | 'workspace' };
 
 /**
  * A new shell window. Its tab is added when main does not have it yet (the page made it a moment ago). `cwd` falls
@@ -53,7 +84,10 @@ export type CreateResult = { ok: true; state: PersistedState; win: Win } | { ok:
 export function createWindow(current: PersistedState, req: WindowCreate, home: string): CreateResult {
   if (current.windows.some((w) => w.id === req.id)) return { ok: false, error: 'exists' };
   const hasTab = current.tabs.some((t) => t.id === req.tab.id);
-  const tabs = hasTab ? current.tabs : [...current.tabs, req.tab];
+  // A new tab joins the workspace it names, which must exist; with none named, the active one.
+  const workspaceId = req.tab.workspaceId ?? current.activeWorkspaceId ?? current.workspaces[0]?.id;
+  if (!hasTab && !current.workspaces.some((w) => w.id === workspaceId)) return { ok: false, error: 'workspace' };
+  const tabs = hasTab ? current.tabs : [...current.tabs, { ...req.tab, workspaceId }];
   const win: Win = {
     id: req.id,
     tabId: req.tab.id,
@@ -65,7 +99,7 @@ export function createWindow(current: PersistedState, req: WindowCreate, home: s
   };
   const windows = [...current.windows, win];
   validParents(windows);
-  return { ok: true, state: { ...current, tabs, windows, activeTabId: current.activeTabId ?? req.tab.id }, win: windows[windows.length - 1]! };
+  return { ok: true, state: normalizeWorkspaces({ ...current, tabs, windows }), win: windows[windows.length - 1]! };
 }
 
 /** Removes a window; its children lose their parent link. */
@@ -83,7 +117,17 @@ export function closeWindow(current: PersistedState, winId: string): PersistedSt
 }
 
 export function publicState(s: PersistedState, home: string): PublicState {
-  return { tabs: s.tabs, windows: s.windows, activeTabId: s.activeTabId, settings: s.settings, home, suggestedRoot: suggestedRoot(home, s.settings.workspaceRoots) };
+  const n = normalizeWorkspaces(s);
+  return {
+    tabs: n.tabs,
+    windows: n.windows,
+    activeTabId: n.activeTabId,
+    workspaces: n.workspaces,
+    activeWorkspaceId: n.activeWorkspaceId!,
+    settings: n.settings,
+    home,
+    suggestedRoot: suggestedRoot(home, n.settings.workspaceRoots),
+  };
 }
 
 /**

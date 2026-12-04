@@ -3,6 +3,8 @@ import { IdSchema } from './ids';
 import { LaunchSpecSchema, PermissionModeSchema, UUID_RE, NAME_RE } from './launch';
 import { posixAbsPath } from './paths';
 import { MAX_PROVIDERS, ProviderEntrySchema } from './provider';
+import { KEY_RE } from './meta';
+import { ISSUE_KEY_RE } from './jira';
 
 /** Eight colours readable on the dark theme. */
 export const COLORS = ['blue', 'teal', 'green', 'yellow', 'orange', 'red', 'pink', 'purple'] as const;
@@ -28,9 +30,53 @@ export const TabSchema = z
     order: OrderSchema.optional(),
     /** Collapsed in the Sessions tree. */
     collapsed: z.boolean().optional(),
+    /**
+     * The workspace the tab belongs to. Optional on the way in (an older file, an older save); main always fills it
+     * in (`normalizeWorkspaces`), so every stored tab has one.
+     */
+    workspaceId: IdSchema.optional(),
   })
   .strip();
 export type Tab = z.infer<typeof TabSchema>;
+
+export const MAX_WORKSPACES = 20;
+
+/**
+ * What a workspace holds besides its tabs: references only (project keys, shell paths, Jira issue keys). The
+ * pickers that fill them come later; the shape is checked now so a stored list is never trusted blindly.
+ */
+export const WorkspaceItemsSchema = z
+  .object({
+    projects: z.array(z.string().regex(KEY_RE)).max(100).catch([]).default([]),
+    dirs: z.array(posixAbsPath(4096)).max(50).catch([]).default([]),
+    jira: z.array(z.string().regex(ISSUE_KEY_RE)).max(100).catch([]).default([]),
+  })
+  .strip();
+export type WorkspaceItems = z.infer<typeof WorkspaceItemsSchema>;
+export const emptyItems = (): WorkspaceItems => ({ projects: [], dirs: [], jira: [] });
+
+/**
+ * A workspace: a named group of tabs (and, later, of projects, folders and Jira issues), shown as a tab at the top.
+ * The registry of workspaces lives here, beside the tabs, not inside projects: one workspace may hold several.
+ */
+export const WorkspaceSchema = z
+  .object({
+    id: IdSchema,
+    title: TitleSchema,
+    /** The title follows the automatic rule (`Workspace N` for now) until the user renames it. */
+    titleAuto: z.boolean().catch(false).default(false),
+    color: ColorSchema,
+    /** Manual position in the top bar; unset = list order. */
+    order: OrderSchema.optional(),
+    /** The tab shown when this workspace is shown; main keeps it inside the workspace. */
+    activeTabId: IdSchema.nullable().catch(null).default(null),
+    items: WorkspaceItemsSchema.catch(emptyItems).default(emptyItems),
+  })
+  .strip();
+export type Workspace = z.infer<typeof WorkspaceSchema>;
+
+/** The workspace an older state.json (one with no workspaces) is moved into. */
+export const MIGRATED_WORKSPACE: Pick<Workspace, 'id' | 'title' | 'color'> = { id: 'ws-main', title: 'Main', color: 'blue' };
 
 export const ClaudeInfoSchema = z
   .object({
@@ -236,7 +282,10 @@ export const SettingsObjectSchema = z
 export const SettingsSchema = z.preprocess(migrateSettings, SettingsObjectSchema);
 export type Settings = z.infer<typeof SettingsObjectSchema>;
 
-/** What the page may send back: layout, names, colours. `claude` and `kind` are main's (merged in main). */
+/**
+ * What the page may send back: layout, names, colours, workspaces. `claude` and `kind` are main's (merged in main).
+ * `workspaces` may be left out (main keeps its own); when sent, it holds at least one.
+ */
 export const LayoutSaveSchema = z
   .object({
     tabs: z.array(TabSchema).max(50),
@@ -244,17 +293,23 @@ export const LayoutSaveSchema = z
       .array(WinSchema.omit({ claude: true, kind: true }).extend({ kind: z.enum(['claude', 'shell']).optional() }))
       .max(200),
     activeTabId: IdSchema.nullable(),
+    workspaces: z.array(WorkspaceSchema).min(1).max(MAX_WORKSPACES).optional(),
+    activeWorkspaceId: IdSchema.optional(),
   })
   .strip();
 export type LayoutSave = z.infer<typeof LayoutSaveSchema>;
 
 /** state.json on disk. `secrets` never leaves main. */
-export const PersistedStateSchema = z
+export const PersistedStateObjectSchema = z
     .object({
       version: z.literal(1),
       tabs: z.array(TabSchema).default([]),
       windows: z.array(WinSchema).default([]),
+      /** The shown tab: always the active workspace's `activeTabId` (kept in step by `normalizeWorkspaces`). */
       activeTabId: IdSchema.nullable().default(null),
+      /** Absent in an older file: `normalizeWorkspaces` then puts every tab into one workspace, "Main". */
+      workspaces: z.array(WorkspaceSchema).max(MAX_WORKSPACES).default([]),
+      activeWorkspaceId: IdSchema.nullable().default(null),
       settings: SettingsSchema.default(() => SettingsObjectSchema.parse({})),
       handledLaunchFiles: z.array(z.string().max(1024)).max(5000).default([]),
       secrets: z
@@ -263,7 +318,37 @@ export const PersistedStateSchema = z
         .default({}),
     })
     .strip();
-export type PersistedState = z.infer<typeof PersistedStateSchema>;
+export type PersistedState = z.infer<typeof PersistedStateObjectSchema>;
+
+/**
+ * The workspace rules, applied to every state main parses (load and every update), so they hold whatever the page
+ * sent. Pure and idempotent. An older state (no workspaces) becomes one workspace, "Main", holding every tab, with
+ * today's selected tab as its own; nothing else changes.
+ * - duplicate workspace ids are dropped (first wins), and there is always at least one workspace;
+ * - `activeWorkspaceId` names one of them (else the first);
+ * - every tab belongs to a workspace that exists (else the active one);
+ * - each workspace's `activeTabId` is one of its own tabs (else its first, or null when it has none);
+ * - the top-level `activeTabId` is the active workspace's.
+ */
+export function normalizeWorkspaces(s: PersistedState): PersistedState {
+  const seen = new Set<string>();
+  let workspaces = s.workspaces.filter((w) => (seen.has(w.id) ? false : (seen.add(w.id), true)));
+  if (workspaces.length === 0) {
+    workspaces = [{ ...MIGRATED_WORKSPACE, titleAuto: false, activeTabId: s.activeTabId, items: emptyItems() }];
+  }
+  const ids = new Set(workspaces.map((w) => w.id));
+  const activeWorkspaceId = s.activeWorkspaceId && ids.has(s.activeWorkspaceId) ? s.activeWorkspaceId : workspaces[0]!.id;
+  const tabs = s.tabs.map((t) => (t.workspaceId && ids.has(t.workspaceId) ? t : { ...t, workspaceId: activeWorkspaceId }));
+  workspaces = workspaces.map((w) => {
+    const own = tabs.filter((t) => t.workspaceId === w.id);
+    const activeTabId = own.some((t) => t.id === w.activeTabId) ? w.activeTabId : (own[0]?.id ?? null);
+    return activeTabId === w.activeTabId ? w : { ...w, activeTabId };
+  });
+  const activeTabId = workspaces.find((w) => w.id === activeWorkspaceId)!.activeTabId;
+  return { ...s, tabs, workspaces, activeWorkspaceId, activeTabId };
+}
+
+export const PersistedStateSchema = PersistedStateObjectSchema.transform(normalizeWorkspaces);
 
 /**
  * A new window, created by main (`windows:create`). The page picks the id (so it can prepare the pane's placement)
@@ -286,6 +371,8 @@ export type PublicState = {
   tabs: Tab[];
   windows: Win[];
   activeTabId: string | null;
+  workspaces: Workspace[];
+  activeWorkspaceId: string;
   settings: Settings;
   home: string;
   /** First run: `~/dev` when it exists and no work folder is set, else null. */
