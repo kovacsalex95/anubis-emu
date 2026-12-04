@@ -8,7 +8,7 @@ import type { IntegrationsApi } from './integrationsApi';
 import type { ProjectsApi } from './projectsApi';
 import type { ProvidersApi } from './providersApi';
 import type { Platform } from './shortcuts';
-import type { JiraIssueResult, JiraSettingsPatch, JiraSprint, JiraStatus, JiraTestResult, SetTokenResult } from './jira';
+import type { CloudIdResult, JiraIssueResult, JiraSettingsPatch, JiraSprint, JiraStatus, JiraTestResult, SetTokenResult } from './jira';
 
 export type LaunchResult = { ok: true; sessionId: string } | { ok: false; error: string };
 export type { SettingsPatch };
@@ -70,6 +70,8 @@ export interface AnubisApi {
     setToken(token: string): Promise<SetTokenResult>;
     clearToken(): Promise<void>;
     test(): Promise<JiraTestResult>;
+    /** Reads the site's cloud id; stores nothing. */
+    discoverCloudId(site: string): Promise<CloudIdResult>;
     mySprint(force: boolean): Promise<JiraSprint>;
     issue(key: string): Promise<JiraIssueResult>;
   };

@@ -1,7 +1,10 @@
 import { z } from 'zod';
 import {
+  CLOUD_ID_RE,
   ISSUE_KEY_RE,
+  SITE_RE,
   TokenSchema,
+  type CloudIdResult,
   type JiraDetail,
   type JiraFail,
   type JiraIssueResult,
@@ -41,7 +44,9 @@ const Named = z.object({ name: T(80) }).strip();
 const StatusSchema = z.object({ name: T(80), statusCategory: z.object({ key: T(40) }).strip().nullish() }).strip();
 const ParentSchema = z.object({ key: z.string().regex(ISSUE_KEY_RE) }).strip();
 
-const MyselfSchema = z.object({ displayName: T(120) }).strip();
+/** `accountId` is optional so an anonymous answer parses and is then refused. */
+const MyselfSchema = z.object({ displayName: T(120).default(''), accountId: z.string().min(1).max(200).optional() }).strip();
+const TenantInfoSchema = z.object({ cloudId: z.string().regex(CLOUD_ID_RE) }).strip();
 const SearchSchema = z
   .object({
     issues: z
@@ -268,8 +273,40 @@ export class JiraService {
     return this.guard(async () => {
       const p = MyselfSchema.safeParse(await this.call('GET', '/rest/api/3/myself'));
       if (!p.success) throw new JiraError(fail('unavailable', 'source unavailable (unexpected answer)'));
+      // A token Jira did not accept can still get a 200 as the anonymous user: no accountId is a failure.
+      if (!p.data.accountId) {
+        const hint =
+          this.settings().baseUrlMode === 'site'
+            ? 'A scoped token works only through the API gateway: choose "Scoped token" above.'
+            : 'Check the email, the token and its scopes (read:jira-work, read:jira-user).';
+        throw new JiraError(fail('token-rejected', `Jira answered as an anonymous user, so the token was not accepted. ${hint}`));
+      }
       return { ok: true as const, displayName: p.data.displayName, baseUrl: this.baseUrl() ?? '' };
     });
+  }
+
+  /**
+   * `https://<site>/_edge/tenant_info` is public and answers `{"cloudId": "…"}`. No credentials go with it. On any
+   * failure the page asks for the id by hand.
+   */
+  async discoverCloudId(site: string): Promise<CloudIdResult> {
+    const byHand = `Could not read the cloud id of ${site}. Open https://${site}/_edge/tenant_info in your browser and copy the "cloudId" value into the Cloud id field.`;
+    if (!SITE_RE.test(site)) return { ok: false, error: 'Enter the Jira site first, e.g. your-site.atlassian.net.' };
+    try {
+      const res = await (this.deps.fetch ?? fetch)(`https://${site}/_edge/tenant_info`, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        redirect: 'error',
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      log('info', 'jira tenant_info', { status: res.status });
+      if (!res.ok) return { ok: false, error: byHand };
+      const p = TenantInfoSchema.safeParse(await res.json());
+      return p.success ? { ok: true, cloudId: p.data.cloudId } : { ok: false, error: byHand };
+    } catch {
+      log('warn', 'jira tenant_info unreachable');
+      return { ok: false, error: byHand };
+    }
   }
 
   async mySprint(force: boolean): Promise<JiraSprint> {

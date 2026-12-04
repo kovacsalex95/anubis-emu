@@ -87,6 +87,7 @@ const api: AnubisApi = {
     setToken: (token) => ipcRenderer.invoke('jira:setToken', token),
     clearToken: () => ipcRenderer.invoke('jira:clearToken'),
     test: () => ipcRenderer.invoke('jira:test'),
+    discoverCloudId: (site) => ipcRenderer.invoke('jira:discoverCloudId', site),
     mySprint: (force) => ipcRenderer.invoke('jira:mySprint', force),
     issue: (key) => ipcRenderer.invoke('jira:issue', key),
   },

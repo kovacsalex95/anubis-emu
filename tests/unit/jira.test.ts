@@ -239,15 +239,66 @@ describe('client', () => {
   });
   it('not configured says so without calling', async () => {
     const s = setup();
-    expect(await s.svc.mySprint(false)).toMatchObject({ ok: false, kind: 'not-configured', error: expect.stringContaining('missing the site, the email, the API token') });
+    expect(await s.svc.mySprint(false)).toMatchObject({ ok: false, kind: 'not-configured', error: expect.stringContaining('missing the cloud id, the email, the API token') });
     expect(s.calls).toHaveLength(0);
+  });
+});
+
+describe('scoped token, gateway, cloud id', () => {
+  it('base URL: a fresh profile is gateway; site mode is the site; gateway without a cloud id is not set up', async () => {
+    const s = setup();
+    expect((await s.svc.status()).baseUrlMode).toBe('gateway');
+    await s.svc.setSettings({ site: 'your-site.atlassian.net', email: 'you@example.com' });
+    expect(s.svc.baseUrl()).toBeNull();
+    await s.svc.setSettings({ cloudId: CLOUD });
+    expect(s.svc.baseUrl()).toBe(`https://api.atlassian.com/ex/jira/${CLOUD}`);
+    await s.svc.setSettings({ baseUrlMode: 'site' });
+    expect(s.svc.baseUrl()).toBe('https://your-site.atlassian.net');
+    expect(s.svc.browseUrl('ABC-1')).toBe('https://your-site.atlassian.net/browse/ABC-1');
+  });
+  it('a stored classic (site) setting is kept by the schema default change', async () => {
+    const s = await configured();
+    expect((await s.svc.status()).baseUrlMode).toBe('site');
+  });
+  it('cloud id from tenant_info: no credentials sent, nothing stored', async () => {
+    const s = await configured();
+    s.setReply(() => new Response(JSON.stringify({ cloudId: CLOUD }), { status: 200 }));
+    expect(await s.svc.discoverCloudId('your-site.atlassian.net')).toEqual({ ok: true, cloudId: CLOUD });
+    const c = s.calls[0]!;
+    expect(c.url).toBe('https://your-site.atlassian.net/_edge/tenant_info');
+    expect(JSON.stringify(c.init.headers)).not.toContain('Authorization');
+    expect(c.init.redirect).toBe('error');
+    expect((await s.svc.status()).cloudId).toBe('');
+  });
+  it('tenant_info failing (404, junk, unreachable) asks for the cloud id by hand; a bad site makes no call', async () => {
+    const s = setup();
+    for (const r of [() => new Response('', { status: 404 }), () => new Response('{"cloudId":"nope"}', { status: 200 }), () => { throw new Error('down'); }]) {
+      s.setReply(r);
+      const res = await s.svc.discoverCloudId('your-site.atlassian.net');
+      expect(res).toEqual({ ok: false, error: expect.stringContaining('https://your-site.atlassian.net/_edge/tenant_info') });
+    }
+    const n = s.calls.length;
+    expect((await s.svc.discoverCloudId('evil.example.com')).ok).toBe(false);
+    expect(s.calls.length).toBe(n);
+  });
+  it('an anonymous answer (200, no accountId) is a failure, in both modes', async () => {
+    const s = await configured();
+    s.setReply(() => new Response(JSON.stringify({ displayName: 'Anonymous' }), { status: 200 }));
+    const site = await s.svc.test();
+    expect(site).toMatchObject({ ok: false, kind: 'token-rejected', error: expect.stringContaining('anonymous') });
+    expect(site.ok || site.error).toContain('only through the API gateway');
+    await s.svc.setSettings({ baseUrlMode: 'gateway', cloudId: CLOUD });
+    const gw = await s.svc.test();
+    expect(gw).toMatchObject({ ok: false, kind: 'token-rejected', error: expect.stringContaining('read:jira-work') });
+    s.setReply(() => new Response(JSON.stringify({ displayName: 'Jane Doe', accountId: 'account-1' }), { status: 200 }));
+    expect(await s.svc.test()).toMatchObject({ ok: true, displayName: 'Jane Doe' });
   });
 });
 
 describe('IPC: no handler returns the token ', () => {
   it('calls every Jira channel; none answers with the token or its ciphertext', async () => {
     const s = await configured();
-    s.setReply(() => new Response(JSON.stringify({ displayName: 'Jane Doe', issues: [], key: 'PROJ-1', fields: {} }), { status: 200 }));
+    s.setReply(() => new Response(JSON.stringify({ displayName: 'Jane Doe', accountId: 'a', issues: [], key: 'PROJ-1', fields: {}, cloudId: CLOUD }), { status: 200 }));
     const handlers = new Map<string, (e: IpcMainInvokeEvent, ...a: unknown[]) => unknown>();
     const APP = 'file:///app/index.html';
     registerJiraIpc(makeHandle({ handle: (c, l) => handlers.set(c, l) }, makeSenderCheck((u) => u === APP)), s.svc);
@@ -258,6 +309,7 @@ describe('IPC: no handler returns the token ', () => {
       'jira:setToken': [TOKEN],
       'jira:mySprint': [true],
       'jira:issue': ['PROJ-1'],
+      'jira:discoverCloudId': ['your-site.atlassian.net'],
     };
     const cipher = s.store.get().secrets.jiraToken!;
     const answers: unknown[] = [];

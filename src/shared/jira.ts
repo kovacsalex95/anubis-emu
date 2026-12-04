@@ -66,3 +66,8 @@ export type JiraSprint = { ok: true; fetchedAt: number; issues: JiraIssueRow[]; 
 export type JiraIssueResult = { ok: true; issue: JiraDetail } | JiraFail;
 export type JiraTestResult = { ok: true; displayName: string; baseUrl: string } | JiraFail;
 export type SetTokenResult = { ok: true } | { ok: false; error: string };
+/** The cloud id read from `https://<site>/_edge/tenant_info` (public, no auth). Not stored here. */
+export type CloudIdResult = { ok: true; cloudId: string } | { ok: false; error: string };
+/** Where a scoped token is created ("Create API token with scopes"), and the scopes Anubis needs. */
+export const SCOPED_TOKEN_URL = 'https://id.atlassian.com/manage-profile/security/api-tokens';
+export const SCOPED_TOKEN_SCOPES = ['read:jira-work', 'read:jira-user'] as const;

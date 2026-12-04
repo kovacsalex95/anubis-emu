@@ -73,7 +73,8 @@ export const JiraSettingsSchema = z
   .object({
     site: z.string().max(200).default(''),
     email: z.string().max(200).default(''),
-    baseUrlMode: z.enum(['site', 'gateway']).default('site'),
+    /** A fresh profile uses the gateway with a scoped token; a stored 'site' (classic token) stays. */
+    baseUrlMode: z.enum(['site', 'gateway']).default('gateway'),
     cloudId: z.string().max(100).default(''),
     /** Issue keys the user hid in the Jira view; pruned there when a key leaves the sprint. */
     hidden: z.array(z.string().max(40)).max(500).catch([]).default([]),

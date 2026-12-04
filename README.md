@@ -101,7 +101,10 @@ behind the less obvious rules are in [.claude/docs/](.claude/docs/README.md).
   its own.
 - **Notifications** (when the app is not focused): a window needs you, and, if enabled, a session finished its turn.
 - **Jira** is read-only. The token goes into Settings → Jira, is stored encrypted by the OS secret store, and is
-  refused on Linux when only plain-text storage is available.
+  refused on Linux when only plain-text storage is available. A **scoped token** (scopes `read:jira-work` and
+  `read:jira-user`, made with "Create API token with scopes") through Atlassian's API gateway is the default; the
+  site's cloud id is read from its public `/_edge/tenant_info` on Save. A classic token keeps working, with a note
+  and a one-click switch.
 - **Right-click** a terminal (copy, paste, select all, find, clear) or a pane header (rename, colour, split, resume,
   move to a tab, close). **The command palette** lists every action and window.
 
