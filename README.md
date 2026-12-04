@@ -120,6 +120,15 @@ starts it (the plain `pnpm test:e2e` round builds without one).
   `~/.claude/settings.json` where Claude Code runs (inside WSL on Windows). It shows the exact change first, keeps a
   backup, leaves your other hooks alone, and can remove itself. The hook appends one line per session event to the
   app's events log; without it, windows show busy and idle only.
+- **One kind of project.** Whatever fills the Projects view (the active provider, a META folder, or the app's own
+  list), every project looks and behaves the same: a key (a Jira key, or `NOJIRA-<slug>`), its repositories, one or
+  more orchestrators, the same groups and the same row. Only the actions its source cannot do are left out (Edit and
+  Delete are the built-in list's; Park, Archive and the rest follow a provider's capabilities).
+- **Several orchestrators.** `<KEY> · orch` is a project's first orchestrator; more are `<KEY> · orch <label>`, the
+  label a short word or number (`api`, `frontend`, `2`). The main button (Focus, Continue, Start) targets the first;
+  the small menu beside it lists them all and offers **New orchestrator…**, which asks for the label and starts it like
+  Start does (a provider or META: `/start <KEY> <label>`; the built-in list: New session as `<KEY> · orch <label>`).
+  In the Sessions tree a worker sits under the orchestrator that launched it, else under the key's first one.
 - **Projects without a provider.** With no META folder set, the Projects view keeps its own list (`projects.json`):
   + Project (a Jira key or a slug, which becomes `NOJIRA-<slug>`), its repositories and an optional docs folder,
   Import… (plan folders, orchestrator repositories, recent sessions and the sprint, as a checklist), and one main
@@ -132,6 +141,13 @@ starts it (the plain `pnpm test:e2e` round builds without one).
   output cap, where the shells run (inside WSL on Windows). One provider is active at a time; its snapshot fills the
   Projects view. Lines it asks to type go only to its own planner session (`claude -n "<its session name>"`, opened on
   demand in its folder), only when they match the patterns it declared, and only while that session is idle.
+  **Protocol 1:** `snapshot` prints `{protocol: 1, generatedAt, statuses, projects: […], errors}`; a project has
+  `key`, `title`, `status` and optionally `since`, `priority`, `nextStep`, `waitingOn`, `needsYou`, `assignee`,
+  `reassigned`, `docs`, `repos`, `canStart`, `canStartReasons`, and **`orchestratorSessions`** (every
+  orchestrator's session name, the main one first). The older single `orchestratorSession` is still read, as a
+  one-item list, and the list wins when both are sent. `action` reads `{action, key?, args?}` on stdin; `start` with
+  `args.label` asks for a further orchestrator, so a provider that offers it declares a pattern such as
+  `^/start <key pattern>( [a-z0-9-]{1,20})?$` for the line it answers.
 - **The META template** (`providers/meta/template/`) is a ready-made provider: a Claude Code "meta-orchestrator"
   folder with skills (`/day`, `/next`, `/start`, `/add`, `/close`, `/prio`, `/log`, `/report`) and standard-library
   Python scripts that track your projects in plain files, write each project's opening prompt and launch file, and

@@ -76,6 +76,40 @@ save a tree main would have to guess about.
 
 ## Projects and providers
 
+### One kind of project
+The page has one `Project` type (`src/shared/projectModel.ts`): key, title, status, epic, repositories, docs,
+orchestrators, other sessions, and the needs-you, rank and next-step fields where the source has them. Two pure
+adapters make it, one from a provider's or META's snapshot and one from the built-in list; the Projects view, its
+actions and the toolbar's Next read nothing else, so a built-in project and a provider's look the same. `source`
+decides only how an action runs (the New session dialog, `/start` typed into META, or the provider's action) and
+which actions exist (`SourceCan`): what a source cannot do is hidden, never greyed. Two differences stay on purpose:
+
+- **The main button.** Focus when the first orchestrator's window is live. Otherwise a built-in project, which has
+  no planner to ask, continues its newest live or resumable window and else starts; a snapshot project focuses its
+  first orchestrator's window even when it has ended (its pane offers Resume), and else asks its source, by status.
+- **Next.** A snapshot ranks by its own needs-you and priority; the built-in list by live windows, then the sprint.
+
+The collapsed-group setting keeps the built-in list's own ids (`builtin:<group>`), so a choice stored before stays.
+
+### Several orchestrators
+A project may run several orchestrators: `<KEY> · orch` is the first (the main one), others are
+`<KEY> · orch <label>`, the label `[a-z0-9-]{1,20}` so it is one shell word and passes every name and type check
+unchanged (`NAME_RE`, the META command whitelist, a planner's patterns). `parseRole` reads it as `orch` with the label
+as its `id`, so they sort by label with the unlabelled one first. A worker goes under the orchestrator that launched
+it (`parentWinId`); without one, under the key's first open orchestrator in its tab, by label, never by a manual drag.
+A ready job's ghost goes under the first one too: the launch-file contract does not say which orchestrator wrote it.
+
+A snapshot sends `orchestratorSessions` (META: `orchestrator_sessions`), the main one first. The single
+`orchestratorSession` is still read, as a one-item list, and META's snapshot and provider still send the first name
+in it, so older Anubis builds and older providers keep working both ways. The change is additive, so the provider
+protocol stays 1. The page also adds the `<KEY> · orch <label>` windows it sees, so an orchestrator started by hand
+is listed before its source knows it.
+
+"New orchestrator…" asks for a label and starts it like Start does: META's folder types `/start <KEY> <label>`
+(whitelisted), a provider gets `start` with `args.label` and answers the line to type, and the built-in list opens
+New session as `<KEY> · orch <label>`. META's template keeps the list in `project.toml`; an older file's single
+field is read as the list and stored as one at the next write, so its upgrade (version 3) has no data step.
+
 ### Projects without a provider
 With no provider active, the Projects view keeps its own list (`projects.json`): a key, repositories and an optional
 docs folder per project. Ready jobs are looked for in each active project's docs folder, with the same launch-file

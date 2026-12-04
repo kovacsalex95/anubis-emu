@@ -31,6 +31,9 @@ a fresh profile, so the first-run steps show.
 15. Projects without a provider: + Project, then Start opens New session prefilled; Import… offers a checklist.
 16. Settings → Providers → Install META… into a new folder: it is trusted and Projects lists its projects; Start via
     META types `/start <KEY>` into META. Edit one of its command files: the provider is paused until trusted again.
+17. A project's main-button menu → New orchestrator… → `api`: META gets `/start <KEY> api` (built-in list: New
+    session as `<KEY> · orch api`); its workers show under it in the Sessions tree, the main button still Focuses the
+    first orchestrator.
 
 ## Linux extras
 - rpm (Fedora) and deb (Ubuntu) install; the desktop entry appears with the icon; a second launch focuses the first.
