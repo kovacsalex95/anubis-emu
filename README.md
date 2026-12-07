@@ -194,7 +194,9 @@ starts it (the plain `pnpm test:e2e` round builds without one).
   folder the source shell is in now (after any `cd`), not the one it started in. New tab takes the window that has
   focus (else the active tab's active window, else home) and opens with a shell. The folder must exist and be under a
   work folder or your home, else the window's own folder is used; it is also saved, so a restart reopens the shell
-  there. Linux and WSL read it from `/proc`; macOS runs `lsof` at those moments only.
+  there. The pane's header shows the folder the shell is in now, read every 2 s for the shown tab (one batched
+`readlink` from `/proc` on Linux and inside WSL, one `lsof` on macOS), even outside the work folders (`cd /`); only
+an accepted folder is where new shells open.
 - **Automatic names.** A shell is named after its folder and git branch (`example-app · main`), a Claude window after
   its session, and a tab after the project key its windows share, else the folder its shells share, else its first
   window. Names follow you (when a shell opens, a split or tab is made from it, a pane gets focus, and every few

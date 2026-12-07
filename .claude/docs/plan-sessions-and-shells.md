@@ -14,7 +14,7 @@ Checks for every part, as always: `pnpm typecheck && pnpm lint && pnpm test && p
 | 2 ✓ | Layout | The workspace bar spans the full window width; activity bar, sidebar and main sit below it. |
 | 3 ✓ | Sessions view | Only the tabs and their shells: the Projects / Folders / Jira lists and the `+ Session` button go. |
 | 4 ✓ | Sessions view | Double-click on a tab or a shell opens one small editor: name and colour. |
-| 5 | Shell pane | The folder in the pane header follows `cd`. |
+| 5 ✓ | Shell pane | The folder in the pane header follows `cd`. |
 | 6 | Shell pane | A new shell (left bar, split) first shows a folder picker; the shell starts once a folder is picked. The picker can add a folder. |
 | 7 | Shell pane | With no Claude Code running in a shell: **Claude Code** (starter prompt, optional) and **Claude Session** (today's New session dialog) buttons at its top. |
 
@@ -155,7 +155,7 @@ shell row; Escape keeps both; the automatic-name checkbox.
 
 ---
 
-## 5. The pane's folder follows `cd`
+## 5. ✓ The pane's folder follows `cd` (done)
 
 ### Why it is wrong today
 - The header shows `win.cwd`, the **stored** folder. It changes only when something asks main for the live folder:

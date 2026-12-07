@@ -193,12 +193,27 @@ save a tree main would have to guess about.
 ### New shells open in the live folder
 Split, the Shell button and New tab open in the source shell's current folder, read at that moment through the Host
 (`Host.liveCwd`): `readlink /proc/<pid>/cwd` on Linux and inside WSL, `lsof -a -p <pid> -d cwd -Fn` on macOS (no
-`/proc`; about 50–100 ms, so only on demand, never polled). OSC 7 would need a line in the user's shell config, so it
+`/proc`; about 50–100 ms). OSC 7 would need a line in the user's shell config, so it
 is not used. It is the shell's own folder even while a program runs in the foreground: a new shell beside Claude
 belongs where Claude was started. Main keeps the folder only when it exists and is under a work folder or the home
 folder (symlinks followed, as for launches); otherwise the window's stored folder is used. Main also stores it as the
 window's `cwd` (it owns that field), so a restart reopens the shell where it was. New tab now opens with a shell,
 since a tab "from here" is useless without one.
+
+**Shown vs. stored.** The pane header shows the folder the shell is in now, whatever it is (`cd /`, `/mnt/c/…`
+outside every work folder), while main stores, and opens new shells in, only the accepted one above. The shown folder
+is page-only (`liveFolders.ts`, never saved); main stays the owner of `cwd`. One call, `windows:liveFolders`, returns
+both for a list of windows (`liveFolders` in `main/liveCwd.ts`), and main remembers each folder's check for a minute,
+so a shell that stays put costs no `realpath` (a `wsl.exe` on Windows) per tick.
+
+**Polled, batched.** Every 2 s while the app is visible, the page reads the folders of every window of the shown tab
+(renamed ones too), and at once when a pane gets focus or a tab is shown (`panePoll.ts`); hidden tabs are not read
+and catch up when shown. Each tick is one batch (`Host.liveCwds`): on Linux one `readlink` per pid in `/proc`, no
+process; inside WSL **one** `wsl.exe` running a fixed loop over the pids from the status snapshot (`PID_CWDS_SCRIPT`,
+the pids as its arguments; a gone pid prints an empty line rather than shifting the others, which a bare
+`readlink a b c` would); on macOS **one** `lsof -a -p a,b,… -d cwd -Fn`, about 50–100 ms a tick, so 2 s is
+acceptable (if it is not, poll macOS every 5 s). `lsof` fails when one pid has gone; then each pid is read alone.
+The automatic names read the same results: no folder call of their own.
 
 ### Automatic names
 A tab or window carries `titleAuto`. While it is set, the app renames it: a shell after its folder and branch, a
@@ -210,10 +225,11 @@ get the flag from the title: only `Tab N`, `shell N` and `Main` (what the app us
 first start's tab is automatic; a new tab made with a name (a project key, a provider) starts with the flag off, so
 that name stays.
 
-Names change only on events (a shell opens; a new shell or tab is made from a window; a pane gets focus) and a
-5-second re-check of the visible tab's automatic shells, never on a fast timer, never while that title's rename field
-or its name-and-colour editor (double-click, `ItemEditPopover`) is open, and never touching colours: names that move while you read them are the risk. The branch comes from
-`git -C <dir> branch --show-current` run where the shells run (no shell, 3 s timeout), a short hash for a detached
+Names change only on events (a shell opens; a new shell or tab is made from a window; a pane gets focus; the pane
+folders' poll sees a shell's folder change) and a re-check of the visible tab's automatic shells every third poll
+(6 s; the branch may change without a `cd`), never on a fast timer, never while that title's rename field
+or its name-and-colour editor (double-click, `ItemEditPopover`) is open, and never touching colours: names that move while you read them are the risk. The folder is the poll's accepted one; the branch comes from
+`git -C <dir> branch --show-current` (`windows:branch`, at the window's stored folder) run where the shells run (no shell, 3 s timeout), a short hash for a detached
 HEAD. Two modes only, automatic or the user's: a launch names its Claude window after the session only while the
 title is automatic, and keeps a name the user chose (`titleAfterLaunch`).
 
