@@ -152,9 +152,8 @@ launch file's `orchestrator`). Resume, from the project's button, menu or tab ca
 window into its tab only when it sits in a workspace that does not list the project and has no workers under it:
 moving it away from its workers would break their tree.
 
-Folders are the workspace's default folders: New session lists them first, and a new tab or shell with no window
-of the shown workspace focused opens in the first one (`workspaceHome` in `actions.ts`); with one focused, the
-live-folder rule wins. Jira issues show in the Jira view's "Workspace" section through `jira.issue` (one call per
+Folders are the workspace's default folders: New session lists them first, and a new shell's folder picker lists
+them after the source shell's folder (first, so preselected, when no window of the shown workspace is focused). Jira issues show in the Jira view's "Workspace" section through `jira.issue` (one call per
 key, cached by main for 5 minutes), so they show whether or not they are in the sprint.
 
 **Search.** `jira.search` is a new call on the same enhanced search endpoint (`POST /rest/api/3/search/jql`), which
@@ -190,8 +189,28 @@ A window's `parentWinId` is kept only when the parent exists, is in the same tab
 never loops. Main enforces it (`stateMerge.ts`), the page draws the same rule (`sessionsTree.ts`), so the page can never
 save a tree main would have to guess about.
 
+### New shells start with a folder picker
+Tab, Shell, Split right / down (pane header, menu, shortcut), "New shell here", Split as worker, and an empty tab's
+or workspace's New shell open a **folder picker pane** where the shell will be (`FolderPickerPanel.tsx`). It lists
+the source shell's live folder (preselected, so Enter keeps "new shells open in the live folder"), the workspace's
+folders (`×` removes one from the workspace), then home, each once (`pickerOptions` in `shared/folderPicker.ts`).
+"+ Add folder…" checks a folder as the workspace dialog does (with its "Add as a work folder and continue"), adds it
+to the workspace and opens the shell there. Escape or the pane's `×` closes it with nothing started; a tab New tab
+made for it goes too while still empty. Launches (New session, launch files, ready jobs, the planner, Resume) know
+their folder and never show it.
+
+**A picker pane is not a window.** Main never sees it, so there is no window without a shell and no state change:
+the page keeps `pendingPanes` (`ui.ts`). Every pane is one dockview component (`PaneBody` in `TabView.tsx`) that
+shows the picker until a window with the pane's id exists, then the terminal. dockview cannot change a panel's
+component, and a remove and re-add would move splits around; with one component nothing in dockview changes, as a
+spike confirmed (same place, same layout tree). The pick creates the window **with the pane's id**, and the pending
+entry goes only after it exists, so the panel is never without one. While a tab has a picker its layout is not
+saved (main would keep a pane with no window, and a restart would show it empty); it is saved once the picker is
+resolved. Pressing Enter before the source's live folder has been read waits for it, so the choice is where the shell
+is now.
+
 ### New shells open in the live folder
-Split, the Shell button and New tab open in the source shell's current folder, read at that moment through the Host
+The picker's preselected choice: the source shell's current folder, read at that moment through the Host
 (`Host.liveCwd`): `readlink /proc/<pid>/cwd` on Linux and inside WSL, `lsof -a -p <pid> -d cwd -Fn` on macOS (no
 `/proc`; about 50–100 ms). OSC 7 would need a line in the user's shell config, so it
 is not used. It is the shell's own folder even while a program runs in the foreground: a new shell beside Claude

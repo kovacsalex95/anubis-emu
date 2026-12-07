@@ -184,19 +184,24 @@ starts it (the plain `pnpm test:e2e` round builds without one).
     `<KEY> · orch <label>`) gets its own tab in every workspace that lists the project, and its window opens in that
     tab (in the shown workspace when it lists the project, else in the first that does). Removing the project stops
     this; no tab is ever made twice, closed, or moved for it;
-  - **folders** are the workspace's default folders: New session lists them first (and picks the first), and New tab
-    or a new shell with no window focused opens in the first one;
+  - **folders** are the workspace's default folders: New session lists them first (and picks the first), and a new
+    shell's folder picker lists them (preselected when no window is focused);
   - **Jira issues** are listed in the Jira view's "Workspace" section even when they are not in your sprint; **Start
     session** on an issue opens New session as `<KEY> · main` in the workspace's first folder.
   While a workspace's name is automatic, it follows its items: the first project's title, else the first Jira key,
   else the first folder's name, else `Workspace N`.
-- **New shells open where you are.** Split right or down, the Shell button and New tab start the new shell in the
-  folder the source shell is in now (after any `cd`), not the one it started in. New tab takes the window that has
-  focus (else the active tab's active window, else home) and opens with a shell. The folder must exist and be under a
-  work folder or your home, else the window's own folder is used; it is also saved, so a restart reopens the shell
-  there. The pane's header shows the folder the shell is in now, read every 2 s for the shown tab (one batched
-`readlink` from `/proc` on Linux and inside WSL, one `lsof` on macOS), even outside the work folders (`cd /`); only
-an accepted folder is where new shells open.
+- **A new shell asks where.** Tab, Shell, Split right or down (pane header, right-click, shortcut), "New shell here"
+  and an empty tab's or workspace's New shell open a **folder picker** where the shell will be; nothing runs until
+  you pick. It lists the folder the source shell is in now (after any `cd`; preselected, so **Enter** keeps opening
+  where you are), the workspace's folders (`×` takes one out of the workspace), and home; ↑/↓ move, a click or Enter
+  opens the shell there, in the same place. **Add folder…** checks a folder (typed or Browse…), adds it to the
+  workspace and opens the shell there. Escape or the pane's `×` closes it, and a New tab whose picker is closed goes
+  too. Launches (New session, launch files, Resume) know their folder and never ask.
+- **New shells open where you are.** The preselected folder is the source shell's (the focused window, else the
+  active tab's active window). It must exist and be under a work folder or your home, else the window's own folder
+  is used; it is also saved, so a restart reopens the shell there. The pane's header shows the folder the shell is in
+  now, read every 2 s for the shown tab (one batched `readlink` from `/proc` on Linux and inside WSL, one `lsof` on
+  macOS), even outside the work folders (`cd /`); only an accepted folder is where new shells open.
 - **Automatic names.** A shell is named after its folder and git branch (`example-app · main`), a Claude window after
   its session, and a tab after the project key its windows share, else the folder its shells share, else its first
   window. Names follow you (when a shell opens, a split or tab is made from it, a pane gets focus, and every few
