@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
-import { launch } from '../e2e/helpers';
+import { launch, openNewSession } from '../e2e/helpers';
 import { agents, scratch, shot, waitForSession } from './real';
 
 test('real: launch `claude -n "anubis test"` in a scratch repo; Enter is pressed by the person', async () => {
@@ -9,7 +9,7 @@ test('real: launch `claude -n "anubis test"` in a scratch repo; Enter is pressed
   await expect(page.getByTestId('win-tab').first()).toBeVisible();
   await page.evaluate((d) => window.anubis.settings.set({ workspaceRoots: [d], autoEnter: false }), devRoot);
 
-  await page.getByTestId('open-new-session').click();
+  await openNewSession(page);
   await page.getByTestId('ns-repo').selectOption(repo);
   await page.getByTestId('ns-name').fill('anubis test');
   await page.getByTestId('ns-mode').selectOption('default');

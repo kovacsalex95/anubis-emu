@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { launch, tempDir, typeLine, waitForFile } from './helpers';
+import { launch, tempDir, typeLine, waitForFile, openNewSession } from './helpers';
 
 test('a worker launch file is a ghost under its orchestrator; Launch opens its child split to the right', async () => {
   const dir = realpathSync(tempDir('anubis-tree-'));
@@ -38,7 +38,7 @@ test('a worker launch file is a ghost under its orchestrator; Launch opens its c
   await expect(page.getByTestId('sb-jobs')).toContainText('1');
 
   // An orchestrator window (typed, not run: the session name is what counts).
-  await page.getByTestId('open-new-session').click();
+  await openNewSession(page);
   await page.getByTestId('ns-repo').selectOption(repo);
   await page.getByTestId('ns-name').fill('PROJ-7 · orch');
   await page.getByTestId('ns-launch').click();

@@ -126,8 +126,12 @@ test('a workspace follows its project\'s new orchestrators; a window opens in it
     // The second workspace lets FIX-2 go: only the first follows `orch db`. No tab was closed.
     await page.getByTestId('ws-tab').nth(2).click();
     await show(page, 'sessions');
-    await page.locator('[data-testid="ws-item"][data-kind="projects"] [data-testid="ws-item-remove"]').click();
-    await expect(page.locator('[data-testid="ws-item"][data-kind="projects"]')).toHaveCount(0);
+    await page.getByTestId('ws-tab').nth(2).click({ button: 'right' });
+    await page.getByTestId('ws-items').click();
+    const proj = page.locator('[data-testid="wi-project"][data-key="FIX-2"]');
+    await proj.locator('input').uncheck();
+    await expect(proj).not.toHaveAttribute('data-chosen');
+    await page.getByTestId('wi-done').click();
     writeFileSync(join(s.prov, 'extra-orchs.json'), JSON.stringify(['FIX-2 · orch web', 'FIX-2 · orch db']));
     await refreshProjects(page);
     const four = ['FIX-2 · orch', 'FIX-2 · orch api', 'FIX-2 · orch db', 'FIX-2 · orch web'];

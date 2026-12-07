@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { launch } from '../e2e/helpers';
+import { launch, openNewSession } from '../e2e/helpers';
 import { agents, scratch, shot, waitForSession } from './real';
 
 async function winStatus(page: Page, winId: string): Promise<string | undefined> {
@@ -25,7 +25,7 @@ test('real: busy → idle → needs-you → /clear follow → exited, with a not
   await expect(page.getByTestId('win-tab').first()).toBeVisible();
   await page.evaluate((d) => window.anubis.settings.set({ workspaceRoots: [d], autoEnter: false, notifications: true }), devRoot);
 
-  await page.getByTestId('open-new-session').click();
+  await openNewSession(page);
   await page.getByTestId('ns-repo').selectOption(repo);
   await page.getByTestId('ns-name').fill('anubis status');
   await page.getByTestId('ns-mode').selectOption('acceptEdits');

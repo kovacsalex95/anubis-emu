@@ -65,3 +65,9 @@ export async function waitForFile(path: string, timeoutMs = 10_000, test: (s: st
 export async function sessionsMenu(page: Page, item: 'new-tab' | 'new-shell'): Promise<void> {
   await page.getByTestId(item).click();
 }
+
+/** New Claude session from the Sessions view's ⋯ menu (the palette and the shortcut open the same dialog). */
+export async function openNewSession(page: Page): Promise<void> {
+  await page.getByTestId('sessions-more').click();
+  await page.getByTestId('more-new-session').click();
+}

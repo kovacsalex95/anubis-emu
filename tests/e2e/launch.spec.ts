@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { launch, tempDir, typeLine, waitForFile } from './helpers';
+import { launch, tempDir, typeLine, waitForFile, openNewSession } from './helpers';
 
 test('the dialog types a validated launch line; with Press Enter for me off, Enter stays the user’s', async () => {
   const dir = realpathSync(tempDir('anubis-launch-'));
@@ -18,7 +18,7 @@ test('the dialog types a validated launch line; with Press Enter for me off, Ent
   await page.reload();
   await expect(page.getByTestId('win-tab')).toHaveCount(1);
 
-  await page.getByTestId('open-new-session').click();
+  await openNewSession(page);
   await page.getByTestId('ns-repo').selectOption(repo);
   await page.getByTestId('ns-name').fill('PROJ-1 · orch');
   await page.getByTestId('ns-prompt').fill(prompt);
