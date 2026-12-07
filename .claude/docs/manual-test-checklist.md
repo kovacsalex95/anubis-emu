@@ -80,6 +80,8 @@ a fresh profile, so the first-run steps show.
 ## Windows (experimental) extras
 - Without WSL: an error box says WSL 2 is needed (with the install hint) and the app quits.
 - With WSL: windows open the distro's login shell in the Linux folder; the cwd shown is a Linux path.
+- Close windows every way (pane `×`, the tree's `×`, right-click → Close window, Close tab, deleting a workspace),
+  including a split just made: the app stays up (a double kill of a ConPTY used to crash it, `0xc0000374`).
 - Prompt file Browse… inside `\\wsl.localhost\…` works; a `C:\` file is mapped to `/mnt/c/…`.
 - Workspace folders (DevTools open: no unhandled rejection in the console at any step). In the workspace's
   "Projects, folders, Jira…" dialog:

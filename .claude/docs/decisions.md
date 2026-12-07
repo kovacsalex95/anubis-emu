@@ -90,6 +90,12 @@ A window needs you when the newest hook event of its session is a `Notification`
 Claude Code keeps no conversation for a session that never had a turn, so `--resume` of such a session fails. A window
 records `talked` once its session was seen `busy` or the hook logged a `Stop` for it, and Resume is offered only then.
 
+### A shell is killed once
+Closing a window ends its shell twice over (the terminal's `pty:close`, then `windows:close`), and its entry stays
+until the shell has exited. `PtyManager` marks it `closing` at the first close and then never kills, resizes or
+writes to it again: on Windows a second kill, or any call on a ConPTY being torn down, corrupts the heap and the whole
+app dies (seen as `0xc0000374` in `ntdll.dll`). Linux and macOS only got a second SIGHUP, so it went unnoticed there.
+
 ### Shift+Enter bytes
 In a window running Claude, Shift+Enter sends ESC CR, which Claude Code reads as a newline in its prompt box (the same
 bytes its `/terminal-setup` binds). In a plain shell Shift+Enter stays Enter, because bash would read ESC CR as
