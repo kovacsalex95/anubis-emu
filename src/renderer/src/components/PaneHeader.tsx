@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { IDockviewPanelHeaderProps } from 'dockview-react';
-import { Columns2, FolderInput, Palette, Pencil, RotateCcw, Rows2, SquarePlus, X } from 'lucide-react';
+import { Columns2, FolderInput, MessageSquarePlus, Palette, Pencil, RotateCcw, Rows2, Sparkles, SquarePlus, X } from 'lucide-react';
 import type { MenuItem } from './ui';
 import { moveToNewTab, moveToTab } from '../views/sessions/treeActions';
 import { TitleSchema } from '../../../shared/state';
@@ -11,6 +11,7 @@ import { cancelPane, closeWindowAsked, newShellPane } from '../actions';
 import { canResume, resumeWindow } from '../resume';
 import { refreshNow, useRenaming } from '../autoNames';
 import { useShownFolder } from '../liveFolders';
+import { autoSessionName, shellFolder } from '../launch';
 import { IconButton, StatusDot } from './ui';
 import { keyLabel, labelWithKey } from '../platform';
 import { shortenHome } from '../../../shared/paths';
@@ -44,6 +45,7 @@ export function PaneHeader(props: IDockviewPanelHeaderProps) {
   // The folder the shell is in now (it follows `cd`), not only where new shells open.
   const shown = useShownFolder(winId, win?.cwd ?? '');
   const pending = useUi((s) => !!s.pendingPanes[winId]);
+  const shellGone = useAnubis((s) => !!s.exited[winId]);
   if (!win) return pending ? <PendingHeader paneId={winId} /> : null;
 
   const commit = () => {
@@ -52,6 +54,8 @@ export function PaneHeader(props: IDockviewPanelHeaderProps) {
     setEditing(false);
   };
   const status = info?.status ?? (win.kind === 'shell' ? 'shell' : 'unknown');
+  // No Claude Code running in this shell (never started, or it has ended and the shell is still there).
+  const claudeButtons = !shellGone && (status === 'shell' || status === 'exited');
   const startRename = () => {
     setDraft(win.title);
     setEditing(true);
@@ -116,6 +120,7 @@ export function PaneHeader(props: IDockviewPanelHeaderProps) {
       <span className="pane-cwd" title={shown} data-testid="pane-cwd">
         {shortPath(shown, home)}
       </span>
+      {claudeButtons && <ClaudeButtons winId={winId} busy={!!info?.foreground} />}
       <span className="pane-acts" onPointerDown={stop} onMouseDown={stop}>
         <IconButton icon={Columns2} size="sm" label={labelWithKey('Split right', 'splitRight')} testId="split-right" onClick={() => newShellPane(undefined, 'right', winId)} />
         <IconButton icon={Rows2} size="sm" label={labelWithKey('Split down', 'splitDown')} testId="split-down" onClick={() => newShellPane(undefined, 'below', winId)} />
@@ -153,5 +158,48 @@ function PendingHeader({ paneId }: { paneId: string }) {
         <IconButton icon={X} size="sm" label="Close: no shell is started" testId="pending-close" onClick={() => cancelPane(paneId)} />
       </span>
     </div>
+  );
+}
+
+/**
+ * Claude Code (this shell, an optional starter prompt) and Claude Session (New session with "This shell" chosen and
+ * its folder filled in), at the top of a shell with no Claude Code running; always visible, not only on hover. A
+ * program in the foreground disables them: a launch only types into a shell at its prompt. A narrow pane shows the
+ * icons only.
+ */
+function ClaudeButtons({ winId, busy }: { winId: string; busy: boolean }) {
+  const why = busy ? 'The shell is busy' : undefined;
+  const session = async () => {
+    const folder = (await shellFolder(winId)) ?? '';
+    const name = folder ? await autoSessionName(winId, folder) : '';
+    useUi.getState().openNewSession({ cwd: folder || null, name, key: '', winId });
+  };
+  return (
+    <span className="pane-claude" onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}>
+      <button
+        type="button"
+        className="btn pane-claude-btn"
+        disabled={busy}
+        title={why ?? 'Claude Code: start it in this shell, with an optional starter prompt'}
+        aria-label="Claude Code"
+        onClick={() => useUi.getState().openClaudeCode(winId)}
+        data-testid="pane-claude-code"
+      >
+        <Sparkles size={13} aria-hidden />
+        <span className="lbl">Claude Code</span>
+      </button>
+      <button
+        type="button"
+        className="btn pane-claude-btn"
+        disabled={busy}
+        title={why ?? 'Claude Session: New session, started in this shell'}
+        aria-label="Claude Session"
+        onClick={() => void session()}
+        data-testid="pane-claude-session"
+      >
+        <MessageSquarePlus size={13} aria-hidden />
+        <span className="lbl">Claude Session</span>
+      </button>
+    </span>
   );
 }

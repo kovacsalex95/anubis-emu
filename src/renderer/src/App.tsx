@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useAnubis } from './store';
 import { TabView, revealWindow } from './components/TabView';
 import { ColorPopover, ConfirmDialog, ContextMenuHost, ItemEditPopover } from './components/Overlays';
+import { ClaudeCodeDialog } from './components/ClaudeCodeDialog';
 import { CommandPalette } from './components/CommandPalette';
 import { ResumeBanner } from './components/ResumeBanner';
 import { SHORTCUT_ACTIONS } from './commands';
@@ -132,6 +133,7 @@ export function App() {
       <ContextMenuHost />
       <ColorPopover />
       <ItemEditPopover />
+      <ClaudeCodeDialog />
       <ConfirmDialog />
     </div>
   );

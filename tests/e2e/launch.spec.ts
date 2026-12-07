@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, tempDir, typeLine, waitForFile, openNewSession } from './helpers';
 
@@ -76,6 +76,132 @@ test('a launch outside the work folders is refused and its window removed', asyn
     const st = await window.anubis.state.get();
     return window.anubis.launch(st.windows[0]!.id, { cwd: outside, name: 'x' });
   }, dir);
-  expect(res).toEqual({ ok: false, error: 'the directory is not under a work folder' });
+  expect(res).toEqual({ ok: false, error: 'the directory is not under a work folder', outside: dir });
   await app.close();
+});
+
+test('a shell’s Claude Code and Claude Session buttons: a starter prompt by file, hidden while Claude runs, disabled while busy', async () => {
+  const dir = realpathSync(tempDir('anubis-here-'));
+  const devRoot = join(dir, 'dev');
+  const repo = join(devRoot, 'repo-a');
+  const bin = join(dir, 'bin');
+  const state = join(dir, 'state');
+  const userData = join(dir, 'userData');
+  for (const d of [join(repo, '.git'), bin, userData]) mkdirSync(d, { recursive: true });
+  // A process named `claude` that lives a few seconds: what the status engine sees while Claude Code runs.
+  copyFileSync('/bin/sleep', join(bin, 'claude'));
+  const argvFile = join(dir, 'argv');
+  writeFileSync(
+    join(userData, 'state.json'),
+    JSON.stringify({
+      version: 1,
+      settings: { workspaceRoots: [devRoot], autoEnter: true },
+      tabs: [{ id: 't-a', title: 'Main', color: 'blue' }],
+      windows: [{ id: 'w-a', tabId: 't-a', title: 'shell 1', titleAuto: true, kind: 'shell', cwd: repo }],
+      activeTabId: 't-a',
+    }),
+  );
+  const { app, page } = await launch(userData, { XDG_STATE_HOME: state });
+  try {
+    const head = page.locator('[data-testid="win-tab"][data-win-id="w-a"]');
+    const code = head.getByTestId('pane-claude-code');
+    const session = head.getByTestId('pane-claude-session');
+    // A fresh shell shows both, without hovering.
+    await expect(code).toBeVisible();
+    await expect(session).toBeVisible();
+    await expect(code).toBeEnabled();
+    await page.waitForTimeout(1200);
+
+    // The fake `claude`: records its arguments, then runs a few seconds as a process named claude.
+    await page.locator('[data-testid="term-panel"][data-win-id="w-a"]').click();
+    await typeLine(page, `claude() { printf '%s\\0' "$@" > '${argvFile}'; '${join(bin, 'claude')}' 4; }`);
+
+    // A program in the foreground: disabled, and said why.
+    await typeLine(page, 'sleep 3');
+    await expect(code).toBeDisabled({ timeout: 5000 });
+    await expect(code).toHaveAttribute('title', 'The shell is busy');
+    await expect(code).toBeEnabled({ timeout: 8000 });
+
+    // Claude Code with a starter prompt: typed into this shell, the prompt passed by a file of main's.
+    await code.click();
+    const dlg = page.getByTestId('claude-code');
+    await expect(dlg.getByTestId('cc-prompt')).toBeFocused();
+    await page.keyboard.type('Fix the "bug" in $HOME');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('`touch PWNED` and line 2');
+    await dlg.getByTestId('cc-start').click();
+    await expect(dlg).toHaveCount(0);
+    const argv = (await waitForFile(argvFile, 10_000, (s) => s.length > 0)).split('\0').slice(0, -1);
+    expect(argv.slice(2)).toEqual(['-n', 'repo-a', '--permission-mode', 'auto', 'Fix the "bug" in $HOME\n`touch PWNED` and line 2']);
+    expect(existsSync(join(repo, 'PWNED'))).toBe(false);
+    const prompts = readdirSync(join(state, 'anubis-emu', 'prompts'));
+    expect(prompts).toEqual([expect.stringMatching(/^w-a-\d+\.md$/)]);
+    expect(statSync(join(state, 'anubis-emu', 'prompts', prompts[0]!)).mode & 0o777).toBe(0o600);
+
+    // While it runs, neither button shows; when it ends, both come back. The window is Claude's, named automatically.
+    await expect(code).toHaveCount(0, { timeout: 5000 });
+    await expect(session).toHaveCount(0);
+    await expect(head.locator('.win-title')).toHaveText('repo-a');
+    await expect(code).toBeVisible({ timeout: 15_000 });
+    const win = (await page.evaluate(() => window.anubis.state.get())).windows[0]!;
+    expect(win.kind).toBe('claude');
+    expect(win.claude?.name).toBe('repo-a');
+
+    // Claude Session: New session with "This shell" chosen and the shell's folder filled in; the name is numbered.
+    await session.click();
+    const ns = page.getByTestId('new-session');
+    await expect(ns).toBeVisible();
+    await expect(ns.getByTestId('ns-tab')).toHaveValue('__here__');
+    await expect(ns.getByTestId('ns-tab').locator('option').first()).toHaveText('This shell');
+    await expect(ns.getByTestId('ns-repo')).toHaveValue(repo);
+    await expect(ns.getByTestId('ns-name')).toHaveValue('repo-a 2');
+    await ns.getByTestId('ns-launch').click();
+    await expect(ns).toHaveCount(0);
+    await expect.poll(async () => (await waitForFile(argvFile)).includes('repo-a 2')).toBe(true);
+    // Still one window: it started in this shell.
+    await expect(page.getByTestId('win-tab')).toHaveCount(1);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Claude Code in a shell outside every work folder: refused in the modal, then added as a work folder and started', async () => {
+  const dir = realpathSync(tempDir('anubis-here-out-'));
+  const devRoot = join(dir, 'dev');
+  const repo = join(devRoot, 'repo-a');
+  const other = join(dir, 'other');
+  const userData = join(dir, 'userData');
+  for (const d of [join(repo, '.git'), other, userData]) mkdirSync(d, { recursive: true });
+  const argvFile = join(dir, 'argv');
+  writeFileSync(
+    join(userData, 'state.json'),
+    JSON.stringify({
+      version: 1,
+      settings: { workspaceRoots: [devRoot], autoEnter: true },
+      tabs: [{ id: 't-a', title: 'Main', color: 'blue' }],
+      windows: [{ id: 'w-a', tabId: 't-a', title: 'shell 1', titleAuto: true, kind: 'shell', cwd: repo }],
+      activeTabId: 't-a',
+    }),
+  );
+  const { app, page } = await launch(userData, { XDG_STATE_HOME: join(dir, 'state') });
+  try {
+    await page.waitForTimeout(1200);
+    await page.locator('[data-testid="term-panel"][data-win-id="w-a"]').click();
+    await typeLine(page, `claude() { printf '%s\\0' "$@" > '${argvFile}'; }`);
+    await typeLine(page, `cd '${other}'`);
+    const head = page.locator('[data-testid="win-tab"][data-win-id="w-a"]');
+    await expect(head.getByTestId('pane-cwd')).toHaveText(other, { timeout: 6000 });
+
+    await head.getByTestId('pane-claude-code').click();
+    const dlg = page.getByTestId('claude-code');
+    await dlg.getByTestId('cc-start').click();
+    await expect(dlg.getByTestId('cc-error')).toContainText('the directory is not under a work folder');
+    await dlg.getByTestId('cc-error-add-root').click();
+    await expect(dlg).toHaveCount(0);
+    const argv = (await waitForFile(argvFile, 10_000, (s) => s.length > 0)).split('\0').slice(0, -1);
+    expect(argv.slice(2)).toEqual(['-n', 'other', '--permission-mode', 'auto']);
+    expect((await page.evaluate(() => window.anubis.settings.get())).workspaceRoots).toEqual([devRoot, other]);
+  } finally {
+    await app.close();
+  }
 });

@@ -34,7 +34,8 @@ export type DialogKind = 'new-session' | 'settings' | 'palette' | 'project' | 'i
 export type ItemsTarget = { workspaceId: string; section: 'projects' | 'dirs' | 'jira' };
 
 /** Start's prefill for the New session dialog (repo, name, the project's tab). */
-export type NewSessionPrefill = { cwd: string | null; name: string; key: string };
+/** `winId`: opened from a shell's Claude Session button; "This shell" is then the target, and the default. */
+export type NewSessionPrefill = { cwd: string | null; name: string; key: string; winId?: string };
 /** The project form: `originalKey` null adds, else edits; `draft` prefills (a Jira row, an edit). */
 export type ProjectDraft = { originalKey: string | null; draft: Partial<ProjectInput> };
 
@@ -62,6 +63,9 @@ type Ui = {
   openColor(t: ColorTarget | null): void;
   editTarget: EditTarget | null;
   openEdit(t: EditTarget | null): void;
+  /** The shell whose Claude Code button opened that dialog. */
+  claudeCodeWinId: string | null;
+  openClaudeCode(winId: string | null): void;
   /** New shells' panes waiting for a folder (pane id → pane). */
   pendingPanes: Record<string, PendingPane>;
   setPendingPane(id: string, pane: PendingPane | null): void;
@@ -98,6 +102,8 @@ export const useUi = create<Ui>((set) => ({
   openColor: (colorTarget) => set({ colorTarget }),
   editTarget: null,
   openEdit: (editTarget) => set({ editTarget }),
+  claudeCodeWinId: null,
+  openClaudeCode: (claudeCodeWinId) => set({ claudeCodeWinId }),
   pendingPanes: {},
   setPendingPane: (id, pane) =>
     set((s) => {
