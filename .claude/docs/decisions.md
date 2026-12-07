@@ -31,6 +31,32 @@ C0/C1 control characters or U+2028/U+2029 (`launch/quote.ts`).
 The line contains `"$(cat '<path>')"`, not the prompt text: the shell reads the file. The file must be a readable regular
 file under 120 KiB (Linux refuses one argument over 128 KiB).
 
+### A starter prompt becomes a file
+A shell's **Claude Code** button takes an optional starter prompt as text, but the line still passes a prompt only by
+path (above). So `LaunchSpec.promptText` (at most 120 KiB, never with `promptPath` or a resume; newlines and tabs
+allowed, any other control character refused: it is never typed, but a file of text should stay text) is written by
+**main** to `<app state dir>/prompts/<winId>-<time>.md` (mode 0600, where the shells run, through `hfs.writeAtomic`),
+and the line is built with that path as for any prompt file. The page never names a path to write. The window
+remembers the path, never the text (`lastLaunch`). Prompt files older than 7 days are removed when the app starts
+(`cleanPrompts`, only names the app makes).
+
+### Claude in an existing shell
+A shell with no Claude Code running (status `shell`, or `exited` with the shell still there) shows **Claude Code**
+and **Claude Session** in its pane header, always visible; a narrow pane shows their icons only. Claude Code types
+`claude` into **this** shell (`launchHere`): in the folder it is in now (the live folder, `windows:liveFolders`), with
+an automatic session name (`suggestSessionName`, numbered when taken: `uniqueSessionName`), so the window is named
+like any other. Claude Session opens New session with that folder and the target **This shell**, which is offered,
+and chosen, only when the dialog is opened from a pane (the session starts in the shell whose button was clicked).
+Main checks the launch as every launch (under a work folder; the shell at its prompt; the window's folder) and marks
+the window `kind: 'claude'`; a split from it is still a plain shell. A folder outside every work folder is refused
+with main's reason and `outside`, and the modal offers "Add as a work folder and continue" (decisions.md "Workspace
+items"); main forgets its one-minute folder checks when the work folders change, so the retry sees the new one.
+
+While a program holds the shell's terminal (vim, a build), the buttons are disabled ("The shell is busy"): the status
+engine sets `foreground` when the shell's terminal foreground group (`tpgid`, already in the process table) is not the
+shell's own (`programInForeground`). Where the table has no `tpgid`, nothing is claimed and main's own check ("this
+window is busy") still refuses.
+
 ### `default` permission mode adds no flag
 Claude Code's CLI has no `--permission-mode default`; `default` means "no flag". Bypass modes cannot be chosen at all.
 

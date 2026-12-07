@@ -1,6 +1,6 @@
 # Plan: Sessions view, shell panes and the WSL folder bug
 
-Status: **planned** (2026-12-07). Each part below is one or a few commits in the repo's usual style, done in the order
+Status: **landed** (2026-12-07), pending the manual Windows and macOS checks in manual-test-checklist.md. Each part below is one or a few commits in the repo's usual style, done in the order
 given. When a part lands, its rules move into `decisions.md` (the section named under "Docs"), the checklist and
 README follow, and its entry here is ticked. Delete this file when everything has landed.
 
@@ -16,7 +16,7 @@ Checks for every part, as always: `pnpm typecheck && pnpm lint && pnpm test && p
 | 4 ✓ | Sessions view | Double-click on a tab or a shell opens one small editor: name and colour. |
 | 5 ✓ | Shell pane | The folder in the pane header follows `cd`. |
 | 6 ✓ | Shell pane | A new shell (left bar, split) first shows a folder picker; the shell starts once a folder is picked. The picker can add a folder. |
-| 7 | Shell pane | With no Claude Code running in a shell: **Claude Code** (starter prompt, optional) and **Claude Session** (today's New session dialog) buttons at its top. |
+| 7 ✓ | Shell pane | With no Claude Code running in a shell: **Claude Code** (starter prompt, optional) and **Claude Session** (today's New session dialog) buttons at its top. |
 
 ---
 
@@ -240,7 +240,7 @@ decisions.md: new section "New shells start with a folder picker", and "New shel
 
 ---
 
-## 7. Claude Code and Claude Session buttons on a shell
+## 7. ✓ Claude Code and Claude Session buttons on a shell (done)
 
 ### Behaviour
 - While no Claude Code runs in a shell, the top of its pane shows two buttons:

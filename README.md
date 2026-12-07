@@ -109,6 +109,13 @@ starts it (the plain `pnpm test:e2e` round builds without one).
 - **A launch types a visible line, then presses Enter.** "New session", a launch card and Resume type the `claude …`
   line into the window's shell, where you see it, and press Enter 300 ms later. Turn off Settings → "Press Enter for
   me" to read each line and press Enter yourself.
+- **Claude in a shell you already have.** A shell with no Claude Code running shows **Claude Code** and **Claude
+  Session** at the top of its pane. Claude Code starts `claude` in that shell, where it is now, with an optional
+  starter prompt (written to a file under the app's state folder and passed by path; kept 7 days) and the permission
+  mode; the session is named after the branch's key or the folder. Claude Session opens New session with that folder
+  and **This shell** as the target. Both hide while Claude runs there and come back when it ends; while a program
+  holds the shell (vim, a build) they are disabled. A folder outside the work folders offers **Add as a work folder
+  and continue**.
 - **The line is cleared first.** Before typing, the app sends Ctrl+E, Ctrl+U, so anything half-typed at that prompt
   cannot merge into the command. It only types into a shell sitting at its prompt (a background job is fine).
 - **The default permission mode is `auto`**, not Claude Code's `default`. New session offers default / acceptEdits /

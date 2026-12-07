@@ -19,6 +19,12 @@ a fresh profile, so the first-run steps show.
 6. New session → pick the scratch repo, name `TEST-1 · orch`, a prompt file → the line is typed, then Enter follows
    ("Press Enter for me" is on). Status goes starting → busy → idle; Shift+Enter in Claude's prompt adds a newline.
    Turn "Press Enter for me" off: the next launch types the line and waits for your Enter.
+   In a fresh shell (Windows: inside WSL; macOS: check the buttons grey out while `vim` runs, `tpgid` from `ps`),
+   the pane header shows **Claude Code** and **Claude Session** (icons only on a narrow pane). `vim` there: both
+   disabled, "The shell is busy". Claude Code with a two-line starter prompt: `claude … "$(cat '…/prompts/…')"` is
+   typed into that shell, Claude gets both lines, the window is named after the folder; the buttons hide while it
+   runs and come back after `/exit`. Claude Session: New session with "This shell" and the folder filled in; it
+   starts in that shell. `cd /tmp` then Claude Code: refused, and Add as a work folder and continue starts it.
 7. Close the window while busy → confirm dialog. Quit with a busy session → quit dialog lists it.
 8. Restart: the resume banner offers the session; Resume types `claude --resume …`.
 9. Run `sleep 300 &` in a shell, then launch into it: allowed (background job is not "busy").
