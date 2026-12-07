@@ -11,7 +11,7 @@ Checks for every part, as always: `pnpm typecheck && pnpm lint && pnpm test && p
 | # | Area | Change |
 |---|---|---|
 | 1 ✓ | WSL bug | Adding a folder to a workspace does nothing on Windows/WSL (Browse and typing both fail silently). |
-| 2 | Layout | The workspace bar spans the full window width; activity bar, sidebar and main sit below it. |
+| 2 ✓ | Layout | The workspace bar spans the full window width; activity bar, sidebar and main sit below it. |
 | 3 | Sessions view | Only the tabs and their shells: the Projects / Folders / Jira lists and the `+ Session` button go. |
 | 4 | Sessions view | Double-click on a tab or a shell opens one small editor: name and colour. |
 | 5 | Shell pane | The folder in the pane header follows `cd`. |
@@ -84,7 +84,7 @@ decisions.md "Workspace items" (typed Windows paths, Browse fills the field); ch
 
 ---
 
-## 2. The workspace bar spans the full width
+## 2. ✓ The workspace bar spans the full width (done)
 
 Today `.app` is a grid of columns `activity | sidebar | main`, and `WorkspaceBar` is the first child of `<main>`
 (`App.tsx`), so the bar starts right of the sidebar.
