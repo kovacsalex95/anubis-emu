@@ -42,7 +42,8 @@ a fresh profile, so the first-run steps show.
     session as `<KEY> · orch api`); its workers show under it in the Sessions tree, the main button still Focuses the
     first orchestrator. The same menu's New session (no orchestrator)… opens New session as `<KEY> · main`.
 20. A new workspace → Add projects, folders, Jira…: tick a project (its orchestrator's tab opens, or a tab with
-    Start), add a folder with Browse… (a folder outside the work folders is refused), find a Jira issue by key, by
+    Start), add a folder with Browse… (it fills the field; Add stores it; a folder outside the work folders is refused, the
+    error shows under the input and offers Add as a work folder and continue), find a Jira issue by key, by
     link and by a search with quotes in it. New tab there opens in the folder (`pwd`); New session lists it first. The
     Jira view shows the issue under "Workspace". Restart: the items are kept. `×` on each: every tab stays.
 21. Two workspaces list the same project; its menu → New orchestrator… → `web`: once its source lists `web` (or a
@@ -67,8 +68,18 @@ a fresh profile, so the first-run steps show.
 - Without WSL: an error box says WSL 2 is needed (with the install hint) and the app quits.
 - With WSL: windows open the distro's login shell in the Linux folder; the cwd shown is a Linux path.
 - Prompt file Browse… inside `\\wsl.localhost\…` works; a `C:\` file is mapped to `/mnt/c/…`.
-- A workspace folder picked with Browse… inside `\\wsl.localhost\…` is stored as its Linux path and accepted under a
-  work folder; a typed `~/dev/app` resolves to the distro's home.
+- Workspace folders (DevTools open: no unhandled rejection in the console at any step). In the workspace's
+  "Projects, folders, Jira…" dialog:
+  - Browse… inside `\\wsl.localhost\<distro>\…` under a work folder: the field shows its Linux path (`/home/…`),
+    no error; Add stores it.
+  - Browse… in another distro (or a network share): the field stays empty and "This folder is not visible inside
+    <distro>" shows right under the input.
+  - Browse… on `C:\…`: the field shows `/mnt/c/…`; outside the work folders the error offers **Add as a work folder
+    and continue** (its tooltip warns that `/mnt/…` is slow); one click adds both the work folder (Settings → General
+    lists it) and the workspace folder.
+  - Typed `C:\Users\<you>\…`, `C:/Users/<you>/…`, `/mnt/c/Users/<you>/…` and `~/dev/x`: each is checked (the Add
+    button reads "Checking…" while `wsl.exe` runs); the first three name the same `/mnt/c/…` folder; `~/dev/x`
+    resolves to the distro's home.
 - Status dots follow the session (ps inside WSL); "needs you" works with the app's hook installed inside the distro
   (its handler under the distro's `~/.local/share/anubis-emu/hooks/`).
 - Notifications show the app name (AppUserModelId).

@@ -10,7 +10,7 @@ Checks for every part, as always: `pnpm typecheck && pnpm lint && pnpm test && p
 
 | # | Area | Change |
 |---|---|---|
-| 1 | WSL bug | Adding a folder to a workspace does nothing on Windows/WSL (Browse and typing both fail silently). |
+| 1 ✓ | WSL bug | Adding a folder to a workspace does nothing on Windows/WSL (Browse and typing both fail silently). |
 | 2 | Layout | The workspace bar spans the full window width; activity bar, sidebar and main sit below it. |
 | 3 | Sessions view | Only the tabs and their shells: the Projects / Folders / Jira lists and the `+ Session` button go. |
 | 4 | Sessions view | Double-click on a tab or a shell opens one small editor: name and colour. |
@@ -20,7 +20,7 @@ Checks for every part, as always: `pnpm typecheck && pnpm lint && pnpm test && p
 
 ---
 
-## 1. WSL: adding a folder fails silently
+## 1. ✓ WSL: adding a folder fails silently (done)
 
 ### What the user sees
 - Browse… → pick a folder → Open: the path field stays empty and nothing is added.

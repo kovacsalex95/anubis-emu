@@ -97,7 +97,22 @@ them.** The page changes them only through `workspaces:setItems`, which checks t
 refuses the call, unlike the stored shape, which drops a bad list whole) and checks every folder that is new to the
 list: it must exist and resolve under a work folder, like every launch folder (`checkDir` in
 `shared/workspaceItems.ts`). A folder that has gone since it was added stays until it is removed, so removing
-another item never fails because of it. Layout saves cannot change items (`mergeLayout` keeps main's, and a
+another item never fails because of it.
+
+**Windows paths.** On Windows a typed `C:\…`, `C:/…` or `\\wsl.localhost\<distro>\…` is the same folder as its shell
+path: `checkDir` maps it through the WSL host first (`looksLikeHostPath`), as a folder picked in the dialog always was.
+One the distro cannot see (another distro, a network share) is refused with "not visible inside <distro>", never
+dropped: the folder dialog answers `{ path } | { error }` (null only when cancelled), and the page's `pickFolder`
+shows the error. Linux and macOS map nothing.
+
+**How the dialog shows it.** Browse… fills the field and checks it there; the person presses Add (or fixes it). Each
+section shows its error right under its input row, and a rejected call (a `wsl.exe` past its timeout, a refused IPC
+call) is shown as "Could not check this folder: …", never lost; the Add button reads "Checking…" while main checks,
+since `realpath` runs `wsl.exe` and a cold WSL takes seconds. A folder whose only problem is being outside every work
+folder (`DirCheck.outside`) offers **Add as a work folder and continue**: `addRootAndRetry` (`folders.ts`) adds it to
+the work folders through `settings:set`, then runs the refused action again. The rule itself stays (every launch
+folder is under a work folder); the button only saves the trip to Settings. Its tooltip warns that `/mnt/<drive>`
+folders are slow from WSL (9P). Layout saves cannot change items (`mergeLayout` keeps main's, and a
 workspace new in a save starts with none), so a stale page can never undo a change.
 
 Removing an item is only a reference change: it never closes a tab or ends a session. Adding a project opens its
