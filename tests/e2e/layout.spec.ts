@@ -79,3 +79,31 @@ test('IPC refuses an unknown window id and bad arguments', async () => {
   expect(results.badUrl).toContain('refused: arguments');
   await app.close();
 });
+
+test('the workspace bar spans the window; activity bar, sidebar and main sit below it', async () => {
+  const userData = join(tempDir('anubis-wsbar-'), 'userData');
+  const { app, page } = await launch(userData);
+  try {
+    const bar = page.getByTestId('ws-bar');
+    await expect(bar).toBeVisible();
+    const check = async (withSidebar: boolean) => {
+      const width = await page.evaluate(() => window.innerWidth);
+      const b = (await bar.boundingBox())!;
+      expect(b.x).toBe(0);
+      expect(Math.round(b.width)).toBe(width);
+      const below = ['.activity', '[data-testid="main"]', ...(withSidebar ? ['.sidebar'] : [])];
+      for (const sel of below) expect((await page.locator(sel).boundingBox())!.y, sel).toBeGreaterThanOrEqual(b.y + b.height - 0.5);
+      // The toolbar is still at the top of main, under the bar.
+      expect((await page.locator('[data-testid="main"]').boundingBox())!.x).toBeGreaterThan(0);
+    };
+    await check(true);
+    // With the sidebar closed, only the columns change.
+    await page.keyboard.press('Control+Shift+B');
+    await expect(page.locator('.sidebar')).toHaveCount(0);
+    await check(false);
+    await page.keyboard.press('Control+Shift+B');
+    await expect(page.locator('.sidebar')).toHaveCount(1);
+  } finally {
+    await app.close();
+  }
+});

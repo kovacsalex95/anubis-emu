@@ -106,10 +106,10 @@ export function App() {
       style={{ gridTemplateColumns: sidebarOpen ? `var(--activity-w) ${sidebarWidth}px minmax(0, 1fr)` : 'var(--activity-w) minmax(0, 1fr)' }}
       data-testid="app"
     >
+      <WorkspaceBar />
       <ActivityBar />
       {sidebarOpen && <Sidebar />}
       <main className="main" data-testid="main">
-        <WorkspaceBar />
         <Toolbar />
         <ResumeBanner />
         {/* Every workspace's tabs stay mounted (their shells keep running); only the shown tab is visible. */}
