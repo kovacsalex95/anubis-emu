@@ -10,6 +10,7 @@ import { anchorUnder, useUi } from '../ui';
 import { closeWindowAsked, newShellWindow } from '../actions';
 import { canResume, resumeWindow } from '../resume';
 import { refreshNow, useRenaming } from '../autoNames';
+import { useShownFolder } from '../liveFolders';
 import { IconButton, StatusDot } from './ui';
 import { keyLabel, labelWithKey } from '../platform';
 import { shortenHome } from '../../../shared/paths';
@@ -40,6 +41,8 @@ export function PaneHeader(props: IDockviewPanelHeaderProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   useRenaming('win', winId, editing);
+  // The folder the shell is in now (it follows `cd`), not only where new shells open.
+  const shown = useShownFolder(winId, win?.cwd ?? '');
   if (!win) return null;
 
   const commit = () => {
@@ -109,8 +112,8 @@ export function PaneHeader(props: IDockviewPanelHeaderProps) {
           {win.title}
         </span>
       )}
-      <span className="pane-cwd" title={win.cwd}>
-        {shortPath(win.cwd, home)}
+      <span className="pane-cwd" title={shown} data-testid="pane-cwd">
+        {shortPath(shown, home)}
       </span>
       <span className="pane-acts" onPointerDown={stop} onMouseDown={stop}>
         <IconButton icon={Columns2} size="sm" label={labelWithKey('Split right', 'splitRight')} testId="split-right" onClick={() => newShellWindow(undefined, 'right', winId)} />

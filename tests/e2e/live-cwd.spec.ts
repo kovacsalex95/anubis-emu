@@ -75,3 +75,49 @@ test('split, the Shell button and New tab open where the shell is now, not where
   const saved = JSON.parse(readFileSync(join(userData, 'state.json'), 'utf8')) as { windows: { id: string; cwd: string }[] };
   expect(saved.windows.find((w) => w.id === split.id)!.cwd).toBe(sub);
 });
+
+test('the pane header follows cd, even for a renamed shell; cd / is shown, but new shells open in the stored folder', async () => {
+  const dir = tempDir('anubis-live-head-');
+  const userData = join(dir, 'userData');
+  const work = join(dir, 'work');
+  const sub = join(work, 'sub');
+  mkdirSync(sub, { recursive: true });
+  mkdirSync(userData, { recursive: true });
+  writeFileSync(
+    join(userData, 'state.json'),
+    JSON.stringify({
+      version: 1,
+      tabs: [{ id: 't-a', title: 'Main', color: 'blue' }],
+      // A name the user chose: the automatic re-check never looks at this shell.
+      windows: [{ id: 'w-a', tabId: 't-a', title: 'mine', titleAuto: false, kind: 'shell', cwd: work }],
+      activeTabId: 't-a',
+    }),
+  );
+  const { app, page } = await launch(userData);
+  try {
+    const head = page.locator('[data-testid="win-tab"][data-win-id="w-a"]');
+    await expect(head.getByTestId('pane-cwd')).toHaveText(work);
+    await page.waitForTimeout(1200);
+    await page.locator('[data-testid="term-panel"][data-win-id="w-a"]').click();
+
+    // No click, no split: the header follows within a few seconds.
+    await typeLine(page, `cd '${sub}'`);
+    await expect(head.getByTestId('pane-cwd')).toHaveText(sub, { timeout: 6000 });
+    await expect(head.locator('.win-title')).toHaveText('mine');
+    await expect.poll(async () => (await page.evaluate(() => window.anubis.state.get())).windows[0]!.cwd).toBe(sub);
+
+    // `cd /`: the header shows where the shell is; the stored folder (where new shells open) stays.
+    await typeLine(page, 'cd /');
+    await expect(head.getByTestId('pane-cwd')).toHaveText('/', { timeout: 6000 });
+    expect((await page.evaluate(() => window.anubis.state.get())).windows[0]!.cwd).toBe(sub);
+    await page.keyboard.press('Control+Shift+E');
+    await expect(page.getByTestId('win-tab')).toHaveCount(2);
+    const st = await page.evaluate(() => window.anubis.state.get());
+    const split = st.windows.find((w) => w.id !== 'w-a')!;
+    expect(split.cwd).toBe(sub);
+    await page.waitForTimeout(1200);
+    expect(await pwdOf(page, split.id, join(dir, 'pwd-split.txt'))).toBe(sub);
+  } finally {
+    await app.close();
+  }
+});
