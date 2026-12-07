@@ -11,6 +11,7 @@ import { ProviderSettings } from './settings/ProviderSettings';
 import { RootsEditor } from './settings/RootsEditor';
 import { Modal } from './ui';
 import { DIST } from '../distribution';
+import { pickFolder } from '../folders';
 
 type Section = SettingsSection;
 type General = Pick<Settings, 'workspaceRoots' | 'metaRoot' | 'autoEnter' | 'defaultPermissionMode' | 'notifications' | 'wslDistro'>;
@@ -74,7 +75,7 @@ export function SettingsDialog() {
   };
 
   const browseMeta = () =>
-    void window.anubis.dialog.pickFolder(general.metaRoot || general.workspaceRoots[0]).then((p) => {
+    void pickFolder(general.metaRoot || general.workspaceRoots[0]).then((p) => {
       if (p) g({ metaRoot: p });
     });
 

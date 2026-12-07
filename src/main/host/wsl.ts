@@ -230,6 +230,10 @@ export class WslHost implements Host {
     return hostToWslPath(p, this.distro);
   }
 
+  get where(): string {
+    return this.distro || 'WSL';
+  }
+
   /** Windows cannot follow Linux symlinks: `realpath` runs in the distro (cached for a minute; used at validation time, not in polling loops). */
   realpath(p: string): string | null {
     if (!p.startsWith('/')) return null;

@@ -65,8 +65,8 @@ export interface AnubisApi {
   };
   dialog: {
     pickPromptFile(): Promise<string | null>;
-    /** A folder, as a shell path; null when cancelled or the shells cannot see it. */
-    pickFolder(start?: string): Promise<string | null>;
+    /** A folder, as a shell path; null when cancelled; an error when the shells cannot see it. */
+    pickFolder(start?: string): Promise<PickedFolder>;
   };
   /** META (metaBridge): read-only. A card is launched by its file path; main re-reads the file. */
   meta: {
@@ -123,6 +123,9 @@ export type RepoInfo = { path: string; branch: string | null };
 /** The repositories one level under one work folder. */
 export type RepoGroup = { root: string; repos: RepoInfo[] };
 /** `error`: cannot be used; `warning`: can be saved, but something will not work. */
+/** A folder from the OS dialog: null when cancelled, else its shell path or why the shells cannot open it. */
+export type PickedFolder = { path: string } | { error: string } | null;
+
 export type FolderProblem = { error?: string; warning?: string };
 export type FolderProblems = { workspaceRoots?: FolderProblem; metaRoot?: FolderProblem };
 

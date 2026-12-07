@@ -94,8 +94,14 @@ export function registerIpc(handle: Handle, s: Services, quitting: () => boolean
     return { cwd, branch: await gitBranch(host, cwd) };
   });
   // A workspace's items (decisions.md "Workspace items"): zod-checked, and a folder must exist under a work folder.
+  // On Windows a typed `C:\…` or `\\wsl.localhost\…` names the same folder as its shell path, as a picked one does.
   const dirCheck = (p: string): DirCheck =>
-    checkDir(p, host.home, { real: (x) => hfs.real(x), isDir: isDirectory, rootOf: (real) => rootOf(real, store.get().settings.workspaceRoots) });
+    checkDir(p, host.home, {
+      real: (x) => hfs.real(x),
+      isDir: isDirectory,
+      rootOf: (real) => rootOf(real, store.get().settings.workspaceRoots),
+      ...(host.kind === 'wsl' ? { fromHost: { map: (x: string) => host.fromHostPath(x), where: host.where } } : {}),
+    });
   handle('workspaces:checkDir', [z.string().max(4096)], (p) => dirCheck(p));
   handle('workspaces:setItems', [IdSchema, WorkspaceItemsInputSchema], (workspaceId, items) => {
     const ws = store.get().workspaces.find((w) => w.id === workspaceId);
@@ -143,7 +149,10 @@ export function registerIpc(handle: Handle, s: Services, quitting: () => boolean
       properties: ['openDirectory', 'dontAddToRecent'],
     });
     const picked = res.canceled ? null : res.filePaths[0];
-    return picked ? host.fromHostPath(picked) : null;
+    if (!picked) return null;
+    // Said, not dropped: a folder in another distro or on a network share cannot be opened by the shells.
+    const path = host.fromHostPath(picked);
+    return path ? { path } : { error: `This folder is not visible inside ${host.where}: ${picked}` };
   });
   handle('settings:checkFolders', [z.object({ workspaceRoots: WorkspaceRootsSchema.optional(), metaRoot: MetaRootSchema.optional() }).strict()], (f) => {
     const out: FolderProblems = {};

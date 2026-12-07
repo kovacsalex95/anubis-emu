@@ -111,6 +111,15 @@ export function normalizeDir(input: string, home: string): string | null {
   return `/${out.join('/')}`;
 }
 
+/**
+ * Whether what was typed is a Windows path (a drive, `C:\x` or `C:/x`, or a UNC path, `\\wsl.localhost\…`) rather
+ * than a shell path. Main maps such a path to the shell's world before checking it (decisions.md "Workspace items").
+ */
+export function looksLikeHostPath(input: string): boolean {
+  const s = input.trim();
+  return /^[A-Za-z]:([\\/]|$)/.test(s) || s.startsWith('\\\\');
+}
+
 /* ---- The list main accepts ---- */
 
 const unique = <T>(xs: readonly T[]) => [...new Set(xs)];
@@ -127,8 +136,12 @@ export const WorkspaceItemsInputSchema = z
   })
   .strict();
 
-/** Why a folder cannot be a workspace's folder, or null when it can (main runs it with the real file system). */
-export type DirCheck = { ok: true; path: string } | { ok: false; error: string };
+/**
+ * Why a folder cannot be a workspace's folder, or its shell path when it can (main runs it with the real file system).
+ * `outside` is set when the only problem is that no work folder holds it: the folder that could become one
+ * ("Add as a work folder and continue").
+ */
+export type DirCheck = { ok: true; path: string } | { ok: false; error: string; outside?: string };
 
 export type DirFs = {
   /** The real path (symlinks followed), or null when it does not exist. */
@@ -136,15 +149,29 @@ export type DirFs = {
   isDir(p: string): boolean;
   /** The work folder a real path is under, or null. */
   rootOf(real: string): string | null;
+  /**
+   * Windows only (the WSL host): a typed Windows path as a shell path, null when the shells cannot see it, and the
+   * name of where they run (the distro) for that error. Left out elsewhere, so a Windows path is just not absolute.
+   */
+  fromHost?: { map(p: string): string | null; where: string };
 };
 
-/** A folder must exist and be under a work folder (as every launch folder must). The typed path is kept. */
+/**
+ * A folder must exist and be under a work folder (as every launch folder must). The typed path is kept, except that
+ * a typed Windows path becomes the shell path it names, as a picked one does.
+ */
 export function checkDir(input: string, home: string, fs: DirFs): DirCheck {
-  const p = normalizeDir(input, home);
+  let typed = input.trim();
+  if (fs.fromHost && looksLikeHostPath(typed)) {
+    const mapped = fs.fromHost.map(typed);
+    if (!mapped) return { ok: false, error: `This folder is not visible inside ${fs.fromHost.where}: ${typed}` };
+    typed = mapped;
+  }
+  const p = normalizeDir(typed, home);
   if (!p) return { ok: false, error: 'Type an absolute folder, such as ~/dev/app.' };
   const real = fs.real(p);
   if (!real || !fs.isDir(real)) return { ok: false, error: `This folder does not exist: ${p}` };
-  if (!fs.rootOf(real)) return { ok: false, error: `Not under a work folder (Settings → General): ${p}` };
+  if (!fs.rootOf(real)) return { ok: false, error: `Not under a work folder (Settings → General): ${p}`, outside: p };
   return { ok: true, path: p };
 }
 

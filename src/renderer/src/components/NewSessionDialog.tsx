@@ -13,6 +13,7 @@ import { launchInNewWindow } from '../launch';
 import { orchestratorTab } from '../tabs';
 import { isOrchestratorOf } from '../../../shared/state';
 import { Modal } from './ui';
+import { pickFolder } from '../folders';
 
 const NEW_TAB = '__new__';
 /** The orchestrator's own tab in a workspace that lists its project (`orchestratorTab`), made there when missing. */
@@ -167,7 +168,7 @@ export function NewSessionDialog() {
             className="btn"
             data-testid="ns-other"
             onClick={() =>
-              void window.anubis.dialog.pickFolder(settings?.workspaceRoots[0]).then((p) => {
+              void pickFolder(settings?.workspaceRoots[0]).then((p) => {
                 if (!p) return;
                 setOther(p);
                 choose(p, null);

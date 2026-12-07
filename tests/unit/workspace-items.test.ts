@@ -4,6 +4,7 @@ import {
   hasSearchText,
   itemsTitle,
   jqlText,
+  looksLikeHostPath,
   normalizeDir,
   parseJiraRef,
   followTabsPlan,
@@ -17,6 +18,7 @@ import {
 } from '../../src/shared/workspaceItems';
 import { autoWorkspaceTitle } from '../../src/shared/workspaces';
 import type { WorkspaceItems } from '../../src/shared/state';
+import { hostToWslPath } from '../../src/main/host/wsl';
 
 const items = (p: Partial<WorkspaceItems> = {}): WorkspaceItems => ({ projects: [], dirs: [], jira: [], ...p });
 
@@ -107,6 +109,39 @@ describe('folders', () => {
     expect(checkDir('/home/you/dev/notes.txt', home, fs)).toMatchObject({ ok: false, error: expect.stringContaining('does not exist') });
     expect(checkDir('/etc', home, fs)).toMatchObject({ ok: false, error: expect.stringContaining('Not under a work folder') });
     expect(checkDir('dev', home, fs)).toMatchObject({ ok: false, error: expect.stringContaining('absolute') });
+  });
+  it('names the folder that could become a work folder only when that is the one problem', () => {
+    expect(checkDir('/etc/', home, fs)).toMatchObject({ ok: false, outside: '/etc' });
+    expect(checkDir('/home/you/elsewhere', home, fs)).not.toHaveProperty('outside');
+  });
+
+  // decisions.md "Workspace items": on Windows a typed Windows path is the same folder as its shell path.
+  it('tells a Windows path from a shell path', () => {
+    for (const p of ['C:\\Users\\x', 'c:/Users/x', 'D:', ' C:\\x ', '\\\\wsl.localhost\\Ubuntu\\home', '\\\\server\\share']) expect(looksLikeHostPath(p), p).toBe(true);
+    for (const p of ['/mnt/c/Users/x', '~/dev', 'dev', 'C', 'C:x', '']) expect(looksLikeHostPath(p), p).toBe(false);
+  });
+  const wsl: DirFs = {
+    real: (p) => p,
+    isDir: () => true,
+    rootOf: (p) => (p.startsWith('/home/you/dev') || p.startsWith('/mnt/c/dev') ? p : null),
+    fromHost: { map: (p) => hostToWslPath(p, 'Ubuntu'), where: 'Ubuntu' },
+  };
+  it('maps a typed Windows path before checking it (WSL)', () => {
+    expect(checkDir('C:\\dev\\app', home, wsl)).toEqual({ ok: true, path: '/mnt/c/dev/app' });
+    expect(checkDir('C:/dev/app/', home, wsl)).toEqual({ ok: true, path: '/mnt/c/dev/app' });
+    expect(checkDir('\\\\wsl.localhost\\Ubuntu\\home\\you\\dev\\app', home, wsl)).toEqual({ ok: true, path: '/home/you/dev/app' });
+    expect(checkDir('\\\\wsl$\\ubuntu\\home\\you\\dev', home, wsl)).toEqual({ ok: true, path: '/home/you/dev' });
+    // Mapped, then the usual rule: a C: folder outside the work folders can become one.
+    expect(checkDir('C:\\Users\\you', home, wsl)).toMatchObject({ ok: false, outside: '/mnt/c/Users/you' });
+  });
+  it('says when the shells cannot see a typed Windows path (another distro, a network share)', () => {
+    expect(checkDir('\\\\wsl.localhost\\Debian\\home', home, wsl)).toEqual({ ok: false, error: 'This folder is not visible inside Ubuntu: \\\\wsl.localhost\\Debian\\home' });
+    expect(checkDir('\\\\server\\share\\x', home, wsl)).toMatchObject({ ok: false, error: expect.stringContaining('not visible inside Ubuntu') });
+  });
+  it('leaves shell paths alone, and does not map anything without a WSL host', () => {
+    expect(checkDir('~/dev/app', home, wsl)).toEqual({ ok: true, path: '/home/you/dev/app' });
+    expect(checkDir('/mnt/c/dev/app', home, wsl)).toEqual({ ok: true, path: '/mnt/c/dev/app' });
+    expect(checkDir('C:\\dev\\app', home, fs)).toMatchObject({ ok: false, error: expect.stringContaining('absolute') });
   });
 });
 

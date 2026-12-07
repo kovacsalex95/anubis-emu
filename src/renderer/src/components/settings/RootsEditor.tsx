@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ArrowDown, ArrowUp, X } from 'lucide-react';
 import { MAX_ROOTS } from '../../../../shared/state';
 import { IconButton } from '../ui';
+import { pickFolder } from '../../folders';
 
 /** The work folders, as a list: add by picker or by typing, remove, reorder. */
 export function RootsEditor({ roots, onChange }: { roots: string[]; onChange(next: string[]): void }) {
@@ -58,7 +59,7 @@ export function RootsEditor({ roots, onChange }: { roots: string[]; onChange(nex
           type="button"
           className="btn"
           onClick={() =>
-            void window.anubis.dialog.pickFolder(roots[0]).then((p) => {
+            void pickFolder(roots[0]).then((p) => {
               if (p) add(p);
             })
           }

@@ -69,6 +69,8 @@ export interface Host {
   toHostPath(p: string): string;
   /** A path the app got from the OS (a file dialog) as a shell path; null when the shell cannot see it. */
   fromHostPath(p: string): string | null;
+  /** Where the shells run, for messages ("not visible inside …"): the WSL distro's name, else "this machine". */
+  readonly where: string;
   /** Resolves symlinks of a shell path; null when it does not exist. */
   realpath(p: string): string | null;
   /** Whether `fs.watch` reports changes under shell paths. */

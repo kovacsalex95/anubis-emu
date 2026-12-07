@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { ProviderPreview } from '../../../../shared/provider';
 import { useProviders } from '../../providers';
 import { MetaInstall, MetaUpgrade } from './MetaSettings';
+import { pickFolder } from '../../folders';
 
 type Preview = Extract<ProviderPreview, { ok: true }>;
 
@@ -26,7 +27,7 @@ export function ProviderSettings() {
     setPreview(p);
   };
   const pick = async () => {
-    const f = await window.anubis.dialog.pickFolder(dir.trim() || undefined);
+    const f = await pickFolder(dir.trim() || undefined);
     if (f) {
       setDir(f);
       await look(f);

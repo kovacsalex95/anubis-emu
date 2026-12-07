@@ -5,6 +5,7 @@ import { posixBasename } from '../../../../shared/paths';
 import { useUi } from '../../ui';
 import { useProjects } from '../../projects';
 import { Modal } from '../ui';
+import { pickFolder } from '../../folders';
 
 /**
  * New project and Edit. Title, key (a Jira key or a slug, which becomes `NOJIRA-<slug>`), repos picked from the work
@@ -128,7 +129,7 @@ export function ProjectDialog() {
             type="button"
             className="btn"
             onClick={() =>
-              void window.anubis.dialog.pickFolder(docsDir || repos[0]).then((p) => {
+              void pickFolder(docsDir || repos[0]).then((p) => {
                 if (p) setDocsDir(p);
               })
             }

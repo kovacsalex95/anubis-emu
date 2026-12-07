@@ -166,6 +166,8 @@ export class PosixHost implements Host {
     return p.startsWith('/') ? p : null;
   }
 
+  readonly where = 'this machine';
+
   realpath(p: string): string | null {
     return realOrNull(p);
   }
