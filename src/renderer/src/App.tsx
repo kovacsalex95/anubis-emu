@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useAnubis } from './store';
 import { TabView, revealWindow } from './components/TabView';
-import { ColorPopover, ConfirmDialog, ContextMenuHost } from './components/Overlays';
+import { ColorPopover, ConfirmDialog, ContextMenuHost, ItemEditPopover } from './components/Overlays';
 import { CommandPalette } from './components/CommandPalette';
 import { ResumeBanner } from './components/ResumeBanner';
 import { SHORTCUT_ACTIONS } from './commands';
@@ -131,6 +131,7 @@ export function App() {
       {noRoots && <FirstRunDialog />}
       <ContextMenuHost />
       <ColorPopover />
+      <ItemEditPopover />
       <ConfirmDialog />
     </div>
   );

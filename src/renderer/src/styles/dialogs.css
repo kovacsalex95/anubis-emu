@@ -34,6 +34,13 @@
 .swatch { width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15); transition: transform var(--ease); }
 .swatch:hover { transform: scale(1.15); }
 .swatch-none { background: var(--bg-0); color: var(--fg-3); font-size: 11px; }
+.swatch.on { box-shadow: 0 0 0 2px var(--bg-pop), 0 0 0 4px var(--fg-2); }
+/* The name-and-colour editor (Overlays.tsx ItemEditPopover). */
+.popover.item-edit { flex-direction: column; gap: 8px; width: 280px; padding: 10px; }
+.item-edit-name { width: 100%; }
+.item-edit-name.invalid { border-color: var(--danger); }
+.item-edit-swatches { display: flex; gap: 6px; flex-wrap: wrap; }
+.item-edit-auto { display: flex; align-items: center; gap: 6px; font-size: var(--fs-2); color: var(--fg-2); }
 
 /* The shared Modal: its <form> must not break the dialog's column layout. */
 .modal-form { display: contents; }

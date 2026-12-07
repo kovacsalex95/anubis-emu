@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { DockviewReact, themeAbyss, type DockviewApi, type DockviewReadyEvent, type IWatermarkPanelProps } from 'dockview-react';
 import { useShallow } from 'zustand/react/shallow';
 import { useAnubis } from '../store';
+import { useUi } from '../ui';
 import { TerminalPanel } from './TerminalPanel';
 import { PaneHeader } from './PaneHeader';
 import { ProjectTabCard } from './ProjectTabCard';
@@ -19,8 +20,11 @@ export function revealWindow(winId: string): void {
   st.setActiveTab(win.tabId);
   apis.get(win.tabId)?.getPanel(winId)?.api.setActive();
   st.setActiveWin(winId);
-  // The tab may only become visible on the next frame; focus the terminal then.
-  requestAnimationFrame(() => focus(winId));
+  // The tab may only become visible on the next frame; focus the terminal then, unless a double-click on the row
+  // has meanwhile opened the name-and-colour editor, which keeps the focus.
+  requestAnimationFrame(() => {
+    if (!useUi.getState().editTarget) focus(winId);
+  });
 }
 
 function Watermark(_props: IWatermarkPanelProps) {

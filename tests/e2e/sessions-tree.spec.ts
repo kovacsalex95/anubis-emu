@@ -110,3 +110,69 @@ test('a worker launch file is a ghost under its orchestrator; Launch opens its c
   await expect(page.locator('.pane-head.focused')).toHaveAttribute('data-win-id', orchId!);
   await app.close();
 });
+
+test('double-click edits a tab’s or a shell’s name and colour in one place; Escape keeps both', async () => {
+  const { app, page } = await launch(join(tempDir('anubis-edit-'), 'userData'));
+  try {
+    const tabRow = page.getByTestId('tab').first();
+    const winRow = page.getByTestId('session-win').first();
+    const winId = (await winRow.getAttribute('data-win-id'))!;
+    const editor = page.getByTestId('item-edit');
+    const name = editor.getByTestId('item-edit-name');
+    const swatch = (c: string) => editor.locator(`[data-testid="item-edit-color"][data-color="${c}"]`);
+    const saved = () => page.evaluate(() => window.anubis.state.get());
+    const tabOf = async () => (await saved()).tabs[0]!;
+    const winOf = async () => (await saved()).windows.find((w) => w.id === winId)!;
+
+    // A tab: rename and colour it in one go; Enter saves, and the name is now the user's.
+    await expect(tabRow).toHaveAttribute('title', /Double-click/);
+    await tabRow.dblclick({ position: { x: 120, y: 8 } });
+    await expect(name).toBeFocused();
+    await expect(editor.getByTestId('item-edit-auto')).toBeChecked();
+    await page.keyboard.type('Work'); // the name was selected: typing replaces it
+    await expect(editor.getByTestId('item-edit-auto')).not.toBeChecked();
+    await swatch('green').click();
+    await page.keyboard.press('Enter');
+    await expect(editor).toHaveCount(0);
+    await expect(tabRow.locator('.tab-title')).toHaveText('Work');
+    await expect.poll(async () => { const t = await tabOf(); return [t.title, t.color, t.titleAuto]; }).toEqual(['Work', 'green', false]);
+
+    // Escape keeps both.
+    await tabRow.dblclick({ position: { x: 120, y: 8 } });
+    await page.keyboard.type('Other');
+    await swatch('red').click();
+    await page.keyboard.press('Escape');
+    await expect(editor).toHaveCount(0);
+    await expect(tabRow.locator('.tab-title')).toHaveText('Work');
+    expect((await tabOf()).color).toBe('green');
+
+    // "Automatic name" brings the app's name back.
+    await tabRow.dblclick({ position: { x: 120, y: 8 } });
+    await editor.getByTestId('item-edit-auto').check();
+    await expect(name).toHaveValue('Work');
+    await page.keyboard.press('Enter');
+    await expect(tabRow.locator('.tab-title')).not.toHaveText('Work');
+    await expect.poll(async () => (await tabOf()).titleAuto).toBe(true);
+
+    // A shell row: the same editor; a click outside saves.
+    await winRow.dblclick();
+    await expect(editor.locator('[data-color="none"]')).toHaveAttribute('aria-checked', 'true');
+    await page.keyboard.type('my shell');
+    await swatch('teal').click();
+    await page.mouse.click(5, 300);
+    await expect(editor).toHaveCount(0);
+    const head = page.locator(`[data-testid="win-tab"][data-win-id="${winId}"]`);
+    await expect(head.locator('.win-title')).toHaveText('my shell');
+    await expect.poll(async () => { const w = await winOf(); return [w.title, w.color, w.titleAuto]; }).toEqual(['my shell', 'teal', false]);
+
+    // The pane's title opens it too: "use the tab's colour" clears the window's own.
+    await head.locator('.win-title').dblclick();
+    await expect(name).toHaveValue('my shell');
+    await swatch('none').click();
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await winOf()).color).toBeUndefined();
+    await expect(head.locator('.win-title')).toHaveText('my shell');
+  } finally {
+    await app.close();
+  }
+});

@@ -3,6 +3,14 @@ import type { MenuItem } from './components/ui/Menu';
 import type { ProjectInput } from '../../shared/projects';
 
 export type ColorTarget = { kind: 'win' | 'tab' | 'workspace'; id: string; x: number; y: number };
+/** Where a popover opened from an element goes: under it, `inset` px in from its left edge. */
+export function anchorUnder(el: Element | null | undefined, inset = 20): { x: number; y: number } {
+  const r = el?.getBoundingClientRect();
+  return { x: (r?.left ?? 60) + inset, y: (r?.bottom ?? 60) + 4 };
+}
+
+/** The name-and-colour editor of a tab or a window (double-click), anchored at x, y. */
+export type EditTarget = { kind: 'win' | 'tab'; id: string; x: number; y: number };
 export type ConfirmAction = { label: string; danger?: boolean; run: () => void };
 export type ConfirmRequest = { title: string; body: string[]; actions: ConfirmAction[] };
 
@@ -38,6 +46,8 @@ type Ui = {
   colorTarget: ColorTarget | null;
   confirm: ConfirmRequest | null;
   openColor(t: ColorTarget | null): void;
+  editTarget: EditTarget | null;
+  openEdit(t: EditTarget | null): void;
   ask(req: ConfirmRequest | null): void;
   /**
    * Ready jobs (filled by views/sessions/jobs.ts): the status bar's "jobs ready" count and the Projects badge. `firstWinId` is the
@@ -69,6 +79,8 @@ export const useUi = create<Ui>((set) => ({
   colorTarget: null,
   confirm: null,
   openColor: (colorTarget) => set({ colorTarget }),
+  editTarget: null,
+  openEdit: (editTarget) => set({ editTarget }),
   ask: (confirm) => set({ confirm }),
   jobsReady: { count: 0, firstWinId: null },
   setJobsReady: (count, firstWinId = null) => set({ jobsReady: { count: Math.max(0, count | 0), firstWinId } }),

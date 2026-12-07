@@ -6,7 +6,7 @@ import { moveToNewTab, moveToTab } from '../views/sessions/treeActions';
 import { TitleSchema } from '../../../shared/state';
 import { COLOR_HEX } from '../colors';
 import { useAnubis } from '../store';
-import { useUi } from '../ui';
+import { anchorUnder, useUi } from '../ui';
 import { closeWindowAsked, newShellWindow } from '../actions';
 import { canResume, resumeWindow } from '../resume';
 import { refreshNow, useRenaming } from '../autoNames';
@@ -27,7 +27,7 @@ export const shortPath = shortenHome;
 
 /**
  * The pane header, drawn as dockview's only tab (`singleTabMode="fullwidth"`), so the tab strip
- * *is* the header and dockview's drag-to-move still works. Status dot, name (double-click renames), cwd, and on
+ * *is* the header and dockview's drag-to-move still works. Status dot, name (double-click edits name and colour), cwd, and on
  * hover: split right, split down, resume (when resumable), colour, close. The focused pane gets the accent line.
  */
 export function PaneHeader(props: IDockviewPanelHeaderProps) {
@@ -103,8 +103,8 @@ export function PaneHeader(props: IDockviewPanelHeaderProps) {
       ) : (
         <span
           className="win-title"
-          title="Double-click to rename"
-          onDoubleClick={startRename}
+          title="Double-click to edit its name and colour"
+          onDoubleClick={(e) => useUi.getState().openEdit({ kind: 'win', id: winId, ...anchorUnder(e.currentTarget, 0) })}
         >
           {win.title}
         </span>
