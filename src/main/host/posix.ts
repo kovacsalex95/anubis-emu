@@ -8,7 +8,7 @@ import { sanitizeEnv } from '../env';
 import { realOrNull } from '../fsutil';
 import { log } from '../log';
 import { LinuxProcSource, PsProcSource, readStat, type ProcessSource } from '../proc';
-import { macAppDirs, parseLsofCwd, parseReadlink, xdgAppDirs, type AppDirs, type ExecOptions, type Host } from './types';
+import { goodPid, macAppDirs, parseLsofCwd, parseLsofCwds, parseReadlink, xdgAppDirs, type AppDirs, type ExecOptions, type Host } from './types';
 
 const PATH_MARK = '__ANUBIS_PATH__';
 
@@ -115,6 +115,23 @@ export class PosixHost implements Host {
     } catch {
       return null;
     }
+  }
+
+  /** Linux: each `/proc` link (instant). macOS: one `lsof` for every pid; when it fails (a pid has gone), one each. */
+  async liveCwds(shells: readonly { winId: string; pty: IPty }[]): Promise<Map<string, string | null>> {
+    const res = new Map<string, string | null>(shells.map((s) => [s.winId, null]));
+    const live = shells.filter((s) => goodPid(s.pty.pid));
+    if (this.kind === 'linux' || live.length <= 1) {
+      for (const s of live) res.set(s.winId, await this.liveCwd(s.winId, s.pty));
+      return res;
+    }
+    try {
+      const out = parseLsofCwds(await this.run('lsof', ['-a', '-p', live.map((s) => s.pty.pid).join(','), '-d', 'cwd', '-Fn'], { timeoutMs: 3000, maxBuffer: 256 * 1024 }));
+      for (const s of live) res.set(s.winId, out.get(s.pty.pid) ?? null);
+    } catch {
+      for (const s of live) res.set(s.winId, await this.liveCwd(s.winId, s.pty));
+    }
+    return res;
   }
 
   async isShellIdle(_winId: string, pty: IPty, shell: string): Promise<boolean> {

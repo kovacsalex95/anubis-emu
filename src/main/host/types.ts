@@ -51,6 +51,12 @@ export interface Host {
    * while a program (claude, say) runs in the foreground: that is where a new shell beside it should start.
    */
   liveCwd(winId: string, pty: IPty): Promise<string | null>;
+  /**
+   * `liveCwd` for several shells in one go, with one process at most (Linux: none; macOS: one `lsof`; WSL: one
+   * `wsl.exe`): the pane headers poll it (decisions.md "New shells open in the live folder"). Null for a shell whose
+   * folder cannot be read.
+   */
+  liveCwds(shells: readonly { winId: string; pty: IPty }[]): Promise<Map<string, string | null>>;
   /** True when the shell sits at its prompt (it is the terminal's foreground process group). */
   isShellIdle(winId: string, pty: IPty, shell: string): Promise<boolean>;
   /** Ends a shell: SIGHUP on Linux and macOS, as a terminal closing a tab; ends `wsl.exe` on Windows. */
@@ -97,3 +103,35 @@ export function parseLsofCwd(out: string): string | null {
   }
   return null;
 }
+
+/** The folders of many pids from `lsof -a -p <a>,<b>,… -d cwd -Fn` (macOS): each `p<pid>` line, then its `n` field. */
+export function parseLsofCwds(out: string): Map<number, string> {
+  const res = new Map<number, string>();
+  let pid: number | null = null;
+  for (const raw of out.split('\n')) {
+    const line = raw.replace(/\r$/, '');
+    if (line.startsWith('p')) pid = /^p(\d+)$/.test(line) ? Number(line.slice(1)) : null;
+    else if (line.startsWith('n/') && pid !== null && !res.has(pid)) res.set(pid, line.slice(1));
+  }
+  return res;
+}
+
+/**
+ * Inside WSL: each pid's folder in one run, one `<pid>\t<folder>` line each. A pid that has gone prints an empty
+ * folder rather than dropping its line, so lines never shift to the wrong shell. The pids are its arguments
+ * (integers, checked by the caller); nothing else goes into it.
+ */
+export const PID_CWDS_SCRIPT = 'for p; do printf "%s\\t%s\\n" "$p" "$(readlink "/proc/$p/cwd" 2>/dev/null)"; done';
+
+/** `PID_CWDS_SCRIPT`'s output: pid → folder, for the lines with an absolute folder that still exists. */
+export function parsePidCwds(out: string): Map<number, string> {
+  const res = new Map<number, string>();
+  for (const raw of out.split('\n')) {
+    const m = /^(\d+)\t(\/.*)$/.exec(raw.replace(/\r$/, ''));
+    if (m && !m[2]!.endsWith(' (deleted)')) res.set(Number(m[1]), m[2]!);
+  }
+  return res;
+}
+
+/** A pid a command line may carry. */
+export const goodPid = (pid: number | undefined): pid is number => pid !== undefined && Number.isInteger(pid) && pid > 0;

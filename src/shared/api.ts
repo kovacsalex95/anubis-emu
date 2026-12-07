@@ -43,8 +43,13 @@ export interface AnubisApi {
      * stored folder. Main also stores it as the window's folder.
      */
     liveCwd(winId: string): Promise<string>;
-    /** `liveCwd`, plus the git branch there (a short hash when detached; null outside git): for automatic names. */
-    folder(winId: string): Promise<{ cwd: string; branch: string | null }>;
+    /**
+     * Each window's live folder (shown in its pane header, whatever it is) and accepted folder (where new shells open;
+     * main stores it as the window's folder), read in one go. Windows main does not know are left out.
+     */
+    liveFolders(winIds: string[]): Promise<Record<string, LiveFolder>>;
+    /** The git branch at the window's stored folder (a short hash when detached; null outside git): for automatic names. */
+    branch(winId: string): Promise<string | null>;
   };
   /** A workspace's items (projects, folders, Jira issues): main checks and stores them; layout saves never change them. */
   workspaces: {
@@ -123,6 +128,9 @@ export type RepoInfo = { path: string; branch: string | null };
 /** The repositories one level under one work folder. */
 export type RepoGroup = { root: string; repos: RepoInfo[] };
 /** `error`: cannot be used; `warning`: can be saved, but something will not work. */
+/** A shell's folder as its pane shows it (`live`) and as main keeps it (`accepted`): `main/liveCwd.ts`. */
+export type LiveFolder = { live: string | null; accepted: string };
+
 /** A folder from the OS dialog: null when cancelled, else its shell path or why the shells cannot open it. */
 export type PickedFolder = { path: string } | { error: string } | null;
 

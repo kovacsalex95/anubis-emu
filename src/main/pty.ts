@@ -45,6 +45,16 @@ export class PtyManager {
     return e ? this.host().liveCwd(winId, e.pty) : null;
   }
 
+  /** `liveCwd` for several windows, in one process at most; null for one with no shell or an unreadable folder. */
+  async liveCwds(winIds: readonly string[]): Promise<Map<string, string | null>> {
+    const shells = winIds.flatMap((winId) => {
+      const e = this.entries.get(winId);
+      return e ? [{ winId, pty: e.pty }] : [];
+    });
+    const res = shells.length ? await this.host().liveCwds(shells) : new Map<string, string | null>();
+    return new Map(winIds.map((id) => [id, res.get(id) ?? null]));
+  }
+
   /** The quoting family of the window's shell; undefined when it has none. */
   family(winId: string): ShellFamily | null | undefined {
     const e = this.entries.get(winId);
