@@ -212,7 +212,7 @@ that name stays.
 
 Names change only on events (a shell opens; a new shell or tab is made from a window; a pane gets focus) and a
 5-second re-check of the visible tab's automatic shells, never on a fast timer, never while that title's rename field
-is open, and never touching colours: names that move while you read them are the risk. The branch comes from
+or its name-and-colour editor (double-click, `ItemEditPopover`) is open, and never touching colours: names that move while you read them are the risk. The branch comes from
 `git -C <dir> branch --show-current` run where the shells run (no shell, 3 s timeout), a short hash for a detached
 HEAD. Two modes only, automatic or the user's: a launch names its Claude window after the session only while the
 title is automatic, and keeps a name the user chose (`titleAfterLaunch`).

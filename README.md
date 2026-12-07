@@ -200,7 +200,9 @@ starts it (the plain `pnpm test:e2e` round builds without one).
   window. Names follow you (when a shell opens, a split or tab is made from it, a pane gets focus, and every few
   seconds for the visible tab) until you rename the tab or window. Each name is either automatic or yours: **Automatic
   name** in the pane's right-click menu and in the Sessions tree's tab and window menus turns updates back on (and
-  renames at once) or off (keeping the name). A name you chose also stays when you launch Claude in that window. Older
+  renames at once) or off (keeping the name). **Double-click** a tab or window row in the Sessions tree, or a pane's
+  title, to edit its name, its colour and Automatic name in one small editor (Enter or a click outside saves,
+  Escape cancels); F2 still renames in place. A name you chose also stays when you launch Claude in that window. Older
   layouts keep their names: only `Tab N`, `shell N` and the first start's `Main` count as automatic.
 - **The toolbar** above the terminals shows the active tab, **Next** (what needs you, then what to continue or start)
   and **Running** (every live Claude session of every workspace as a tree, each tab named with its workspace; Enter or

@@ -37,7 +37,8 @@ a fresh profile, so the first-run steps show.
 18. `cd` into a subfolder of the scratch repo, then split right, use the Shell button and New tab: `pwd` in each new
     shell prints the subfolder (macOS: `lsof`; Windows: `readlink` inside WSL). The pane shows `<repo> · <branch>`;
     after `cd ..` and a click on another pane and back, the name follows. Rename it: it stops; right-click →
-    Automatic name brings it back.
+    Automatic name brings it back. Double-click a tab row, a shell row and a pane's title: one editor with the name
+    (selected), the colours and Automatic name; Enter saves both name and colour, Escape keeps both.
 19. A project's main-button menu → New orchestrator… → `api`: META gets `/start <KEY> api` (built-in list: New
     session as `<KEY> · orch api`); its workers show under it in the Sessions tree, the main button still Focuses the
     first orchestrator. The same menu's New session (no orchestrator)… opens New session as `<KEY> · main`.

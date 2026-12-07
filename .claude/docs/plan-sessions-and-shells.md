@@ -13,7 +13,7 @@ Checks for every part, as always: `pnpm typecheck && pnpm lint && pnpm test && p
 | 1 ✓ | WSL bug | Adding a folder to a workspace does nothing on Windows/WSL (Browse and typing both fail silently). |
 | 2 ✓ | Layout | The workspace bar spans the full window width; activity bar, sidebar and main sit below it. |
 | 3 ✓ | Sessions view | Only the tabs and their shells: the Projects / Folders / Jira lists and the `+ Session` button go. |
-| 4 | Sessions view | Double-click on a tab or a shell opens one small editor: name and colour. |
+| 4 ✓ | Sessions view | Double-click on a tab or a shell opens one small editor: name and colour. |
 | 5 | Shell pane | The folder in the pane header follows `cd`. |
 | 6 | Shell pane | A new shell (left bar, split) first shows a folder picker; the shell starts once a folder is picked. The picker can add a folder. |
 | 7 | Shell pane | With no Claude Code running in a shell: **Claude Code** (starter prompt, optional) and **Claude Session** (today's New session dialog) buttons at its top. |
@@ -131,7 +131,7 @@ README "Using it", checklist 20 (items are added from the workspace menu or the 
 
 ---
 
-## 4. Double-click edits a tab's or a shell's name and colour
+## 4. ✓ Double-click edits a tab's or a shell's name and colour (done)
 
 Today double-click on a row's name starts an inline rename (`InlineEdit` in `SessionsTree.tsx`), and colour is only
 in the context menu (`ColorPopover`).
