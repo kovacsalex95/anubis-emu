@@ -168,14 +168,15 @@ starts it (the plain `pnpm test:e2e` round builds without one).
   workspace keeps running** while another is shown. The Sessions tree, New tab, New session and the shell buttons
   work in the shown workspace; a tab's menu → **Move to workspace…** moves it with its windows. An older profile opens
   with everything in one workspace, "Main". Each workspace tab shows its busy and needs-you counts.
-- **A workspace's items.** The Sessions view shows the shown workspace's projects, folders and Jira issues above the
-  tree, each list with `+` (the picker) and `×`. The picker (also in a workspace's right-click menu, an empty
-  workspace, and the palette's "Workspace: add …") has three parts: every project of the Projects view, with a filter
-  (those already in are ticked); a folder, typed or picked with Browse…, which must exist under a work folder; and a
+- **The Sessions view** shows only the shown workspace's tabs and their shells, under two buttons: **Tab** and
+  **Shell**. New Claude session is in its `⋯` menu, the command palette and its shortcut (Ctrl+Shift+T, ⌘T).
+- **A workspace's items.** They are edited in the picker: a workspace's right-click menu → **Projects, folders,
+  Jira…**, an empty workspace's button, or the palette's "Workspace: add …". It has three parts: every project of the Projects view, with a filter
+  (those already in are ticked); a folder, typed (on Windows also `C:\…`) or picked with Browse… (which fills the field), which must exist
+  under a work folder: one outside them offers **Add as a work folder and continue**; and a
   Jira issue by key (`ABC-123`), by link (`https://<site>/browse/ABC-123`, or one with `selectedIssue=ABC-123`), or by
   **search** (your own issues first, at most 20). The Projects view's row menu and a Jira issue's **Add to
-  workspace…** tick or untick it in any workspace, or make a new one. Removing an item (`×`, the picker, the palette's
-  "Workspace: remove …") never closes a tab or ends a session. What they do:
+  workspace…** tick or untick it in any workspace, or make a new one. Removing an item (the picker, the palette's "Workspace: remove …") never closes a tab or ends a session. What they do:
   - **a project** gets one tab per orchestrator in the workspace (its workers tiled beside it): the tab that holds it
     moves here, unless another workspace lists the project too; else a new tab named after it shows the project's
     main button (Start, Continue or Focus) until a window opens there. The workspace **follows the project**: an

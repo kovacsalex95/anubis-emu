@@ -41,11 +41,13 @@ a fresh profile, so the first-run steps show.
 19. A project's main-button menu → New orchestrator… → `api`: META gets `/start <KEY> api` (built-in list: New
     session as `<KEY> · orch api`); its workers show under it in the Sessions tree, the main button still Focuses the
     first orchestrator. The same menu's New session (no orchestrator)… opens New session as `<KEY> · main`.
-20. A new workspace → Add projects, folders, Jira…: tick a project (its orchestrator's tab opens, or a tab with
+20. The Sessions view shows only the tabs and shells, under Tab and Shell (no items lists, no `+ Session`; New
+    Claude session is in its `⋯` menu). A new workspace → Add projects, folders, Jira… (later: right-click its tab →
+    Projects, folders, Jira…): tick a project (its orchestrator's tab opens, or a tab with
     Start), add a folder with Browse… (it fills the field; Add stores it; a folder outside the work folders is refused, the
     error shows under the input and offers Add as a work folder and continue), find a Jira issue by key, by
     link and by a search with quotes in it. New tab there opens in the folder (`pwd`); New session lists it first. The
-    Jira view shows the issue under "Workspace". Restart: the items are kept. `×` on each: every tab stays.
+    Jira view shows the issue under "Workspace". Restart: the items are kept. Remove each in the picker: every tab stays.
 21. Two workspaces list the same project; its menu → New orchestrator… → `web`: once its source lists `web` (or a
     window named `<KEY> · orch web` opens), both workspaces have a `<KEY> · orch web` tab; its window opens in the
     shown workspace's tab. Restart: no tab doubled. Remove the project from one workspace, start `db`: only the other

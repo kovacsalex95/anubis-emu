@@ -12,7 +12,7 @@ Checks for every part, as always: `pnpm typecheck && pnpm lint && pnpm test && p
 |---|---|---|
 | 1 ✓ | WSL bug | Adding a folder to a workspace does nothing on Windows/WSL (Browse and typing both fail silently). |
 | 2 ✓ | Layout | The workspace bar spans the full window width; activity bar, sidebar and main sit below it. |
-| 3 | Sessions view | Only the tabs and their shells: the Projects / Folders / Jira lists and the `+ Session` button go. |
+| 3 ✓ | Sessions view | Only the tabs and their shells: the Projects / Folders / Jira lists and the `+ Session` button go. |
 | 4 | Sessions view | Double-click on a tab or a shell opens one small editor: name and colour. |
 | 5 | Shell pane | The folder in the pane header follows `cd`. |
 | 6 | Shell pane | A new shell (left bar, split) first shows a folder picker; the shell starts once a folder is picked. The picker can add a folder. |
@@ -103,7 +103,7 @@ bottom edge. Run `workspaces.spec.ts` unchanged.
 
 ---
 
-## 3. The Sessions view shows only tabs and shells
+## 3. ✓ The Sessions view shows only tabs and shells (done)
 
 ### Change (`views/SessionsView.tsx`)
 - Remove `<WorkspaceItemsPanel />`. The Projects / Folders / Jira lists are no longer shown in the sidebar.
