@@ -6,7 +6,7 @@ import { COLOR_HEX } from '../../colors';
 import { useShallow } from 'zustand/react/shallow';
 import { activeWorkspaceTabs, useAnubis } from '../../store';
 import { useUi, anchorUnder } from '../../ui';
-import { closeTabAsked, closeWindowAsked, newShellWindow } from '../../actions';
+import { closeTabAsked, closeWindowAsked, newShellPane } from '../../actions';
 import { canResume, resumeAllInTab, resumeWindow } from '../../resume';
 import { revealWindow } from '../../components/TabView';
 import { Badge, IconButton, KeyTag, Menu, Row, StatusDot, statusText, useNow, type MenuItem } from '../../components/ui';
@@ -389,7 +389,7 @@ function TabRow({
         useUi.getState().openDialog('new-session');
       },
     },
-    { label: 'New shell here', icon: SquareTerminal, onSelect: () => newShellWindow(tab.id, 'right') },
+    { label: 'New shell here', icon: SquareTerminal, onSelect: () => void newShellPane(tab.id, 'right') },
     {
       label: 'Move to workspace…',
       icon: FolderInput,

@@ -158,6 +158,17 @@ button.sb-item:disabled { opacity: 1; }
   background: var(--bg-1); border-top: 1px solid var(--line); padding: 6px 12px; color: var(--fg-2); font-size: var(--fs-2);
 }
 .exited-bar span { flex: 1; }
+/* A new shell's folder picker (FolderPickerPanel.tsx), where its terminal will be. */
+.folder-picker { height: 100%; overflow: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; background: var(--bg-2); outline: none; }
+.folder-picker h3 { margin: 0; font-size: var(--fs-ui); font-weight: 600; color: var(--fg-2); }
+.fp-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-width: 640px; }
+.fp-option { display: flex; align-items: center; gap: 8px; height: var(--row-h); padding: 0 8px; border-radius: var(--r-ctl); color: var(--fg-2); cursor: pointer; }
+.fp-option.on { background: var(--bg-active); color: var(--fg); }
+.fp-option .fp-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono, monospace); font-size: var(--fs-2); }
+.fp-option small { color: var(--fg-3); }
+.folder-picker .fp-add, .folder-picker .dir-error { max-width: 640px; }
+.fp-add-open { align-self: flex-start; }
+.pane-head.pending .win-title { color: var(--fg-3); font-style: italic; }
 .watermark { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: var(--fg-3); gap: 8px; }
 
 /* ================= primitives (components/ui) ================= */

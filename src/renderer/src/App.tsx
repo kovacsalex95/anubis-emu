@@ -15,7 +15,7 @@ import { ProjectDialog } from './components/projects/ProjectDialog';
 import { ProviderImportDialog } from './components/projects/ProviderImportDialog';
 import { Toolbar } from './components/toolbar/Toolbar';
 import { WorkspaceBar } from './components/shell/WorkspaceBar';
-import { newShellWindow } from './actions';
+import { newShellPane } from './actions';
 import { startProjectsSync } from './projects';
 import { startProviders } from './providers';
 import { startPanePoll } from './panePoll';
@@ -34,7 +34,7 @@ function EmptyWorkspace() {
     <div className="ws-empty" data-testid="ws-empty">
       <p>No tabs in this workspace.</p>
       <div className="ws-empty-actions">
-        <button className="btn" data-testid="ws-empty-shell" onClick={() => void newShellWindow()}>
+        <button className="btn" data-testid="ws-empty-shell" onClick={() => void newShellPane()}>
           New shell
         </button>
         <button className="btn" data-testid="ws-empty-session" onClick={() => useUi.getState().openDialog('new-session')}>

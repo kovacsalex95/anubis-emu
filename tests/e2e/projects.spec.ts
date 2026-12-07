@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { launch, tempDir } from './helpers';
+import { launch, tempDir, pickHere } from './helpers';
 
 /**
  * Built-in projects with no provider (add, Start's prefilled dialog), the toolbar's Running sessions
@@ -73,6 +73,7 @@ exec sleep 600
     // Another tab, then Running sessions → the session: its tab comes back and its window is active.
     await page.getByTestId('view-sessions').click();
     await page.getByTestId('new-tab').click();
+    await pickHere(page);
     await expect(page.getByTestId('tb-title')).not.toHaveText('NOJIRA-demo-thing');
     await page.getByTestId('tb-running').click();
     const pop = page.getByTestId('tb-running-pop');

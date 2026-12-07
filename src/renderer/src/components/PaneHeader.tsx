@@ -7,7 +7,7 @@ import { TitleSchema } from '../../../shared/state';
 import { COLOR_HEX } from '../colors';
 import { useAnubis } from '../store';
 import { anchorUnder, useUi } from '../ui';
-import { closeWindowAsked, newShellWindow } from '../actions';
+import { cancelPane, closeWindowAsked, newShellPane } from '../actions';
 import { canResume, resumeWindow } from '../resume';
 import { refreshNow, useRenaming } from '../autoNames';
 import { useShownFolder } from '../liveFolders';
@@ -43,7 +43,8 @@ export function PaneHeader(props: IDockviewPanelHeaderProps) {
   useRenaming('win', winId, editing);
   // The folder the shell is in now (it follows `cd`), not only where new shells open.
   const shown = useShownFolder(winId, win?.cwd ?? '');
-  if (!win) return null;
+  const pending = useUi((s) => !!s.pendingPanes[winId]);
+  if (!win) return pending ? <PendingHeader paneId={winId} /> : null;
 
   const commit = () => {
     const t = draft.trim();
@@ -63,8 +64,8 @@ export function PaneHeader(props: IDockviewPanelHeaderProps) {
       { label: 'Rename', icon: Pencil, onSelect: startRename },
       { label: 'Automatic name', checked: !!win.titleAuto, testId: 'ctx-auto-name', onSelect: () => toggleAutoName('win', winId, !win.titleAuto) },
       { label: 'Colour…', icon: Palette, onSelect: () => useUi.getState().openColor({ kind: 'win', id: winId, x: e.clientX, y: e.clientY }) },
-      { label: 'Split right', icon: Columns2, hint: keyLabel('splitRight'), onSelect: () => void newShellWindow(undefined, 'right', winId) },
-      { label: 'Split down', icon: Rows2, hint: keyLabel('splitDown'), onSelect: () => void newShellWindow(undefined, 'below', winId) },
+      { label: 'Split right', icon: Columns2, hint: keyLabel('splitRight'), onSelect: () => void newShellPane(undefined, 'right', winId) },
+      { label: 'Split down', icon: Rows2, hint: keyLabel('splitDown'), onSelect: () => void newShellPane(undefined, 'below', winId) },
       ...(resumable ? [{ label: 'Resume', icon: RotateCcw, onSelect: () => void resumeWindow(winId) } as MenuItem] : []),
       'separator',
       ...others.map((t): MenuItem => ({ label: `Move to “${t.title}”`, icon: FolderInput, onSelect: () => moveToTab(winId, t.id) })),
@@ -116,8 +117,8 @@ export function PaneHeader(props: IDockviewPanelHeaderProps) {
         {shortPath(shown, home)}
       </span>
       <span className="pane-acts" onPointerDown={stop} onMouseDown={stop}>
-        <IconButton icon={Columns2} size="sm" label={labelWithKey('Split right', 'splitRight')} testId="split-right" onClick={() => newShellWindow(undefined, 'right', winId)} />
-        <IconButton icon={Rows2} size="sm" label={labelWithKey('Split down', 'splitDown')} testId="split-down" onClick={() => newShellWindow(undefined, 'below', winId)} />
+        <IconButton icon={Columns2} size="sm" label={labelWithKey('Split right', 'splitRight')} testId="split-right" onClick={() => newShellPane(undefined, 'right', winId)} />
+        <IconButton icon={Rows2} size="sm" label={labelWithKey('Split down', 'splitDown')} testId="split-down" onClick={() => newShellPane(undefined, 'below', winId)} />
         {resumable && (
           <IconButton
             icon={RotateCcw}
@@ -138,6 +139,18 @@ export function PaneHeader(props: IDockviewPanelHeaderProps) {
           }}
         />
         <IconButton icon={X} size="sm" label="Close window" testId="close-win" onClick={() => closeWindowAsked(winId)} />
+      </span>
+    </div>
+  );
+}
+
+/** A new shell's pane while it picks its folder: a "New shell" title and ×, which closes it with nothing started. */
+function PendingHeader({ paneId }: { paneId: string }) {
+  return (
+    <div className="pane-head pending" data-testid="pending-tab" data-pane-id={paneId}>
+      <span className="win-title">New shell</span>
+      <span className="pane-acts" onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}>
+        <IconButton icon={X} size="sm" label="Close: no shell is started" testId="pending-close" onClick={() => cancelPane(paneId)} />
       </span>
     </div>
   );

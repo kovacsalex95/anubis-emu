@@ -1,3 +1,4 @@
+import type { DirCheck } from '../../shared/workspaceItems';
 import { useAnubis } from './store';
 import { useUi } from './ui';
 
@@ -11,6 +12,15 @@ export function reason(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err);
   // Electron prefixes a rejected `invoke` with "Error invoking remote method '<channel>': ".
   return msg.replace(/^Error invoking remote method '[^']*': (Error: )?/, '');
+}
+
+/** Main's folder check (a typed Windows path is mapped there); a rejected call is an answer too, never lost. */
+export async function checkFolder(raw: string): Promise<DirCheck> {
+  try {
+    return await window.anubis.workspaces.checkDir(raw);
+  } catch (err) {
+    return { ok: false, error: `Could not check this folder: ${reason(err)}` };
+  }
 }
 
 /**

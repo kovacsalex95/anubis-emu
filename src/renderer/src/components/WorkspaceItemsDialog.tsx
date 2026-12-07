@@ -2,9 +2,9 @@ import { useMemo, useState } from 'react';
 import type { JiraIssueRow } from '../../../shared/jira';
 import { paletteFilter } from '../../../shared/palette';
 import { shortenHome } from '../../../shared/paths';
-import { parseJiraRef, type DirCheck } from '../../../shared/workspaceItems';
+import { parseJiraRef } from '../../../shared/workspaceItems';
 import { useAnubis } from '../store';
-import { pickFolder, reason } from '../folders';
+import { checkFolder, pickFolder, reason } from '../folders';
 import { DirError, type DirProblem } from './DirError';
 import { useUi } from '../ui';
 import { addItem, removeItem } from '../workspaceItems';
@@ -97,14 +97,7 @@ function DirsSection({ workspaceId, chosen, autoFocus }: SectionProps) {
   const [path, setPath] = useState('');
   const [problem, setProblem] = useState<DirProblem | null>(null);
   const [busy, setBusy] = useState(false);
-  /** Main's check (a typed Windows path is mapped there); a rejected call is shown, never lost. */
-  const check = async (raw: string): Promise<DirCheck | { ok: false; error: string }> => {
-    try {
-      return await window.anubis.workspaces.checkDir(raw);
-    } catch (err) {
-      return { ok: false, error: `Could not check this folder: ${reason(err)}` };
-    }
-  };
+  const check = checkFolder;
   /** Checks and adds; null when added, else why not (also shown). */
   const add = async (raw: string): Promise<string | null> => {
     setBusy(true);

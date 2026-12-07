@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { launch, tempDir, typeLine, waitForFile, sessionsMenu } from './helpers';
+import { launch, tempDir, typeLine, waitForFile, sessionsMenu, pickHere } from './helpers';
 
 /** Types `pwd` into the window's shell and returns what it printed. */
 async function pwdOf(page: Page, winId: string, out: string): Promise<string> {
@@ -35,6 +35,7 @@ test('split, the Shell button and New tab open where the shell is now, not where
   await typeLine(page, `cd '${sub}'`);
   await page.waitForTimeout(300);
   await page.keyboard.press('Control+Shift+E');
+  await pickHere(page);
   await expect(page.getByTestId('win-tab')).toHaveCount(2);
   await page.waitForTimeout(1200);
   let st = await page.evaluate(() => window.anubis.state.get());
@@ -111,6 +112,7 @@ test('the pane header follows cd, even for a renamed shell; cd / is shown, but n
     await expect(head.getByTestId('pane-cwd')).toHaveText('/', { timeout: 6000 });
     expect((await page.evaluate(() => window.anubis.state.get())).windows[0]!.cwd).toBe(sub);
     await page.keyboard.press('Control+Shift+E');
+    await pickHere(page);
     await expect(page.getByTestId('win-tab')).toHaveCount(2);
     const st = await page.evaluate(() => window.anubis.state.get());
     const split = st.windows.find((w) => w.id !== 'w-a')!;

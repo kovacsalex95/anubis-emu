@@ -3,6 +3,20 @@ import type { MenuItem } from './components/ui/Menu';
 import type { ProjectInput } from '../../shared/projects';
 
 export type ColorTarget = { kind: 'win' | 'tab' | 'workspace'; id: string; x: number; y: number };
+/**
+ * A new shell's pane while its folder picker shows (decisions.md "New shells start with a folder picker"). It is not
+ * a window: main never sees it, and nothing runs until a folder is picked. Its id becomes the window's id.
+ */
+export type PendingPane = {
+  tabId: string;
+  /** The window it was made from: its live folder is the preselected choice. */
+  sourceWinId?: string;
+  /** "Split as worker": the new window's parent in the tree. */
+  parentWinId?: string;
+  /** New tab made this tab for it: cancelling closes the tab while it is still empty. */
+  madeTab?: boolean;
+};
+
 /** Where a popover opened from an element goes: under it, `inset` px in from its left edge. */
 export function anchorUnder(el: Element | null | undefined, inset = 20): { x: number; y: number } {
   const r = el?.getBoundingClientRect();
@@ -48,6 +62,9 @@ type Ui = {
   openColor(t: ColorTarget | null): void;
   editTarget: EditTarget | null;
   openEdit(t: EditTarget | null): void;
+  /** New shells' panes waiting for a folder (pane id → pane). */
+  pendingPanes: Record<string, PendingPane>;
+  setPendingPane(id: string, pane: PendingPane | null): void;
   ask(req: ConfirmRequest | null): void;
   /**
    * Ready jobs (filled by views/sessions/jobs.ts): the status bar's "jobs ready" count and the Projects badge. `firstWinId` is the
@@ -81,6 +98,14 @@ export const useUi = create<Ui>((set) => ({
   openColor: (colorTarget) => set({ colorTarget }),
   editTarget: null,
   openEdit: (editTarget) => set({ editTarget }),
+  pendingPanes: {},
+  setPendingPane: (id, pane) =>
+    set((s) => {
+      const pendingPanes = { ...s.pendingPanes };
+      if (pane) pendingPanes[id] = pane;
+      else delete pendingPanes[id];
+      return { pendingPanes };
+    }),
   ask: (confirm) => set({ confirm }),
   jobsReady: { count: 0, firstWinId: null },
   setJobsReady: (count, firstWinId = null) => set({ jobsReady: { count: Math.max(0, count | 0), firstWinId } }),

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { launch, tempDir, typeLine, waitForFile } from './helpers';
+import { launch, tempDir, typeLine, waitForFile, pickHere } from './helpers';
 import type { ElectronApplication } from '@playwright/test';
 
 /**
@@ -148,6 +148,7 @@ test('workspace items: a project, a folder and a Jira issue found by search; kep
 
     // A new tab with nothing focused opens in the workspace's first folder.
     await page.getByTestId('new-tab').click();
+    await pickHere(page);
     await expect(page.getByTestId('tab')).toHaveCount(2);
     await page.waitForTimeout(1200);
     await visibleTab(page).locator('.xterm').click();

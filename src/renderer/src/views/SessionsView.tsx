@@ -1,6 +1,6 @@
 import { Plus, RefreshCw, SquarePlus, SquareTerminal } from 'lucide-react';
 import { useUi } from '../ui';
-import { newShellWindow, newTabWithShell } from '../actions';
+import { newShellPane, newTabWithPicker } from '../actions';
 import { Menu, SectionHeader } from '../components/ui';
 import { SessionsTree } from './sessions/SessionsTree';
 import { startReadyJobs } from './sessions/jobs';
@@ -29,10 +29,10 @@ export function SessionsView() {
       </SectionHeader>
       {/* Two equal buttons for what is made most often; the ⋯ menu keeps the rest. */}
       <div className="sv-actions" data-testid="sessions-actions">
-        <button type="button" className="btn sv-btn" title="New tab" data-testid="new-tab" onClick={() => void newTabWithShell()}>
+        <button type="button" className="btn sv-btn" title="New tab" data-testid="new-tab" onClick={() => void newTabWithPicker()}>
           <SquarePlus size={14} aria-hidden /> Tab
         </button>
-        <button type="button" className="btn sv-btn" title={labelWithKey('New shell, split right', 'splitRight')} data-testid="new-shell" onClick={() => newShellWindow(undefined, 'right')}>
+        <button type="button" className="btn sv-btn" title={labelWithKey('New shell, split right', 'splitRight')} data-testid="new-shell" onClick={() => void newShellPane(undefined, 'right')}>
           <SquareTerminal size={14} aria-hidden /> Shell
         </button>
       </div>

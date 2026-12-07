@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { DockviewReact, themeAbyss, type DockviewApi, type DockviewReadyEvent, type IWatermarkPanelProps } from 'dockview-react';
+import { useEffect, useMemo, useRef } from 'react';
+import { DockviewReact, themeAbyss, type DockviewApi, type DockviewReadyEvent, type IDockviewPanelProps, type IWatermarkPanelProps } from 'dockview-react';
 import { useShallow } from 'zustand/react/shallow';
 import { useAnubis } from '../store';
 import { useUi } from '../ui';
@@ -7,11 +7,25 @@ import { TerminalPanel } from './TerminalPanel';
 import { PaneHeader } from './PaneHeader';
 import { ProjectTabCard } from './ProjectTabCard';
 import { focus, setVisible } from '../terminals';
-import { newShellWindow } from '../actions';
+import { newShellPane } from '../actions';
+import { FolderPickerPanel } from './FolderPickerPanel';
 import { dockApis as apis, takePendingPlacement } from '../dock';
 import { placement } from '../../../shared/placement';
 
-const components = { terminal: TerminalPanel };
+/**
+ * Every pane is one component, which shows a new shell's folder picker until a window with the pane's id exists, then
+ * its terminal (decisions.md "New shells start with a folder picker"). dockview cannot change a panel's component,
+ * and it does not need to: the panel stays where it is and only its content changes.
+ */
+function PaneBody(props: IDockviewPanelProps) {
+  const id = props.api.id;
+  const isWin = useAnubis((s) => s.windows.some((w) => w.id === id));
+  const pending = useUi((s) => !!s.pendingPanes[id]);
+  if (isWin) return <TerminalPanel {...props} />;
+  return pending ? <FolderPickerPanel {...props} /> : null;
+}
+
+const components = { terminal: PaneBody };
 
 export function revealWindow(winId: string): void {
   const st = useAnubis.getState();
@@ -35,7 +49,7 @@ function Watermark(_props: IWatermarkPanelProps) {
   return (
     <div className="watermark">
       <p>No windows in this tab.</p>
-      <button className="btn" onClick={() => tabId && newShellWindow(tabId)}>
+      <button className="btn" data-testid="tab-empty-shell" onClick={() => tabId && newShellPane(tabId)}>
         New shell
       </button>
     </div>
@@ -46,6 +60,17 @@ function Watermark(_props: IWatermarkPanelProps) {
 export function TabView({ tabId, visible }: { tabId: string; visible: boolean }) {
   const apiRef = useRef<DockviewApi | null>(null);
   const winIds = useAnubis(useShallow((s) => s.windows.filter((w) => w.tabId === tabId).map((w) => w.id)));
+  const pendingIds = useUi(useShallow((s) => Object.keys(s.pendingPanes).filter((id) => s.pendingPanes[id]!.tabId === tabId)));
+  // A pane per window, and one per new shell still picking its folder.
+  const paneIds = useMemo(() => [...winIds, ...pendingIds.filter((id) => !winIds.includes(id))], [winIds, pendingIds]);
+  /**
+   * The layout is not saved while a picker shows: main would keep a pane with no window, and a restart would show it
+   * empty. It is saved once every picker of the tab is resolved (a pick changes no layout, so nothing else would).
+   */
+  const hasPending = () => Object.values(useUi.getState().pendingPanes).some((p) => p.tabId === tabId);
+  const saveLayout = (api: DockviewApi) => {
+    if (!hasPending()) useAnubis.getState().setLayout(tabId, api.toJSON());
+  };
 
   const sync = (api: DockviewApi, ids: string[]) => {
     const want = new Set(ids);
@@ -79,15 +104,19 @@ export function TabView({ tabId, visible }: { tabId: string; visible: boolean })
         api.clear();
       }
     }
-    sync(api, ids);
-    api.onDidLayoutChange(() => {
-      useAnubis.getState().setLayout(tabId, api.toJSON());
-    });
+    const pend = Object.keys(useUi.getState().pendingPanes).filter((id) => useUi.getState().pendingPanes[id]!.tabId === tabId);
+    sync(api, [...ids, ...pend.filter((id) => !ids.includes(id))]);
+    api.onDidLayoutChange(() => saveLayout(api));
   };
 
   useEffect(() => {
-    if (apiRef.current) sync(apiRef.current, winIds);
-  }, [winIds]);
+    if (apiRef.current) sync(apiRef.current, paneIds);
+  }, [paneIds]);
+  const hadPending = useRef(false);
+  useEffect(() => {
+    if (hadPending.current && pendingIds.length === 0 && apiRef.current) saveLayout(apiRef.current);
+    hadPending.current = pendingIds.length > 0;
+  }, [pendingIds]);
   useEffect(() => () => void apis.delete(tabId), [tabId]);
   // WebGL only for the shown tab's terminals (terminals.ts setVisible).
   useEffect(() => {

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { launch, sessionsMenu, tempDir, typeLine, waitForFile } from './helpers';
+import { launch, sessionsMenu, tempDir, typeLine, waitForFile, pickHere } from './helpers';
 
 const visibleTab = (page: Page) => page.locator('[data-testid="tab-view"]:not(.hidden)');
 const wsTab = (page: Page, title: string) => page.getByTestId('ws-tab').filter({ hasText: title });
@@ -83,6 +83,7 @@ test('workspaces: switch, keep shells running, keep the selected tab, move a tab
   await expect(page.getByTestId('ws-empty')).toBeVisible();
   await expect(page.getByTestId('tab')).toHaveCount(0);
   await page.getByTestId('ws-empty-shell').click();
+  await pickHere(page);
   await expect(page.getByTestId('tab')).toHaveCount(1);
   // Main accepted the window (it knows the new workspace already): every workspace's panes stay mounted.
   await expect(page.getByTestId('win-tab')).toHaveCount(3);
