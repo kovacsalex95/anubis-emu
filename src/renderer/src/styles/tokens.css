@@ -64,6 +64,7 @@
   /* shell sizes */
   --activity-w: 48px;
   --statusbar-h: 24px;
+  --wsbar-h: 32px;
   --pane-head-h: 30px;
 
   font-family: var(--font-ui);

@@ -11,7 +11,8 @@ import type { ProvidersApi } from './providersApi';
 import type { Platform } from './shortcuts';
 import type { CloudIdResult, JiraIssueResult, JiraSearchResult, JiraSettingsPatch, JiraSprint, JiraStatus, JiraTestResult, SetTokenResult } from './jira';
 
-export type LaunchResult = { ok: true; sessionId: string } | { ok: false; error: string };
+/** `outside`: refused only because no work folder holds the folder, which could become one. */
+export type LaunchResult = { ok: true; sessionId: string } | { ok: false; error: string; outside?: string };
 export type { SettingsPatch };
 
 /** The one object the preload exposes as `window.anubis`. No "run command" function. */
@@ -43,8 +44,13 @@ export interface AnubisApi {
      * stored folder. Main also stores it as the window's folder.
      */
     liveCwd(winId: string): Promise<string>;
-    /** `liveCwd`, plus the git branch there (a short hash when detached; null outside git): for automatic names. */
-    folder(winId: string): Promise<{ cwd: string; branch: string | null }>;
+    /**
+     * Each window's live folder (shown in its pane header, whatever it is) and accepted folder (where new shells open;
+     * main stores it as the window's folder), read in one go. Windows main does not know are left out.
+     */
+    liveFolders(winIds: string[]): Promise<Record<string, LiveFolder>>;
+    /** The git branch at the window's stored folder (a short hash when detached; null outside git): for automatic names. */
+    branch(winId: string): Promise<string | null>;
   };
   /** A workspace's items (projects, folders, Jira issues): main checks and stores them; layout saves never change them. */
   workspaces: {
@@ -65,8 +71,8 @@ export interface AnubisApi {
   };
   dialog: {
     pickPromptFile(): Promise<string | null>;
-    /** A folder, as a shell path; null when cancelled or the shells cannot see it. */
-    pickFolder(start?: string): Promise<string | null>;
+    /** A folder, as a shell path; null when cancelled; an error when the shells cannot see it. */
+    pickFolder(start?: string): Promise<PickedFolder>;
   };
   /** META (metaBridge): read-only. A card is launched by its file path; main re-reads the file. */
   meta: {
@@ -123,6 +129,12 @@ export type RepoInfo = { path: string; branch: string | null };
 /** The repositories one level under one work folder. */
 export type RepoGroup = { root: string; repos: RepoInfo[] };
 /** `error`: cannot be used; `warning`: can be saved, but something will not work. */
+/** A shell's folder as its pane shows it (`live`) and as main keeps it (`accepted`): `main/liveCwd.ts`. */
+export type LiveFolder = { live: string | null; accepted: string };
+
+/** A folder from the OS dialog: null when cancelled, else its shell path or why the shells cannot open it. */
+export type PickedFolder = { path: string } | { error: string } | null;
+
 export type FolderProblem = { error?: string; warning?: string };
 export type FolderProblems = { workspaceRoots?: FolderProblem; metaRoot?: FolderProblem };
 

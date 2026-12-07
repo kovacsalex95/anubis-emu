@@ -109,6 +109,13 @@ starts it (the plain `pnpm test:e2e` round builds without one).
 - **A launch types a visible line, then presses Enter.** "New session", a launch card and Resume type the `claude …`
   line into the window's shell, where you see it, and press Enter 300 ms later. Turn off Settings → "Press Enter for
   me" to read each line and press Enter yourself.
+- **Claude in a shell you already have.** A shell with no Claude Code running shows **Claude Code** and **Claude
+  Session** at the top of its pane. Claude Code starts `claude` in that shell, where it is now, with an optional
+  starter prompt (written to a file under the app's state folder and passed by path; kept 7 days) and the permission
+  mode; the session is named after the branch's key or the folder. Claude Session opens New session with that folder
+  and **This shell** as the target. Both hide while Claude runs there and come back when it ends; while a program
+  holds the shell (vim, a build) they are disabled. A folder outside the work folders offers **Add as a work folder
+  and continue**.
 - **The line is cleared first.** Before typing, the app sends Ctrl+E, Ctrl+U, so anything half-typed at that prompt
   cannot merge into the command. It only types into a shell sitting at its prompt (a background job is fine).
 - **The default permission mode is `auto`**, not Claude Code's `default`. New session offers default / acceptEdits /
@@ -168,14 +175,15 @@ starts it (the plain `pnpm test:e2e` round builds without one).
   workspace keeps running** while another is shown. The Sessions tree, New tab, New session and the shell buttons
   work in the shown workspace; a tab's menu → **Move to workspace…** moves it with its windows. An older profile opens
   with everything in one workspace, "Main". Each workspace tab shows its busy and needs-you counts.
-- **A workspace's items.** The Sessions view shows the shown workspace's projects, folders and Jira issues above the
-  tree, each list with `+` (the picker) and `×`. The picker (also in a workspace's right-click menu, an empty
-  workspace, and the palette's "Workspace: add …") has three parts: every project of the Projects view, with a filter
-  (those already in are ticked); a folder, typed or picked with Browse…, which must exist under a work folder; and a
+- **The Sessions view** shows only the shown workspace's tabs and their shells, under two buttons: **Tab** and
+  **Shell**. New Claude session is in its `⋯` menu, the command palette and its shortcut (Ctrl+Shift+T, ⌘T).
+- **A workspace's items.** They are edited in the picker: a workspace's right-click menu → **Projects, folders,
+  Jira…**, an empty workspace's button, or the palette's "Workspace: add …". It has three parts: every project of the Projects view, with a filter
+  (those already in are ticked); a folder, typed (on Windows also `C:\…`) or picked with Browse… (which fills the field), which must exist
+  under a work folder: one outside them offers **Add as a work folder and continue**; and a
   Jira issue by key (`ABC-123`), by link (`https://<site>/browse/ABC-123`, or one with `selectedIssue=ABC-123`), or by
   **search** (your own issues first, at most 20). The Projects view's row menu and a Jira issue's **Add to
-  workspace…** tick or untick it in any workspace, or make a new one. Removing an item (`×`, the picker, the palette's
-  "Workspace: remove …") never closes a tab or ends a session. What they do:
+  workspace…** tick or untick it in any workspace, or make a new one. Removing an item (the picker, the palette's "Workspace: remove …") never closes a tab or ends a session. What they do:
   - **a project** gets one tab per orchestrator in the workspace (its workers tiled beside it): the tab that holds it
     moves here, unless another workspace lists the project too; else a new tab named after it shows the project's
     main button (Start, Continue or Focus) until a window opens there. The workspace **follows the project**: an
@@ -183,23 +191,32 @@ starts it (the plain `pnpm test:e2e` round builds without one).
     `<KEY> · orch <label>`) gets its own tab in every workspace that lists the project, and its window opens in that
     tab (in the shown workspace when it lists the project, else in the first that does). Removing the project stops
     this; no tab is ever made twice, closed, or moved for it;
-  - **folders** are the workspace's default folders: New session lists them first (and picks the first), and New tab
-    or a new shell with no window focused opens in the first one;
+  - **folders** are the workspace's default folders: New session lists them first (and picks the first), and a new
+    shell's folder picker lists them (preselected when no window is focused);
   - **Jira issues** are listed in the Jira view's "Workspace" section even when they are not in your sprint; **Start
     session** on an issue opens New session as `<KEY> · main` in the workspace's first folder.
   While a workspace's name is automatic, it follows its items: the first project's title, else the first Jira key,
   else the first folder's name, else `Workspace N`.
-- **New shells open where you are.** Split right or down, the Shell button and New tab start the new shell in the
-  folder the source shell is in now (after any `cd`), not the one it started in. New tab takes the window that has
-  focus (else the active tab's active window, else home) and opens with a shell. The folder must exist and be under a
-  work folder or your home, else the window's own folder is used; it is also saved, so a restart reopens the shell
-  there. Linux and WSL read it from `/proc`; macOS runs `lsof` at those moments only.
+- **A new shell asks where.** Tab, Shell, Split right or down (pane header, right-click, shortcut), "New shell here"
+  and an empty tab's or workspace's New shell open a **folder picker** where the shell will be; nothing runs until
+  you pick. It lists the folder the source shell is in now (after any `cd`; preselected, so **Enter** keeps opening
+  where you are), the workspace's folders (`×` takes one out of the workspace), and home; ↑/↓ move, a click or Enter
+  opens the shell there, in the same place. **Add folder…** checks a folder (typed or Browse…), adds it to the
+  workspace and opens the shell there. Escape or the pane's `×` closes it, and a New tab whose picker is closed goes
+  too. Launches (New session, launch files, Resume) know their folder and never ask.
+- **New shells open where you are.** The preselected folder is the source shell's (the focused window, else the
+  active tab's active window). It must exist and be under a work folder or your home, else the window's own folder
+  is used; it is also saved, so a restart reopens the shell there. The pane's header shows the folder the shell is in
+  now, read every 2 s for the shown tab (one batched `readlink` from `/proc` on Linux and inside WSL, one `lsof` on
+  macOS), even outside the work folders (`cd /`); only an accepted folder is where new shells open.
 - **Automatic names.** A shell is named after its folder and git branch (`example-app · main`), a Claude window after
   its session, and a tab after the project key its windows share, else the folder its shells share, else its first
   window. Names follow you (when a shell opens, a split or tab is made from it, a pane gets focus, and every few
   seconds for the visible tab) until you rename the tab or window. Each name is either automatic or yours: **Automatic
   name** in the pane's right-click menu and in the Sessions tree's tab and window menus turns updates back on (and
-  renames at once) or off (keeping the name). A name you chose also stays when you launch Claude in that window. Older
+  renames at once) or off (keeping the name). **Double-click** a tab or window row in the Sessions tree, or a pane's
+  title, to edit its name, its colour and Automatic name in one small editor (Enter or a click outside saves,
+  Escape cancels); F2 still renames in place. A name you chose also stays when you launch Claude in that window. Older
   layouts keep their names: only `Tab N`, `shell N` and the first start's `Main` count as automatic.
 - **The toolbar** above the terminals shows the active tab, **Next** (what needs you, then what to continue or start)
   and **Running** (every live Claude session of every workspace as a tree, each tab named with its workspace; Enter or

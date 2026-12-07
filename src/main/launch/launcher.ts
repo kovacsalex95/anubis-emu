@@ -10,7 +10,33 @@ import { CLEAR_LINE } from './quote';
 import { validateSpec } from './validate';
 import { titleAfterLaunch } from '../../shared/autoName';
 
-export type LaunchResult = { ok: true; sessionId: string } | { ok: false; error: string };
+export type LaunchResult = { ok: true; sessionId: string } | { ok: false; error: string; outside?: string };
+
+/** Starter prompts are kept this long, then removed when the app starts. */
+export const PROMPT_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** The file a starter prompt is written to: `<dir>/<winId>-<time>.md`. */
+export function promptFile(dir: string, winId: string, now: number): string {
+  return `${dir}/${winId}-${now}.md`;
+}
+
+/** Removes the starter prompts older than `PROMPT_KEEP_MS` (only `*.md` files this app named). Never throws. */
+export function cleanPrompts(dir: string, now = Date.now()): number {
+  let removed = 0;
+  try {
+    for (const name of hfs.list(dir)) {
+      if (!/^[A-Za-z0-9_-]+-\d+\.md$/.test(name)) continue;
+      const st = hfs.lstat(`${dir}/${name}`);
+      if (st?.isFile() && now - st.mtimeMs > PROMPT_KEEP_MS) {
+        hfs.rm(`${dir}/${name}`);
+        removed++;
+      }
+    }
+  } catch {
+    // no folder yet
+  }
+  return removed;
+}
 
 const ENTER_DELAY_MS = 300;
 
@@ -23,6 +49,8 @@ type Deps = {
   onTyped?: (winId: string, sessionId: string) => void;
   /** True when the window's shell is at its prompt (tests replace it). */
   isShellIdle?: (winId: string) => Promise<boolean>;
+  /** Where starter prompts given as text are written (a shell path: `<app state dir>/prompts`). */
+  promptsDir?: () => string;
 };
 
 function sameDir(a: string, b: string): boolean {
@@ -45,7 +73,7 @@ export class Launcher {
     const settings = store.get().settings;
     const v = validateSpec(raw, [...settings.workspaceRoots, ...(opts.extraRoots ?? [])]);
     if (!v.ok) return v;
-    const spec = v.spec;
+    let spec = v.spec;
     const win = store.get().windows.find((w) => w.id === winId);
     if (!win) return { ok: false, error: 'unknown window' };
     if (!sameDir(win.cwd, spec.cwd)) return { ok: false, error: 'this window is in another directory; open a new one' };
@@ -63,6 +91,8 @@ export class Launcher {
       const sessionId = spec.resume ?? randomUUID();
       let line: string;
       try {
+        // A starter prompt as text becomes a file main names and writes (the page never names a path to write).
+        if (spec.promptText !== undefined) spec = this.writePrompt(winId, spec);
         line = buildCommand(spec, sessionId, family);
       } catch (err) {
         return { ok: false, error: errText(err) };
@@ -97,5 +127,16 @@ export class Launcher {
     } finally {
       this.busy.delete(winId);
     }
+  }
+
+  /** Writes `spec.promptText` to its own file (mode 0600) and returns the spec with that path instead. */
+  private writePrompt(winId: string, spec: LaunchSpec): LaunchSpec {
+    const dir = this.deps.promptsDir?.();
+    if (!dir) throw new Error('starter prompts are not available here');
+    hfs.mkdirp(dir);
+    const file = promptFile(dir, winId, Date.now());
+    hfs.writeAtomic(file, spec.promptText!.endsWith('\n') ? spec.promptText! : `${spec.promptText}\n`, 0o600);
+    const { promptText: _t, ...rest } = spec;
+    return { ...rest, promptPath: file };
   }
 }

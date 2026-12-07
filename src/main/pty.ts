@@ -15,6 +15,12 @@ type Entry = {
   firstOutput: Promise<void>;
   pending: string;
   flushTimer: NodeJS.Timeout | null;
+  /**
+   * Set once the shell was told to end; the entry stays until it has exited. Nothing touches the pty after that: on
+   * Windows a second kill, or a resize or write to a ConPTY being torn down, corrupts the heap and the app dies
+   * (closing a window sends both `pty:close` and `windows:close`).
+   */
+  closing?: true;
 };
 
 const FLUSH_MS = 8;
@@ -43,6 +49,16 @@ export class PtyManager {
   async liveCwd(winId: string): Promise<string | null> {
     const e = this.entries.get(winId);
     return e ? this.host().liveCwd(winId, e.pty) : null;
+  }
+
+  /** `liveCwd` for several windows, in one process at most; null for one with no shell or an unreadable folder. */
+  async liveCwds(winIds: readonly string[]): Promise<Map<string, string | null>> {
+    const shells = winIds.flatMap((winId) => {
+      const e = this.entries.get(winId);
+      return e ? [{ winId, pty: e.pty }] : [];
+    });
+    const res = shells.length ? await this.host().liveCwds(shells) : new Map<string, string | null>();
+    return new Map(winIds.map((id) => [id, res.get(id) ?? null]));
   }
 
   /** The quoting family of the window's shell; undefined when it has none. */
@@ -120,12 +136,13 @@ export class PtyManager {
   input(winId: string, data: string): void {
     const e = this.entries.get(winId);
     if (!e) throw new Error('unknown window');
+    if (e.closing) return;
     e.pty.write(data);
   }
 
   resize(winId: string, cols: number, rows: number): void {
     const e = this.entries.get(winId);
-    if (!e) return;
+    if (!e || e.closing) return;
     try {
       e.pty.resize(cols, rows);
     } catch (err) {
@@ -136,7 +153,9 @@ export class PtyManager {
   /** Ends the shell as a terminal closing its tab does (SIGHUP; on Windows, ends `wsl.exe`). */
   close(winId: string): void {
     const e = this.entries.get(winId);
-    if (!e) return;
+    // Once only, whoever asks (the page's terminal and the window's close both do).
+    if (!e || e.closing) return;
+    e.closing = true;
     try {
       this.host().closeShell(e.pty);
     } catch (err) {

@@ -31,6 +31,32 @@ C0/C1 control characters or U+2028/U+2029 (`launch/quote.ts`).
 The line contains `"$(cat '<path>')"`, not the prompt text: the shell reads the file. The file must be a readable regular
 file under 120 KiB (Linux refuses one argument over 128 KiB).
 
+### A starter prompt becomes a file
+A shell's **Claude Code** button takes an optional starter prompt as text, but the line still passes a prompt only by
+path (above). So `LaunchSpec.promptText` (at most 120 KiB, never with `promptPath` or a resume; newlines and tabs
+allowed, any other control character refused: it is never typed, but a file of text should stay text) is written by
+**main** to `<app state dir>/prompts/<winId>-<time>.md` (mode 0600, where the shells run, through `hfs.writeAtomic`),
+and the line is built with that path as for any prompt file. The page never names a path to write. The window
+remembers the path, never the text (`lastLaunch`). Prompt files older than 7 days are removed when the app starts
+(`cleanPrompts`, only names the app makes).
+
+### Claude in an existing shell
+A shell with no Claude Code running (status `shell`, or `exited` with the shell still there) shows **Claude Code**
+and **Claude Session** in its pane header, always visible; a narrow pane shows their icons only. Claude Code types
+`claude` into **this** shell (`launchHere`): in the folder it is in now (the live folder, `windows:liveFolders`), with
+an automatic session name (`suggestSessionName`, numbered when taken: `uniqueSessionName`), so the window is named
+like any other. Claude Session opens New session with that folder and the target **This shell**, which is offered,
+and chosen, only when the dialog is opened from a pane (the session starts in the shell whose button was clicked).
+Main checks the launch as every launch (under a work folder; the shell at its prompt; the window's folder) and marks
+the window `kind: 'claude'`; a split from it is still a plain shell. A folder outside every work folder is refused
+with main's reason and `outside`, and the modal offers "Add as a work folder and continue" (decisions.md "Workspace
+items"); main forgets its one-minute folder checks when the work folders change, so the retry sees the new one.
+
+While a program holds the shell's terminal (vim, a build), the buttons are disabled ("The shell is busy"): the status
+engine sets `foreground` when the shell's terminal foreground group (`tpgid`, already in the process table) is not the
+shell's own (`programInForeground`). Where the table has no `tpgid`, nothing is claimed and main's own check ("this
+window is busy") still refuses.
+
 ### `default` permission mode adds no flag
 Claude Code's CLI has no `--permission-mode default`; `default` means "no flag". Bypass modes cannot be chosen at all.
 
@@ -63,6 +89,12 @@ A window needs you when the newest hook event of its session is a `Notification`
 ### Resume needs a turn
 Claude Code keeps no conversation for a session that never had a turn, so `--resume` of such a session fails. A window
 records `talked` once its session was seen `busy` or the hook logged a `Stop` for it, and Resume is offered only then.
+
+### A shell is killed once
+Closing a window ends its shell twice over (the terminal's `pty:close`, then `windows:close`), and its entry stays
+until the shell has exited. `PtyManager` marks it `closing` at the first close and then never kills, resizes or
+writes to it again: on Windows a second kill, or any call on a ConPTY being torn down, corrupts the heap and the whole
+app dies (seen as `0xc0000374` in `ntdll.dll`). Linux and macOS only got a second SIGHUP, so it went unnoticed there.
 
 ### Shift+Enter bytes
 In a window running Claude, Shift+Enter sends ESC CR, which Claude Code reads as a newline in its prompt box (the same
@@ -97,7 +129,22 @@ them.** The page changes them only through `workspaces:setItems`, which checks t
 refuses the call, unlike the stored shape, which drops a bad list whole) and checks every folder that is new to the
 list: it must exist and resolve under a work folder, like every launch folder (`checkDir` in
 `shared/workspaceItems.ts`). A folder that has gone since it was added stays until it is removed, so removing
-another item never fails because of it. Layout saves cannot change items (`mergeLayout` keeps main's, and a
+another item never fails because of it.
+
+**Windows paths.** On Windows a typed `C:\…`, `C:/…` or `\\wsl.localhost\<distro>\…` is the same folder as its shell
+path: `checkDir` maps it through the WSL host first (`looksLikeHostPath`), as a folder picked in the dialog always was.
+One the distro cannot see (another distro, a network share) is refused with "not visible inside <distro>", never
+dropped: the folder dialog answers `{ path } | { error }` (null only when cancelled), and the page's `pickFolder`
+shows the error. Linux and macOS map nothing.
+
+**How the dialog shows it.** Browse… fills the field and checks it there; the person presses Add (or fixes it). Each
+section shows its error right under its input row, and a rejected call (a `wsl.exe` past its timeout, a refused IPC
+call) is shown as "Could not check this folder: …", never lost; the Add button reads "Checking…" while main checks,
+since `realpath` runs `wsl.exe` and a cold WSL takes seconds. A folder whose only problem is being outside every work
+folder (`DirCheck.outside`) offers **Add as a work folder and continue**: `addRootAndRetry` (`folders.ts`) adds it to
+the work folders through `settings:set`, then runs the refused action again. The rule itself stays (every launch
+folder is under a work folder); the button only saves the trip to Settings. Its tooltip warns that `/mnt/<drive>`
+folders are slow from WSL (9P). Layout saves cannot change items (`mergeLayout` keeps main's, and a
 workspace new in a save starts with none), so a stale page can never undo a change.
 
 Removing an item is only a reference change: it never closes a tab or ends a session. Adding a project opens its
@@ -137,9 +184,8 @@ launch file's `orchestrator`). Resume, from the project's button, menu or tab ca
 window into its tab only when it sits in a workspace that does not list the project and has no workers under it:
 moving it away from its workers would break their tree.
 
-Folders are the workspace's default folders: New session lists them first, and a new tab or shell with no window
-of the shown workspace focused opens in the first one (`workspaceHome` in `actions.ts`); with one focused, the
-live-folder rule wins. Jira issues show in the Jira view's "Workspace" section through `jira.issue` (one call per
+Folders are the workspace's default folders: New session lists them first, and a new shell's folder picker lists
+them after the source shell's folder (first, so preselected, when no window of the shown workspace is focused). Jira issues show in the Jira view's "Workspace" section through `jira.issue` (one call per
 key, cached by main for 5 minutes), so they show whether or not they are in the sprint.
 
 **Search.** `jira.search` is a new call on the same enhanced search endpoint (`POST /rest/api/3/search/jql`), which
@@ -175,15 +221,50 @@ A window's `parentWinId` is kept only when the parent exists, is in the same tab
 never loops. Main enforces it (`stateMerge.ts`), the page draws the same rule (`sessionsTree.ts`), so the page can never
 save a tree main would have to guess about.
 
+### New shells start with a folder picker
+Tab, Shell, Split right / down (pane header, menu, shortcut), "New shell here", Split as worker, and an empty tab's
+or workspace's New shell open a **folder picker pane** where the shell will be (`FolderPickerPanel.tsx`). It lists
+the source shell's live folder (preselected, so Enter keeps "new shells open in the live folder"), the workspace's
+folders (`×` removes one from the workspace), then home, each once (`pickerOptions` in `shared/folderPicker.ts`).
+"+ Add folder…" checks a folder as the workspace dialog does (with its "Add as a work folder and continue"), adds it
+to the workspace and opens the shell there. Escape or the pane's `×` closes it with nothing started; a tab New tab
+made for it goes too while still empty. Launches (New session, launch files, ready jobs, the planner, Resume) know
+their folder and never show it.
+
+**A picker pane is not a window.** Main never sees it, so there is no window without a shell and no state change:
+the page keeps `pendingPanes` (`ui.ts`). Every pane is one dockview component (`PaneBody` in `TabView.tsx`) that
+shows the picker until a window with the pane's id exists, then the terminal. dockview cannot change a panel's
+component, and a remove and re-add would move splits around; with one component nothing in dockview changes, as a
+spike confirmed (same place, same layout tree). The pick creates the window **with the pane's id**, and the pending
+entry goes only after it exists, so the panel is never without one. While a tab has a picker its layout is not
+saved (main would keep a pane with no window, and a restart would show it empty); it is saved once the picker is
+resolved. Pressing Enter before the source's live folder has been read waits for it, so the choice is where the shell
+is now.
+
 ### New shells open in the live folder
-Split, the Shell button and New tab open in the source shell's current folder, read at that moment through the Host
+The picker's preselected choice: the source shell's current folder, read at that moment through the Host
 (`Host.liveCwd`): `readlink /proc/<pid>/cwd` on Linux and inside WSL, `lsof -a -p <pid> -d cwd -Fn` on macOS (no
-`/proc`; about 50–100 ms, so only on demand, never polled). OSC 7 would need a line in the user's shell config, so it
+`/proc`; about 50–100 ms). OSC 7 would need a line in the user's shell config, so it
 is not used. It is the shell's own folder even while a program runs in the foreground: a new shell beside Claude
 belongs where Claude was started. Main keeps the folder only when it exists and is under a work folder or the home
 folder (symlinks followed, as for launches); otherwise the window's stored folder is used. Main also stores it as the
 window's `cwd` (it owns that field), so a restart reopens the shell where it was. New tab now opens with a shell,
 since a tab "from here" is useless without one.
+
+**Shown vs. stored.** The pane header shows the folder the shell is in now, whatever it is (`cd /`, `/mnt/c/…`
+outside every work folder), while main stores, and opens new shells in, only the accepted one above. The shown folder
+is page-only (`liveFolders.ts`, never saved); main stays the owner of `cwd`. One call, `windows:liveFolders`, returns
+both for a list of windows (`liveFolders` in `main/liveCwd.ts`), and main remembers each folder's check for a minute,
+so a shell that stays put costs no `realpath` (a `wsl.exe` on Windows) per tick.
+
+**Polled, batched.** Every 2 s while the app is visible, the page reads the folders of every window of the shown tab
+(renamed ones too), and at once when a pane gets focus or a tab is shown (`panePoll.ts`); hidden tabs are not read
+and catch up when shown. Each tick is one batch (`Host.liveCwds`): on Linux one `readlink` per pid in `/proc`, no
+process; inside WSL **one** `wsl.exe` running a fixed loop over the pids from the status snapshot (`PID_CWDS_SCRIPT`,
+the pids as its arguments; a gone pid prints an empty line rather than shifting the others, which a bare
+`readlink a b c` would); on macOS **one** `lsof -a -p a,b,… -d cwd -Fn`, about 50–100 ms a tick, so 2 s is
+acceptable (if it is not, poll macOS every 5 s). `lsof` fails when one pid has gone; then each pid is read alone.
+The automatic names read the same results: no folder call of their own.
 
 ### Automatic names
 A tab or window carries `titleAuto`. While it is set, the app renames it: a shell after its folder and branch, a
@@ -195,10 +276,11 @@ get the flag from the title: only `Tab N`, `shell N` and `Main` (what the app us
 first start's tab is automatic; a new tab made with a name (a project key, a provider) starts with the flag off, so
 that name stays.
 
-Names change only on events (a shell opens; a new shell or tab is made from a window; a pane gets focus) and a
-5-second re-check of the visible tab's automatic shells, never on a fast timer, never while that title's rename field
-is open, and never touching colours: names that move while you read them are the risk. The branch comes from
-`git -C <dir> branch --show-current` run where the shells run (no shell, 3 s timeout), a short hash for a detached
+Names change only on events (a shell opens; a new shell or tab is made from a window; a pane gets focus; the pane
+folders' poll sees a shell's folder change) and a re-check of the visible tab's automatic shells every third poll
+(6 s; the branch may change without a `cd`), never on a fast timer, never while that title's rename field
+or its name-and-colour editor (double-click, `ItemEditPopover`) is open, and never touching colours: names that move while you read them are the risk. The folder is the poll's accepted one; the branch comes from
+`git -C <dir> branch --show-current` (`windows:branch`, at the window's stored folder) run where the shells run (no shell, 3 s timeout), a short hash for a detached
 HEAD. Two modes only, automatic or the user's: a launch names its Claude window after the session only while the
 title is automatic, and keeps a name the user chose (`titleAfterLaunch`).
 

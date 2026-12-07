@@ -4,7 +4,7 @@ import * as nodePty from 'node-pty';
 import type { IPty } from 'node-pty';
 import { sanitizeEnv } from '../env';
 import { parsePs, type ProcTable } from '../proc';
-import { parseReadlink, xdgAppDirs, type AppDirs, type ExecOptions, type Host } from './types';
+import { goodPid, parsePidCwds, parseReadlink, PID_CWDS_SCRIPT, xdgAppDirs, type AppDirs, type ExecOptions, type Host } from './types';
 
 /** A WSL distro name as `wsl.exe -d` takes it. */
 export const DISTRO_RE = /^[A-Za-z0-9._-]{1,64}$/;
@@ -181,6 +181,21 @@ export class WslHost implements Host {
     }
   }
 
+  /** One `wsl.exe` for every shell: the Linux pids come from the status snapshot (a fresh one when a shell is new). */
+  async liveCwds(shells: readonly { winId: string }[]): Promise<Map<string, string | null>> {
+    const res = new Map<string, string | null>(shells.map((s) => [s.winId, null]));
+    if (shells.some((s) => !this.shells.has(s.winId))) await this.snapshot();
+    const pids = shells.map((s) => ({ winId: s.winId, pid: this.shells.get(s.winId) })).filter((s): s is { winId: string; pid: number } => goodPid(s.pid));
+    if (pids.length === 0) return res;
+    try {
+      const out = parsePidCwds(await this.exec('sh', ['-c', PID_CWDS_SCRIPT, 'sh', ...pids.map((s) => String(s.pid))], { timeoutMs: 5000, maxBuffer: 256 * 1024 }));
+      for (const s of pids) res.set(s.winId, out.get(s.pid) ?? null);
+    } catch {
+      // keep the nulls: the page shows the stored folder
+    }
+    return res;
+  }
+
   async isShellIdle(winId: string): Promise<boolean> {
     await this.snapshot();
     const pid = this.shells.get(winId);
@@ -228,6 +243,10 @@ export class WslHost implements Host {
 
   fromHostPath(p: string): string | null {
     return hostToWslPath(p, this.distro);
+  }
+
+  get where(): string {
+    return this.distro || 'WSL';
   }
 
   /** Windows cannot follow Linux symlinks: `realpath` runs in the distro (cached for a minute; used at validation time, not in polling loops). */

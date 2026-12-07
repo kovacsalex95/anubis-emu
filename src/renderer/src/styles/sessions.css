@@ -45,9 +45,3 @@
 .s-tree .s-ghost .row-name { flex: 0 1 auto; min-width: 48px; }
 .s-tree .s-ghost .row-meta { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* The shown workspace's items, above the tree: three short lists (Projects, Folders, Jira), each with + and ×. */
-.ws-items { display: flex; flex-direction: column; gap: 2px; padding: 4px 8px 6px; border-bottom: 1px solid var(--border); }
-.ws-items-head { display: flex; align-items: center; justify-content: space-between; font-size: var(--fs-label); font-weight: 600; color: var(--fg-3); text-transform: uppercase; letter-spacing: 0.06em; }
-.ws-item { display: flex; align-items: center; gap: 6px; min-width: 0; padding-left: 6px; font-size: var(--fs-2); }
-.ws-item .row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ws-item > button { margin-left: auto; }

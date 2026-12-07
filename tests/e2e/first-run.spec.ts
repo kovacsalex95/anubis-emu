@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { launch, tempDir } from './helpers';
+import { launch, tempDir, openNewSession } from './helpers';
 
 /** A fresh profile with nothing else installed. HOME (and the XDG folders) are a scratch folder, never the real one. */
 test('fresh profile: no META, no Jira, asks for work folders; the hook installs in a scratch HOME', async () => {
@@ -40,7 +40,7 @@ test('fresh profile: no META, no Jira, asks for work folders; the hook installs 
       { root: join(home, 'dev'), repos: [{ path: join(home, 'dev', 'repo-a'), branch: null }] },
       { root: join(home, 'work'), repos: [{ path: join(home, 'work', 'repo-b'), branch: null }] },
     ]);
-    await page.getByTestId('open-new-session').click();
+    await openNewSession(page);
     await expect(page.locator('[data-testid=ns-repo] option')).toHaveCount(2);
     await page.getByTestId('ns-filter').fill('repo-b');
     await expect(page.getByTestId('ns-repo')).toHaveValue(join(home, 'work', 'repo-b'));

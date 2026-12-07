@@ -1,4 +1,4 @@
-import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
+import { _electron as electron, expect, type ElectronApplication, type Page } from '@playwright/test';
 import { mkdirSync, mkdtempSync, readFileSync, existsSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -61,7 +61,26 @@ export async function waitForFile(path: string, timeoutMs = 10_000, test: (s: st
   throw new Error(`timed out waiting for ${path}`);
 }
 
-/** New tab and New shell are buttons under the Sessions header. */
-export async function sessionsMenu(page: Page, item: 'new-tab' | 'new-shell'): Promise<void> {
+/**
+ * A new shell's folder picker (decisions.md "New shells start with a folder picker"): Enter takes the preselected
+ * folder (the source shell's live folder, else the workspace's first folder, else home), and the pane turns into the
+ * shell.
+ */
+export async function pickHere(page: Page): Promise<void> {
+  const picker = page.getByTestId('folder-picker');
+  await expect(picker).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(picker).toHaveCount(0);
+}
+
+/** New tab and New shell are buttons under the Sessions header; both open a picker, and its preselected folder is taken. */
+export async function sessionsMenu(page: Page, item: 'new-tab' | 'new-shell', opts: { pick?: boolean } = {}): Promise<void> {
   await page.getByTestId(item).click();
+  if (opts.pick !== false) await pickHere(page);
+}
+
+/** New Claude session from the Sessions view's ⋯ menu (the palette and the shortcut open the same dialog). */
+export async function openNewSession(page: Page): Promise<void> {
+  await page.getByTestId('sessions-more').click();
+  await page.getByTestId('more-new-session').click();
 }

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
-import { launch } from '../e2e/helpers';
+import { launch, openNewSession } from '../e2e/helpers';
 import { scratch, shot, waitForSession } from './real';
 
 /** Which bytes give a newline in Claude Code's prompt box, and does Shift+Enter in the app send them. */
@@ -21,7 +21,7 @@ test('A real: Shift+Enter gives a newline in a Claude prompt box', async () => {
   const { app, page } = await launch(join(root, `userData-a-${Date.now()}`));
   await expect(page.getByTestId('win-tab').first()).toBeVisible();
   await page.evaluate((d) => window.anubis.settings.set({ workspaceRoots: [d], autoEnter: false, notifications: false }), devRoot);
-  await page.getByTestId('open-new-session').click();
+  await openNewSession(page);
   await page.getByTestId('ns-repo').selectOption(repo);
   await page.getByTestId('ns-name').fill('anubis shift-enter');
   await page.getByTestId('ns-mode').selectOption('plan');

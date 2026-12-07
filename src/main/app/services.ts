@@ -3,7 +3,7 @@ import type { Win } from '../../shared/state';
 import type { StatusMap } from '../../shared/status';
 import type { MetaView } from '../../shared/meta';
 import { JiraService, type TokenCrypto } from '../jira/service';
-import { Launcher } from '../launch/launcher';
+import { cleanPrompts, Launcher } from '../launch/launcher';
 import { log } from '../log';
 import { MetaBridge } from '../meta/bridge';
 import { ProjectsStore } from '../projects/store';
@@ -107,7 +107,10 @@ export async function createServices(o: ServicesOptions): Promise<Services> {
     // Each process query on Windows starts wsl.exe: half the pace there.
     tickMs: host.kind === 'wsl' ? 2000 : 1000,
   });
-  const launcher = new Launcher({ ptys, store, pushWindows, onTyped: (winId) => status.markTyped(winId) });
+  // Starter prompts given as text live in the app's state folder, where the shells run; old ones go at start.
+  const promptsDir = () => `${host.appDirs().state}/prompts`;
+  cleanPrompts(promptsDir());
+  const launcher = new Launcher({ ptys, store, pushWindows, onTyped: (winId) => status.markTyped(winId), promptsDir });
   meta = new MetaBridge({
     store,
     ptys,

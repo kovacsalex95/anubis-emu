@@ -62,7 +62,8 @@ const api: AnubisApi = {
     create: (req) => ipcRenderer.invoke('windows:create', req),
     close: (winId) => ipcRenderer.invoke('windows:close', winId),
     liveCwd: (winId) => ipcRenderer.invoke('windows:liveCwd', winId),
-    folder: (winId) => ipcRenderer.invoke('windows:folder', winId),
+    liveFolders: (winIds) => ipcRenderer.invoke('windows:liveFolders', winIds),
+    branch: (winId) => ipcRenderer.invoke('windows:branch', winId),
   },
   workspaces: {
     checkDir: (path) => ipcRenderer.invoke('workspaces:checkDir', path),

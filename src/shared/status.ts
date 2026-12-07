@@ -7,6 +7,11 @@ export type WinStatusInfo = {
   since: number;
   /** Set when hook events are unavailable: needs-you cannot be detected. */
   needsYouOff?: boolean;
+  /**
+   * A shell with no Claude running whose terminal belongs to another program (vim, a build): a launch would not reach
+   * its prompt, so the pane's Claude buttons are disabled. Left out when it is at its prompt or nobody can tell.
+   */
+  foreground?: true;
 };
 
 export type StatusMap = Record<string, WinStatusInfo>;

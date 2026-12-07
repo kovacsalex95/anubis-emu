@@ -1,7 +1,7 @@
 import type { ShortcutId } from '../../shared/shortcuts';
 import { sortedTabs } from '../../shared/sessionsTree';
 import { zoomedSize, type View } from '../../shared/state';
-import { newShellWindow, newTabWithShell } from './actions';
+import { newShellPane, newTabWithPicker } from './actions';
 import { showView, toggleSidebar } from './components/shell/shellActions';
 import { revealWindow } from './components/TabView';
 import { keyLabel } from './platform';
@@ -61,8 +61,8 @@ export async function resumeEverything(): Promise<void> {
  */
 export const SHORTCUT_ACTIONS: Partial<Record<ShortcutId, () => void>> = {
   newSession: () => useUi.getState().openDialog('new-session'),
-  splitRight: () => void newShellWindow(undefined, 'right'),
-  splitDown: () => void newShellWindow(undefined, 'below'),
+  splitRight: () => void newShellPane(undefined, 'right'),
+  splitDown: () => void newShellPane(undefined, 'below'),
   toggleSidebar,
   view1: view('sessions'),
   view2: view('projects'),
@@ -97,7 +97,7 @@ export function commandList(): Command[] {
     { id: 'newSession', label: 'New Claude session', ...k('newSession') },
     { id: 'splitRight', label: 'New shell: split right', ...k('splitRight') },
     { id: 'splitDown', label: 'New shell: split down', ...k('splitDown') },
-    { id: 'newTab', label: 'New tab', run: () => void newTabWithShell() },
+    { id: 'newTab', label: 'New tab', run: () => void newTabWithPicker() },
     { id: 'view1', label: 'View: Sessions', ...k('view1') },
     { id: 'view2', label: 'View: Projects', ...k('view2') },
     { id: 'view3', label: 'View: Jira', ...k('view3') },

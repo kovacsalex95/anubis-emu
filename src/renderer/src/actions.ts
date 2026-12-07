@@ -85,14 +85,6 @@ export function deleteWorkspaceAsked(workspaceId: string): void {
   });
 }
 
-/**
- * Where a new shell opens when no window is its source: the shown workspace's first folder (decisions.md "Workspace
- * items"), else undefined (main's default, home).
- */
-export function workspaceHome(): string | undefined {
-  const st = useAnubis.getState();
-  return st.workspaces.find((w) => w.id === st.activeWorkspaceId)?.items.dirs[0];
-}
 
 /**
  * The folder `winId`'s shell is in now, from main (which checks it and stores it as the window's folder); the
@@ -111,47 +103,68 @@ export async function liveCwd(winId: string): Promise<string | undefined> {
   }
 }
 
-/**
- * A new shell window, split `right` of or `below` the focused window (dockview's active panel when
- * no window of the tab has had focus), opening in the folder that window's shell is in now. `fromWinId` (a pane
- * header's split buttons) names the window to split instead; `parentWinId` makes the new window its child in the tree.
- * Main still checks the cwd: an absolute path, and a directory when the shell opens (else home).
- */
-export async function newShellWindow(tabId?: string, direction: SplitDirection = 'right', fromWinId?: string, parentWinId?: string): Promise<string | null> {
+/** The window a new shell or tab is made from (the focused one in the target tab, else dockview's active panel). */
+function sourceWindow(target: string, fromWinId?: string): { focused: string | null; from: string | undefined } {
   const st = useAnubis.getState();
-  let target = tabId ?? st.windows.find((w) => w.id === fromWinId)?.tabId ?? st.activeTabId;
-  if (!target) target = st.addTab();
   const inTab = (id: string | null | undefined) => st.windows.find((w) => w.id === id && w.tabId === target);
   const focused = inTab(fromWinId)?.id ?? inTab(st.activeWinId)?.id ?? null;
-  const from = inTab(focused) ?? inTab(dockApis.get(target)?.activePanel?.id);
-  const id = newId('w');
-  setPendingPlacement(id, direction, focused);
-  try {
-    const cwd = from ? await liveCwd(from.id) : workspaceHome();
-    return await useAnubis.getState().addWindow(target, { id, ...(cwd ? { cwd } : {}), ...(parentWinId ? { parentWinId } : {}) });
-  } catch (err) {
-    console.error('new window refused', err);
-    return null;
-  }
+  return { focused, from: (inTab(focused) ?? inTab(dockApis.get(target)?.activePanel?.id))?.id };
 }
 
 /**
- * New tab: a tab with one shell, in the live folder of the window focused when it was asked for; with none, the
- * active tab's active window; else the shown workspace's first folder; else home.
+ * A new shell (decisions.md "New shells start with a folder picker"): a folder picker pane, split `right` of or
+ * `below` the focused window (or `fromWinId`), where the shell will be. Nothing runs until a folder is picked
+ * (`pickPaneFolder`); the picker preselects the source window's live folder. Returns the pane's id.
  */
-export async function newTabWithShell(): Promise<string | null> {
+export function newShellPane(tabId?: string, direction: SplitDirection = 'right', fromWinId?: string, parentWinId?: string): string {
+  const st = useAnubis.getState();
+  let target = tabId ?? st.windows.find((w) => w.id === fromWinId)?.tabId ?? st.activeTabId;
+  const madeTab = !target;
+  if (!target) target = st.addTab();
+  const { focused, from } = sourceWindow(target, fromWinId);
+  const id = newId('w');
+  setPendingPlacement(id, direction, focused);
+  useUi.getState().setPendingPane(id, { tabId: target, ...(from ? { sourceWinId: from } : {}), ...(parentWinId ? { parentWinId } : {}), ...(madeTab ? { madeTab } : {}) });
+  return id;
+}
+
+/** New tab: a tab with one folder picker pane, its source the window focused in the shown workspace. */
+export function newTabWithPicker(): string {
   const st = useAnubis.getState();
   const active = st.activeTabId ? dockApis.get(st.activeTabId)?.activePanel?.id : undefined;
-  // Only a window of the shown workspace counts as "focused": one left focused in another workspace does not.
   const shownTabs = new Set(st.tabs.filter((t) => t.workspaceId === st.activeWorkspaceId).map((t) => t.id));
-  const focused = st.windows.find((w) => w.id === st.activeWinId && shownTabs.has(w.tabId));
-  const from = focused ?? st.windows.find((w) => w.id === active && w.tabId === st.activeTabId);
-  const cwd = from ? await liveCwd(from.id) : workspaceHome();
-  const tabId = useAnubis.getState().addTab();
+  const from = st.windows.find((w) => w.id === st.activeWinId && shownTabs.has(w.tabId)) ?? st.windows.find((w) => w.id === active && w.tabId === st.activeTabId);
+  const tabId = st.addTab();
+  const id = newId('w');
+  useUi.getState().setPendingPane(id, { tabId, ...(from ? { sourceWinId: from.id } : {}), madeTab: true });
+  return id;
+}
+
+/**
+ * The picker's choice: the pane becomes a shell in `cwd`, in the same place (the window takes the pane's id, so the
+ * panel stays and only its content changes). Null when done, else why not.
+ */
+export async function pickPaneFolder(paneId: string, cwd: string): Promise<string | null> {
+  const pane = useUi.getState().pendingPanes[paneId];
+  if (!pane) return 'This pane is gone.';
   try {
-    return await useAnubis.getState().addWindow(tabId, cwd ? { cwd } : {});
+    await useAnubis.getState().addWindow(pane.tabId, { id: paneId, cwd, ...(pane.parentWinId ? { parentWinId: pane.parentWinId } : {}) });
   } catch (err) {
     console.error('new window refused', err);
-    return null;
+    return 'The shell could not be opened here.';
   }
+  // Only now: the window holds the panel, so it is never without one.
+  useUi.getState().setPendingPane(paneId, null);
+  return null;
 }
+
+/** Escape or ×: the picker goes and nothing was started; a tab New tab made for it goes too while still empty. */
+export function cancelPane(paneId: string): void {
+  const pane = useUi.getState().pendingPanes[paneId];
+  if (!pane) return;
+  useUi.getState().setPendingPane(paneId, null);
+  const st = useAnubis.getState();
+  const others = Object.values(useUi.getState().pendingPanes).some((p) => p.tabId === pane.tabId);
+  if (pane.madeTab && !others && !st.windows.some((w) => w.tabId === pane.tabId)) st.closeTab(pane.tabId);
+}
+

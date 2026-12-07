@@ -19,7 +19,7 @@ import { isSafeExternalUrl } from '../security';
 import { registerSessionsIpc } from '../sessions/ipc';
 import { closeWindow, createWindow, mergeLayout, publicState, setWindowCwd, setWorkspaceItems } from '../stateMerge';
 import { checkDir, WorkspaceItemsInputSchema, type DirCheck } from '../../shared/workspaceItems';
-import { acceptLiveCwd } from '../liveCwd';
+import { acceptLiveCwd, liveFolders } from '../liveCwd';
 import { gitBranch } from '../gitBranch';
 import { registerViewsIpc } from '../views/ipc';
 
@@ -74,28 +74,49 @@ export function registerIpc(handle: Handle, s: Services, quitting: () => boolean
     return res.win;
   });
   // The shell's current folder, for a new shell beside it; also stored, so a restart reopens the shell there.
+  const folderChecks = () => ({ roots: store.get().settings.workspaceRoots, home: host.home, real: (p: string) => hfs.real(p), isDir: isDirectory });
   const liveCwd = async (winId: string): Promise<string> => {
     const win = store.get().windows.find((w) => w.id === winId);
     if (!win) throw new IpcRefused('state');
-    const live = acceptLiveCwd(await ptys.liveCwd(winId), {
-      roots: store.get().settings.workspaceRoots,
-      home: host.home,
-      real: (p) => hfs.real(p),
-      isDir: isDirectory,
-    });
+    const live = acceptLiveCwd(await ptys.liveCwd(winId), folderChecks());
     if (!live) return win.cwd;
     store.update((st) => setWindowCwd(st, winId, live));
     return live;
   };
   handle('windows:liveCwd', [IdSchema], (winId) => liveCwd(winId));
-  // The same, with the git branch there: what a shell's automatic name is made from.
-  handle('windows:folder', [IdSchema], async (winId) => {
-    const cwd = await liveCwd(winId);
-    return { cwd, branch: await gitBranch(host, cwd) };
+  // The pane headers' poll (decisions.md "New shells open in the live folder"): every window's live folder, read in
+  // one go, shown as it is; main keeps only the accepted one. A folder's check is remembered for a minute, so a
+  // shell that stays put costs no `realpath` (a `wsl.exe` on Windows) per tick.
+  const accepted = new Map<string, { live: string; ok: string | null; at: number }>();
+  handle('windows:liveFolders', [z.array(IdSchema).max(100)], async (winIds) => {
+    const wins = store.get().windows.filter((w) => winIds.includes(w.id));
+    const lives = await ptys.liveCwds(wins.map((w) => w.id));
+    const now = Date.now();
+    const res = liveFolders(wins, lives, (winId, live) => {
+      const hit = accepted.get(winId);
+      if (hit && hit.live === live && now - hit.at < 60_000) return hit.ok;
+      const ok = acceptLiveCwd(live, folderChecks());
+      accepted.set(winId, { live, ok, at: now });
+      return ok;
+    });
+    if (res.store.length) store.update((st) => res.store.reduce((s2, [id, cwd]) => setWindowCwd(s2, id, cwd), st));
+    return res.folders;
+  });
+  // The git branch at the window's stored folder (just brought up to date by the poll): for a shell's automatic name.
+  handle('windows:branch', [IdSchema], async (winId) => {
+    const win = store.get().windows.find((w) => w.id === winId);
+    if (!win) throw new IpcRefused('state');
+    return gitBranch(host, win.cwd);
   });
   // A workspace's items (decisions.md "Workspace items"): zod-checked, and a folder must exist under a work folder.
+  // On Windows a typed `C:\…` or `\\wsl.localhost\…` names the same folder as its shell path, as a picked one does.
   const dirCheck = (p: string): DirCheck =>
-    checkDir(p, host.home, { real: (x) => hfs.real(x), isDir: isDirectory, rootOf: (real) => rootOf(real, store.get().settings.workspaceRoots) });
+    checkDir(p, host.home, {
+      real: (x) => hfs.real(x),
+      isDir: isDirectory,
+      rootOf: (real) => rootOf(real, store.get().settings.workspaceRoots),
+      ...(host.kind === 'wsl' ? { fromHost: { map: (x: string) => host.fromHostPath(x), where: host.where } } : {}),
+    });
   handle('workspaces:checkDir', [z.string().max(4096)], (p) => dirCheck(p));
   handle('workspaces:setItems', [IdSchema, WorkspaceItemsInputSchema], (workspaceId, items) => {
     const ws = store.get().workspaces.find((w) => w.id === workspaceId);
@@ -143,7 +164,10 @@ export function registerIpc(handle: Handle, s: Services, quitting: () => boolean
       properties: ['openDirectory', 'dontAddToRecent'],
     });
     const picked = res.canceled ? null : res.filePaths[0];
-    return picked ? host.fromHostPath(picked) : null;
+    if (!picked) return null;
+    // Said, not dropped: a folder in another distro or on a network share cannot be opened by the shells.
+    const path = host.fromHostPath(picked);
+    return path ? { path } : { error: `This folder is not visible inside ${host.where}: ${picked}` };
   });
   handle('settings:checkFolders', [z.object({ workspaceRoots: WorkspaceRootsSchema.optional(), metaRoot: MetaRootSchema.optional() }).strict()], (f) => {
     const out: FolderProblems = {};
@@ -164,6 +188,8 @@ export function registerIpc(handle: Handle, s: Services, quitting: () => boolean
     const next = store.update((st) => ({ ...st, settings: { ...st.settings, ...patch } }));
     const a = before;
     const b = next.settings;
+    // A folder refused before may be under a new work folder now ("Add as a work folder and continue").
+    if (a.workspaceRoots.join('\0') !== b.workspaceRoots.join('\0')) accepted.clear();
     if (a.metaRoot !== b.metaRoot || a.workspaceRoots.join('\0') !== b.workspaceRoots.join('\0') || a.defaultPermissionMode !== b.defaultPermissionMode) {
       s.meta.invalidate();
       void s.readyJobs.rescan();

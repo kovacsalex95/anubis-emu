@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { join } from 'node:path';
-import { launch } from '../e2e/helpers';
+import { launch, openNewSession } from '../e2e/helpers';
 import { agents, scratch, shot, waitForSession } from './real';
 
 type Asked = { message: string; detail: string }[];
@@ -47,7 +47,7 @@ test('real: quitting with a busy window asks; after a restart Resume reopens the
   await expect(page.getByTestId('win-tab').first()).toBeVisible();
   await page.evaluate((d) => window.anubis.settings.set({ workspaceRoots: [d], autoEnter: false, notifications: false }), devRoot);
 
-  await page.getByTestId('open-new-session').click();
+  await openNewSession(page);
   await page.getByTestId('ns-repo').selectOption(repo);
   await page.getByTestId('ns-name').fill('anubis resume');
   await page.getByTestId('ns-mode').selectOption('acceptEdits');

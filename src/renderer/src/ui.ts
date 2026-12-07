@@ -3,6 +3,28 @@ import type { MenuItem } from './components/ui/Menu';
 import type { ProjectInput } from '../../shared/projects';
 
 export type ColorTarget = { kind: 'win' | 'tab' | 'workspace'; id: string; x: number; y: number };
+/**
+ * A new shell's pane while its folder picker shows (decisions.md "New shells start with a folder picker"). It is not
+ * a window: main never sees it, and nothing runs until a folder is picked. Its id becomes the window's id.
+ */
+export type PendingPane = {
+  tabId: string;
+  /** The window it was made from: its live folder is the preselected choice. */
+  sourceWinId?: string;
+  /** "Split as worker": the new window's parent in the tree. */
+  parentWinId?: string;
+  /** New tab made this tab for it: cancelling closes the tab while it is still empty. */
+  madeTab?: boolean;
+};
+
+/** Where a popover opened from an element goes: under it, `inset` px in from its left edge. */
+export function anchorUnder(el: Element | null | undefined, inset = 20): { x: number; y: number } {
+  const r = el?.getBoundingClientRect();
+  return { x: (r?.left ?? 60) + inset, y: (r?.bottom ?? 60) + 4 };
+}
+
+/** The name-and-colour editor of a tab or a window (double-click), anchored at x, y. */
+export type EditTarget = { kind: 'win' | 'tab'; id: string; x: number; y: number };
 export type ConfirmAction = { label: string; danger?: boolean; run: () => void };
 export type ConfirmRequest = { title: string; body: string[]; actions: ConfirmAction[] };
 
@@ -12,7 +34,8 @@ export type DialogKind = 'new-session' | 'settings' | 'palette' | 'project' | 'i
 export type ItemsTarget = { workspaceId: string; section: 'projects' | 'dirs' | 'jira' };
 
 /** Start's prefill for the New session dialog (repo, name, the project's tab). */
-export type NewSessionPrefill = { cwd: string | null; name: string; key: string };
+/** `winId`: opened from a shell's Claude Session button; "This shell" is then the target, and the default. */
+export type NewSessionPrefill = { cwd: string | null; name: string; key: string; winId?: string };
 /** The project form: `originalKey` null adds, else edits; `draft` prefills (a Jira row, an edit). */
 export type ProjectDraft = { originalKey: string | null; draft: Partial<ProjectInput> };
 
@@ -38,6 +61,14 @@ type Ui = {
   colorTarget: ColorTarget | null;
   confirm: ConfirmRequest | null;
   openColor(t: ColorTarget | null): void;
+  editTarget: EditTarget | null;
+  openEdit(t: EditTarget | null): void;
+  /** The shell whose Claude Code button opened that dialog. */
+  claudeCodeWinId: string | null;
+  openClaudeCode(winId: string | null): void;
+  /** New shells' panes waiting for a folder (pane id → pane). */
+  pendingPanes: Record<string, PendingPane>;
+  setPendingPane(id: string, pane: PendingPane | null): void;
   ask(req: ConfirmRequest | null): void;
   /**
    * Ready jobs (filled by views/sessions/jobs.ts): the status bar's "jobs ready" count and the Projects badge. `firstWinId` is the
@@ -69,6 +100,18 @@ export const useUi = create<Ui>((set) => ({
   colorTarget: null,
   confirm: null,
   openColor: (colorTarget) => set({ colorTarget }),
+  editTarget: null,
+  openEdit: (editTarget) => set({ editTarget }),
+  claudeCodeWinId: null,
+  openClaudeCode: (claudeCodeWinId) => set({ claudeCodeWinId }),
+  pendingPanes: {},
+  setPendingPane: (id, pane) =>
+    set((s) => {
+      const pendingPanes = { ...s.pendingPanes };
+      if (pane) pendingPanes[id] = pane;
+      else delete pendingPanes[id];
+      return { pendingPanes };
+    }),
   ask: (confirm) => set({ confirm }),
   jobsReady: { count: 0, firstWinId: null },
   setJobsReady: (count, firstWinId = null) => set({ jobsReady: { count: Math.max(0, count | 0), firstWinId } }),

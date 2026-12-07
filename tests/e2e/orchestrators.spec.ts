@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { chmodSync, cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { launch, tempDir } from './helpers';
+import { launch, tempDir, openNewSession } from './helpers';
 
 /**
  * One kind of project, several orchestrators. A built-in project and a provider's look the same (same row, same
@@ -77,7 +77,7 @@ async function shape(row: Locator): Promise<string[]> {
 async function openSession(page: Page, repo: string, name: string): Promise<string> {
   const ids = () => page.locator('[data-testid="session-win"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-win-id')!));
   const before = new Set(await ids());
-  await page.getByTestId('open-new-session').click();
+  await openNewSession(page);
   await page.getByTestId('ns-repo').selectOption(repo);
   await page.getByTestId('ns-name').fill(name);
   await page.getByTestId('ns-launch').click();

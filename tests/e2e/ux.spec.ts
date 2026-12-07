@@ -8,12 +8,15 @@ test('dialogs close with Escape and give the focus back; Settings checks folders
   const { app, page } = await launch(join(dir, 'userData'));
   await expect(page.getByTestId('win-tab')).toHaveCount(1);
 
-  await page.getByTestId('open-new-session').click();
+  // The shortcut from the terminal; Escape gives the focus back to it.
+  await page.locator('.xterm').first().click();
+  await expect(page.locator('.xterm-helper-textarea').first()).toBeFocused();
+  await page.keyboard.press('Control+Shift+T');
   await expect(page.getByTestId('new-session')).toBeVisible();
   await expect(page.getByTestId('ns-filter')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('new-session')).toHaveCount(0);
-  await expect(page.getByTestId('open-new-session')).toBeFocused();
+  await expect(page.locator('.xterm-helper-textarea').first()).toBeFocused();
 
   await page.getByTestId('open-settings').click();
   await page.getByTestId('root-input').fill(join(dir, 'no-such-folder'));

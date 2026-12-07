@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { launch, tempDir, typeLine, waitForFile, sessionsMenu } from './helpers';
+import { launch, tempDir, typeLine, waitForFile, sessionsMenu, pickHere } from './helpers';
 
 type Node = { type: 'branch' | 'leaf'; data: Node[] | { views: string[] } };
 
@@ -41,6 +41,7 @@ test('split right, then split down from the new window; both get a shell in the 
   const second = page.locator('[data-testid="term-panel"]').nth(1);
   await second.click();
   await page.keyboard.press('Control+Shift+O');
+  await pickHere(page);
   await expect(page.getByTestId('win-tab')).toHaveCount(3);
   await page.waitForTimeout(1500);
 

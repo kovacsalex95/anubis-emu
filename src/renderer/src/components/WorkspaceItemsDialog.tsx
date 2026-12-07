@@ -4,6 +4,8 @@ import { paletteFilter } from '../../../shared/palette';
 import { shortenHome } from '../../../shared/paths';
 import { parseJiraRef } from '../../../shared/workspaceItems';
 import { useAnubis } from '../store';
+import { checkFolder, pickFolder, reason } from '../folders';
+import { DirError, type DirProblem } from './DirError';
 import { useUi } from '../ui';
 import { addItem, removeItem } from '../workspaceItems';
 import { useProjectList } from '../projects';
@@ -12,16 +14,14 @@ import { KeyTag, Modal } from './ui';
 /**
  * The picker for a workspace's items, in three sections: projects (every project of the Projects view, with a
  * filter; those already in the workspace are ticked), folders (typed and checked by main, or Browse…), and Jira issues
- * (a key, a link, or a search main escapes into JQL). Every tick or Add is stored at once through main. Jira text is
- * rendered as text only.
+ * (a key, a link, or a search main escapes into JQL). Every tick or Add is stored at once through main. Each section
+ * shows its own error under its input, where the eye already is. Jira text is rendered as text only.
  */
 export function WorkspaceItemsDialog() {
   const target = useUi((s) => s.itemsTarget);
   const ws = useAnubis((s) => s.workspaces.find((w) => w.id === target?.workspaceId));
   const close = () => useUi.getState().openDialog(null);
-  const [error, setError] = useState('');
   if (!target || !ws) return null;
-  const run = (p: Promise<string | null>) => void p.then((e) => setError(e ?? ''));
   return (
     <Modal
       title={`Items of “${ws.title}”`}
@@ -34,21 +34,36 @@ export function WorkspaceItemsDialog() {
         </button>
       }
     >
-      <ProjectsSection workspaceId={ws.id} chosen={ws.items.projects} run={run} autoFocus={target.section === 'projects'} />
-      <DirsSection workspaceId={ws.id} chosen={ws.items.dirs} run={run} setError={setError} autoFocus={target.section === 'dirs'} />
-      <JiraSection workspaceId={ws.id} chosen={ws.items.jira} run={run} autoFocus={target.section === 'jira'} />
-      {error && (
-        <p className="error" data-testid="wi-error">
-          {error}
-        </p>
-      )}
+      <ProjectsSection workspaceId={ws.id} chosen={ws.items.projects} autoFocus={target.section === 'projects'} />
+      <DirsSection workspaceId={ws.id} chosen={ws.items.dirs} autoFocus={target.section === 'dirs'} />
+      <JiraSection workspaceId={ws.id} chosen={ws.items.jira} autoFocus={target.section === 'jira'} />
     </Modal>
   );
 }
 
-type SectionProps = { workspaceId: string; chosen: string[]; run: (p: Promise<string | null>) => void; autoFocus: boolean };
+type SectionProps = { workspaceId: string; chosen: string[]; autoFocus: boolean };
 
-function ProjectsSection({ workspaceId, chosen, run, autoFocus }: SectionProps) {
+/** A section's own error line, and `run`, which shows a change's refusal (or a rejected call) there. */
+function useSectionError(): [string, (p: Promise<string | null>) => void] {
+  const [error, setError] = useState('');
+  const run = (p: Promise<string | null>) =>
+    void p.then(
+      (e) => setError(e ?? ''),
+      (err: unknown) => setError(`Not saved: ${reason(err)}`),
+    );
+  return [error, run];
+}
+
+function SectionError({ error, testId }: { error: string; testId: string }) {
+  return error ? (
+    <p className="error" role="alert" data-testid={testId}>
+      {error}
+    </p>
+  ) : null;
+}
+
+function ProjectsSection({ workspaceId, chosen, autoFocus }: SectionProps) {
+  const [error, run] = useSectionError();
   const { projects } = useProjectList();
   const [filter, setFilter] = useState('');
   const shown = useMemo(() => paletteFilter(filter, projects, (p) => `${p.key} ${p.title}`), [filter, projects]);
@@ -56,6 +71,7 @@ function ProjectsSection({ workspaceId, chosen, run, autoFocus }: SectionProps) 
     <section data-testid="wi-projects">
       <h4>Projects</h4>
       <input value={filter} placeholder="Filter projects" aria-label="Filter projects" onChange={(e) => setFilter(e.target.value)} data-testid="wi-project-filter" {...(autoFocus ? { 'data-autofocus': true } : {})} />
+      <SectionError error={error} testId="wi-project-error" />
       <div className="wi-list" role="group" aria-label="Projects">
         {projects.length === 0 && <p className="hint">No projects yet (the Projects view lists them).</p>}
         {shown.map((p) => {
@@ -74,15 +90,42 @@ function ProjectsSection({ workspaceId, chosen, run, autoFocus }: SectionProps) 
   );
 }
 
-function DirsSection({ workspaceId, chosen, run, setError, autoFocus }: SectionProps & { setError: (e: string) => void }) {
+function DirsSection({ workspaceId, chosen, autoFocus }: SectionProps) {
+  const [removeError, run] = useSectionError();
   const home = useAnubis((s) => s.home);
   const roots = useAnubis((s) => s.settings?.workspaceRoots);
   const [path, setPath] = useState('');
-  const add = async (raw: string) => {
-    const c = await window.anubis.workspaces.checkDir(raw);
-    if (!c.ok) return setError(c.error);
-    setPath('');
-    run(addItem(workspaceId, 'dirs', c.path));
+  const [problem, setProblem] = useState<DirProblem | null>(null);
+  const [busy, setBusy] = useState(false);
+  const check = checkFolder;
+  /** Checks and adds; null when added, else why not (also shown). */
+  const add = async (raw: string): Promise<string | null> => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      const c = await check(raw);
+      if (!c.ok) {
+        setProblem(c);
+        return c.error;
+      }
+      const err = await addItem(workspaceId, 'dirs', c.path).catch((e: unknown) => `Not saved: ${reason(e)}`);
+      if (err) setProblem({ error: err });
+      else setPath('');
+      return err;
+    } finally {
+      setBusy(false);
+    }
+  };
+  // Browse fills the field and checks it there: the person sees what was picked, then presses Add or fixes it.
+  const browse = async () => {
+    setProblem(null);
+    const picked = await pickFolder(roots?.[0], (error) => setProblem({ error }));
+    if (!picked) return;
+    setPath(picked);
+    setBusy(true);
+    const c = await check(picked);
+    setBusy(false);
+    if (!c.ok) setProblem(c);
   };
   return (
     <section data-testid="wi-dirs">
@@ -92,25 +135,28 @@ function DirsSection({ workspaceId, chosen, run, setError, autoFocus }: SectionP
           value={path}
           placeholder="~/dev/app"
           aria-label="Folder"
-          onChange={(e) => setPath(e.target.value)}
+          onChange={(e) => {
+            setPath(e.target.value);
+            setProblem(null);
+          }}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
               e.preventDefault();
-              if (path.trim()) void add(path);
+              if (path.trim() && !busy) void add(path);
             }
           }}
           data-testid="wi-dir-input"
           {...(autoFocus ? { 'data-autofocus': true } : {})}
         />
-        <button type="button" className="btn" disabled={!path.trim()} onClick={() => void add(path)} data-testid="wi-dir-add">
-          Add
+        <button type="button" className="btn" disabled={!path.trim() || busy} onClick={() => void add(path)} data-testid="wi-dir-add">
+          {busy ? 'Checking…' : 'Add'}
         </button>
-        <button type="button" className="btn" onClick={() => void window.anubis.dialog.pickFolder(roots?.[0]).then((p) => {
-              if (p) void add(p);
-            })}>
+        <button type="button" className="btn" disabled={busy} onClick={() => void browse()} data-testid="wi-dir-browse">
           Browse…
         </button>
       </div>
+      <DirError problem={problem} retry={() => add(path)} onDone={(error) => setProblem(error ? { error } : null)} testId="wi-dir-error" />
+      <SectionError error={removeError} testId="wi-dir-remove-error" />
       <small>A folder that exists under a work folder. New session lists these first; a new shell opens in the first.</small>
       <ul className="wi-chosen">
         {chosen.map((d) => (
@@ -126,7 +172,8 @@ function DirsSection({ workspaceId, chosen, run, setError, autoFocus }: SectionP
   );
 }
 
-function JiraSection({ workspaceId, chosen, run, autoFocus }: SectionProps) {
+function JiraSection({ workspaceId, chosen, autoFocus }: SectionProps) {
+  const [error, run] = useSectionError();
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
   const [found, setFound] = useState<JiraIssueRow[] | null>(null);
@@ -137,7 +184,7 @@ function JiraSection({ workspaceId, chosen, run, autoFocus }: SectionProps) {
     setBusy(true);
     setNote('');
     try {
-      const res = await window.anubis.jira.search(text);
+      const res = await window.anubis.jira.search(text).catch((err: unknown) => ({ ok: false as const, error: `Could not search: ${reason(err)}` }));
       if (!res.ok) {
         setFound(null);
         // A key that Jira cannot read can still be added (the Jira view shows why later).
@@ -175,6 +222,7 @@ function JiraSection({ workspaceId, chosen, run, autoFocus }: SectionProps) {
         </button>
       </div>
       {note && <small data-testid="wi-jira-note">{note}</small>}
+      <SectionError error={error} testId="wi-jira-error" />
       <div className="wi-list" role="group" aria-label="Jira issues found">
         {found?.map((i) => {
           const on = chosen.includes(i.key);

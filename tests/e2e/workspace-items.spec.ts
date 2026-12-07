@@ -1,10 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { launch, tempDir, typeLine, waitForFile } from './helpers';
+import { launch, tempDir, typeLine, waitForFile, pickHere } from './helpers';
+import type { ElectronApplication } from '@playwright/test';
 
 /**
- * A workspace's items, end to end, against the fake Jira (src/main/jira/fake.ts): a new workspace gets a project, a
+ * A workspace's items, end to end (edited from the workspace's menu or the empty workspace; the Sessions view shows
+ * only tabs and shells), against the fake Jira (src/main/jira/fake.ts): a new workspace gets a project, a
  * folder and a Jira issue found by a search; the project's tab opens with its main button; the folder is where a new
  * tab's shell starts and what New session lists first; the issue shows in the Jira view though it is not in the sprint.
  * A restart keeps the items; removing each one keeps its tab.
@@ -12,7 +14,21 @@ import { launch, tempDir, typeLine, waitForFile } from './helpers';
 
 const visibleTab = (page: Page) => page.locator('[data-testid="tab-view"]:not(.hidden)');
 const activeWs = (page: Page) => page.locator('[data-testid="ws-tab"][aria-selected="true"] [data-testid="ws-title"]');
-const panelItems = (page: Page) => page.getByTestId('ws-item');
+/** The shown workspace's items, as main stores them. */
+async function shownItems(page: Page): Promise<{ projects: string[]; dirs: string[]; jira: string[] }> {
+  return page.evaluate(async () => {
+    const st = await window.anubis.state.get();
+    return st.workspaces.find((w) => w.id === st.activeWorkspaceId)!.items;
+  });
+}
+/** The workspace's menu (right-click on its tab in the bar) → "Projects, folders, Jira…". */
+async function openItems(page: Page) {
+  await page.locator('[data-testid="ws-tab"][aria-selected="true"]').click({ button: 'right' });
+  await page.getByTestId('ws-items').click();
+  const dlg = page.getByTestId('workspace-items');
+  await expect(dlg).toBeVisible();
+  return dlg;
+}
 async function settle(page: Page): Promise<void> {
   await page.waitForTimeout(700); // the layout save is debounced
 }
@@ -77,10 +93,11 @@ test('workspace items: a project, a folder and a Jira issue found by search; kep
     // Folders: refused outside a work folder, accepted under one.
     await dlg.getByTestId('wi-dir-input').fill('/');
     await dlg.getByTestId('wi-dir-add').click();
-    await expect(dlg.getByTestId('wi-error')).toContainText('Not under a work folder');
+    await expect(dlg.getByTestId('wi-dir-error')).toContainText('Not under a work folder');
     await dlg.getByTestId('wi-dir-input').fill(join(dir, 'missing'));
     await dlg.getByTestId('wi-dir-add').click();
-    await expect(dlg.getByTestId('wi-error')).toContainText('does not exist');
+    await expect(dlg.getByTestId('wi-dir-error')).toContainText('does not exist');
+    await expect(dlg.getByTestId('wi-dir-error-add-root')).toHaveCount(0);
     await dlg.getByTestId('wi-dir-input').fill(`${app1}/`);
     await dlg.getByTestId('wi-dir-add').click();
     await expect(dlg.locator(`[data-testid="wi-dir"][data-path="${app1}"]`)).toBeVisible();
@@ -106,8 +123,9 @@ test('workspace items: a project, a folder and a Jira issue found by search; kep
     await dlg.getByTestId('wi-done').click();
     await expect(dlg).toHaveCount(0);
 
-    // The items panel lists all three; the project's tab shows its main button.
-    await expect(panelItems(page)).toHaveCount(3);
+    // Main holds all three; the Sessions view lists only tabs and shells; the project's tab shows its main button.
+    expect(await shownItems(page)).toEqual({ projects: ['NOJIRA-demo'], dirs: [app1], jira: ['ABC-2'] });
+    await expect(page.getByTestId('ws-items')).toHaveCount(0);
     await expect(page.getByTestId('tab')).toHaveCount(1);
     await expect(visibleTab(page).getByTestId('project-tab')).toHaveAttribute('data-key', 'NOJIRA-demo');
     await expect(visibleTab(page).getByTestId('project-tab-main')).toHaveText('Start');
@@ -130,6 +148,7 @@ test('workspace items: a project, a folder and a Jira issue found by search; kep
 
     // A new tab with nothing focused opens in the workspace's first folder.
     await page.getByTestId('new-tab').click();
+    await pickHere(page);
     await expect(page.getByTestId('tab')).toHaveCount(2);
     await page.waitForTimeout(1200);
     await visibleTab(page).locator('.xterm').click();
@@ -149,14 +168,19 @@ test('workspace items: a project, a folder and a Jira issue found by search; kep
   try {
     await page.getByTestId('ws-tab').filter({ hasText: 'Example project' }).click();
     await expect(activeWs(page)).toHaveText('Example project');
-    await expect(panelItems(page)).toHaveCount(3);
     await expect(page.getByTestId('tab')).toHaveCount(2);
 
-    // Removing each item keeps every tab.
-    for (const kind of ['projects', 'dirs', 'jira']) {
-      await page.locator(`[data-testid="ws-item"][data-kind="${kind}"] [data-testid="ws-item-remove"]`).click();
-    }
-    await expect(panelItems(page)).toHaveCount(0);
+    // Removing each item, from the workspace's menu, keeps every tab.
+    const dlg = await openItems(page);
+    await expect(dlg.locator('[data-testid="wi-project"][data-chosen]')).toHaveCount(1);
+    await dlg.locator('[data-testid="wi-project"][data-key="NOJIRA-demo"] input').uncheck();
+    await dlg.locator(`[data-testid="wi-dir"][data-path="${app1}"] button`).click();
+    await dlg.locator('[data-testid="wi-jira-chosen"][data-key="ABC-2"] button').click();
+    await expect(dlg.getByTestId('wi-dir')).toHaveCount(0);
+    await expect(dlg.getByTestId('wi-jira-chosen')).toHaveCount(0);
+    await expect(dlg.locator('[data-testid="wi-project"][data-chosen]')).toHaveCount(0);
+    await dlg.getByTestId('wi-done').click();
+    expect(await shownItems(page)).toEqual({ projects: [], dirs: [], jira: [] });
     await expect(page.getByTestId('tab')).toHaveCount(2);
     // With no item left, the automatic name falls back to `Workspace N`.
     await expect(activeWs(page)).toHaveText(/^Workspace \d+$/);
@@ -200,16 +224,81 @@ test('add to a workspace from the Projects view, the Jira view and the palette',
     await page.getByTestId('add-to-workspace-item').filter({ hasText: 'Example project' }).click();
     await expect(page.getByTestId('jira-workspace').getByTestId('jira-issue')).toHaveCount(1);
 
-    // The items panel shows both; the palette removes one.
+    // The workspace holds both; the palette removes one.
     await page.getByTestId('view-sessions').click();
-    await expect(panelItems(page)).toHaveCount(2);
+    expect(await shownItems(page)).toEqual({ projects: ['NOJIRA-demo'], dirs: [], jira: ['ABC-1'] });
     await page.keyboard.press('Control+Shift+P');
     await page.getByTestId('palette-input').fill('workspace: remove ABC-1');
     await page.keyboard.press('Enter');
-    await expect(panelItems(page)).toHaveCount(1);
-    await expect(panelItems(page)).toHaveAttribute('data-value', 'NOJIRA-demo');
+    await expect.poll(() => shownItems(page)).toEqual({ projects: ['NOJIRA-demo'], dirs: [], jira: [] });
   } finally {
     await app.close();
   }
 });
 
+
+/** Replaces one IPC handler in main for this run (the real one checks the sender; a stub needs no check). */
+async function stubIpc(app: ElectronApplication, channel: string, answer: { value?: unknown; error?: string }): Promise<void> {
+  await app.evaluate(({ ipcMain }, { channel, answer }) => {
+    ipcMain.removeHandler(channel);
+    ipcMain.handle(channel, () => {
+      if (answer.error) throw new Error(answer.error);
+      return answer.value;
+    });
+  }, { channel, answer });
+}
+
+test('folders: Browse fills the field; errors show under the input; a folder outside the work folders can become one', async () => {
+  const { dir, app1, userData, env } = seedProfile();
+  const other = join(dir, 'other');
+  mkdirSync(other);
+  const { app, page } = await launch(userData, env);
+  try {
+    await page.getByTestId('ws-add').click();
+    await page.getByTestId('ws-empty-items').click();
+    const dlg = page.getByTestId('workspace-items');
+    const input = dlg.getByTestId('wi-dir-input');
+    const error = dlg.getByTestId('wi-dir-error');
+
+    // Browse puts the picked folder in the field and checks it there; nothing is added until Add.
+    await stubIpc(app, 'dialog:pickFolder', { value: { path: app1 } });
+    await dlg.getByTestId('wi-dir-browse').click();
+    await expect(input).toHaveValue(app1);
+    await expect(error).toHaveCount(0);
+    await expect(dlg.getByTestId('wi-dir')).toHaveCount(0);
+    await dlg.getByTestId('wi-dir-add').click();
+    await expect(dlg.locator(`[data-testid="wi-dir"][data-path="${app1}"]`)).toBeVisible();
+    await expect(input).toHaveValue('');
+
+    // A folder the shells cannot see is said, right under the input.
+    await stubIpc(app, 'dialog:pickFolder', { value: { error: 'This folder is not visible inside Ubuntu: \\\\wsl.localhost\\Debian\\x' } });
+    await dlg.getByTestId('wi-dir-browse').click();
+    await expect(error).toContainText('not visible inside Ubuntu');
+    await expect(input).toHaveValue('');
+    // The error sits right under its input row, not at the bottom of the dialog.
+    const inputBox = (await input.boundingBox())!;
+    const errorBox = (await error.boundingBox())!;
+    expect(errorBox.y).toBeGreaterThanOrEqual(inputBox.y + inputBox.height);
+    expect(errorBox.y - (inputBox.y + inputBox.height)).toBeLessThan(40);
+
+    // Outside every work folder: one click adds it as a work folder, then adds it to the workspace.
+    await input.fill(other);
+    await dlg.getByTestId('wi-dir-add').click();
+    await expect(error).toContainText('Not under a work folder');
+    const addRoot = dlg.getByTestId('wi-dir-error-add-root');
+    await expect(addRoot).toHaveAttribute('title', new RegExp(`Adds ${other} to the work folders`));
+    await addRoot.click();
+    await expect(dlg.locator(`[data-testid="wi-dir"][data-path="${other}"]`)).toBeVisible();
+    await expect(error).toHaveCount(0);
+    expect((await page.evaluate(() => window.anubis.settings.get())).workspaceRoots).toContain(other);
+
+    // A rejected check is shown, not lost.
+    await stubIpc(app, 'workspaces:checkDir', { error: 'wsl.exe timed out' });
+    await input.fill(join(dir, 'missing'));
+    await input.press('Enter');
+    await expect(error).toContainText('Could not check this folder: wsl.exe timed out');
+    await expect(dlg.getByTestId('wi-dir-add')).toHaveText('Add');
+  } finally {
+    await app.close();
+  }
+});

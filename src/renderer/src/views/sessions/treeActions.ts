@@ -5,7 +5,7 @@ import { persistNow, useAnubis } from '../../store';
 import { newId } from '../../ids';
 import { orchestratorTab, tabForProjectKey as tabForKey } from '../../tabs';
 import { useUi } from '../../ui';
-import { closeWindowNow, newShellWindow } from '../../actions';
+import { closeWindowNow, newShellPane } from '../../actions';
 import { setPendingPlacement } from '../../dock';
 import { revealWindow } from '../../components/TabView';
 
@@ -52,9 +52,9 @@ export function showPromptPath(g: GhostNode): void {
   });
 }
 
-/** "Split as worker": a new shell split right of the orchestrator, in its cwd, with the orchestrator as parent. */
+/** "Split as worker": a new shell split right of the orchestrator (its folder preselected), with it as parent. */
 export function splitAsWorker(orchWinId: string): void {
-  void newShellWindow(undefined, 'right', orchWinId, orchWinId);
+  newShellPane(undefined, 'right', orchWinId, orchWinId);
 }
 
 /** Moves a window to another tab (its pane is taken out of one dockview and added to the other; the shell stays). */

@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, Columns2, CornerUpLeft, FolderInput, Info, Palette, Pencil, Play, Plus, RotateCcw, SquareTerminal, Trash2, Unlink, X, Link } from 'lucide-react';
 import { TitleSchema, type Tab } from '../../../../shared/state';
 import { buildTree, ghostLabel, type GhostNode, type TabNode, type Tree, type WinNode } from '../../../../shared/sessionsTree';
 import { COLOR_HEX } from '../../colors';
 import { useShallow } from 'zustand/react/shallow';
 import { activeWorkspaceTabs, useAnubis } from '../../store';
-import { useUi } from '../../ui';
-import { closeTabAsked, closeWindowAsked, newShellWindow } from '../../actions';
+import { useUi, anchorUnder } from '../../ui';
+import { closeTabAsked, closeWindowAsked, newShellPane } from '../../actions';
 import { canResume, resumeAllInTab, resumeWindow } from '../../resume';
 import { revealWindow } from '../../components/TabView';
 import { Badge, IconButton, KeyTag, Menu, Row, StatusDot, statusText, useNow, type MenuItem } from '../../components/ui';
@@ -337,6 +337,17 @@ function InlineEdit({ initial, label, onDone }: { initial: string; label: string
 
 type RowProps = Record<string, unknown>;
 
+/**
+ * Double-click anywhere on a row (not on its buttons) opens the name-and-colour editor under the row. A window row's
+ * first click has already revealed the window.
+ */
+function editOnDoubleClick(kind: 'tab' | 'win', id: string) {
+  return (e: MouseEvent) => {
+    if ((e.target as HTMLElement).closest('button, input')) return;
+    useUi.getState().openEdit({ kind, id, ...anchorUnder(e.currentTarget) });
+  };
+}
+
 function colorAt(kind: 'tab' | 'win', id: string, selector: string) {
   const r = document.querySelector(selector)?.getBoundingClientRect();
   useUi.getState().openColor({ kind, id, x: (r?.left ?? 60) + 20, y: (r?.bottom ?? 60) + 4 });
@@ -378,7 +389,7 @@ function TabRow({
         useUi.getState().openDialog('new-session');
       },
     },
-    { label: 'New shell here', icon: SquareTerminal, onSelect: () => newShellWindow(tab.id, 'right') },
+    { label: 'New shell here', icon: SquareTerminal, onSelect: () => void newShellPane(tab.id, 'right') },
     {
       label: 'Move to workspace…',
       icon: FolderInput,
@@ -408,6 +419,8 @@ function TabRow({
       data-tab-id={tab.id}
       className={active ? 's-tab active' : 's-tab'}
       onClick={() => useAnubis.getState().setActiveTab(tab.id)}
+      onDoubleClick={editOnDoubleClick('tab', tab.id)}
+      title="Double-click to edit its name and colour"
       actions={<Menu label={`Tab “${tab.title}”`} size="sm" testId="tab-more" items={items} />}
       {...props}
     >
@@ -416,9 +429,7 @@ function TabRow({
       {editing ? (
         <InlineEdit initial={tab.title} label="Tab name" onDone={done} />
       ) : (
-        <span className="row-name tab-title" onDoubleClick={() => onEdit(true)} title="Double-click to rename">
-          {tab.title}
-        </span>
+        <span className="row-name tab-title">{tab.title}</span>
       )}
       {tab.projectKey && <KeyTag>{tab.projectKey}</KeyTag>}
       <Badge count={needs} tone="red" title="windows that need you" testId="tab-badge" />
@@ -496,7 +507,7 @@ function WinRow({
       aria-selected={focused}
       aria-label={win.title}
       onClick={() => revealWindow(win.id)}
-      onDoubleClick={() => onEdit(true)}
+      onDoubleClick={editOnDoubleClick('win', win.id)}
       title={`${win.title}\n${win.cwd}${lifted ? '\n(its orchestrator has ended: shown at the tab level)' : ''}`}
       actions={
         <>

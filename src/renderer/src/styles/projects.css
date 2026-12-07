@@ -25,7 +25,7 @@
 .tb-item.tb-next .tb-item-title { flex: none; }
 .tb-item.tb-next .tb-item-why { grid-column: 1 / -1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .tb-needs { margin-right: 6px; color: var(--tone-red); font-weight: 600; }
-.sv-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 0 8px 8px; }
+.sv-actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; padding: 0 8px 8px; }
 .sv-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
 .btn.sm { height: 22px; padding: 0 8px; font-size: var(--fs-label); }
 .refresh { display: inline-flex; align-items: center; gap: 2px; }

@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import { useAnubis } from './store';
 import { TabView, revealWindow } from './components/TabView';
-import { ColorPopover, ConfirmDialog, ContextMenuHost } from './components/Overlays';
+import { ColorPopover, ConfirmDialog, ContextMenuHost, ItemEditPopover } from './components/Overlays';
+import { ClaudeCodeDialog } from './components/ClaudeCodeDialog';
 import { CommandPalette } from './components/CommandPalette';
 import { ResumeBanner } from './components/ResumeBanner';
 import { SHORTCUT_ACTIONS } from './commands';
@@ -15,10 +16,10 @@ import { ProjectDialog } from './components/projects/ProjectDialog';
 import { ProviderImportDialog } from './components/projects/ProviderImportDialog';
 import { Toolbar } from './components/toolbar/Toolbar';
 import { WorkspaceBar } from './components/shell/WorkspaceBar';
-import { newShellWindow } from './actions';
+import { newShellPane } from './actions';
 import { startProjectsSync } from './projects';
 import { startProviders } from './providers';
-import { startAutoNames } from './autoNames';
+import { startPanePoll } from './panePoll';
 import { ActivityBar } from './components/shell/ActivityBar';
 import { Sidebar } from './components/shell/Sidebar';
 import { StatusBar } from './components/shell/StatusBar';
@@ -34,7 +35,7 @@ function EmptyWorkspace() {
     <div className="ws-empty" data-testid="ws-empty">
       <p>No tabs in this workspace.</p>
       <div className="ws-empty-actions">
-        <button className="btn" data-testid="ws-empty-shell" onClick={() => void newShellWindow()}>
+        <button className="btn" data-testid="ws-empty-shell" onClick={() => void newShellPane()}>
           New shell
         </button>
         <button className="btn" data-testid="ws-empty-session" onClick={() => useUi.getState().openDialog('new-session')}>
@@ -68,7 +69,7 @@ export function App() {
     const stopJira = startJiraPolling();
     const stopProjects = startProjectsSync();
     const stopProviders = startProviders();
-    const stopAutoNames = startAutoNames();
+    const stopPanePoll = startPanePoll();
     const stopFollow = startFollowingOrchestrators();
     // App shortcuts (src/shared/shortcuts.ts). A focused terminal swallows the same keys (terminals.ts), so none
     // reaches the shell. Copy, paste and find belong to the focused terminal or input and are not handled here.
@@ -92,7 +93,7 @@ export function App() {
       stopJira();
       stopProjects();
       stopProviders();
-      stopAutoNames();
+      stopPanePoll();
       stopFollow();
       window.removeEventListener('keydown', onKey, true);
       offTerminal();
@@ -106,10 +107,10 @@ export function App() {
       style={{ gridTemplateColumns: sidebarOpen ? `var(--activity-w) ${sidebarWidth}px minmax(0, 1fr)` : 'var(--activity-w) minmax(0, 1fr)' }}
       data-testid="app"
     >
+      <WorkspaceBar />
       <ActivityBar />
       {sidebarOpen && <Sidebar />}
       <main className="main" data-testid="main">
-        <WorkspaceBar />
         <Toolbar />
         <ResumeBanner />
         {/* Every workspace's tabs stay mounted (their shells keep running); only the shown tab is visible. */}
@@ -131,6 +132,8 @@ export function App() {
       {noRoots && <FirstRunDialog />}
       <ContextMenuHost />
       <ColorPopover />
+      <ItemEditPopover />
+      <ClaudeCodeDialog />
       <ConfirmDialog />
     </div>
   );

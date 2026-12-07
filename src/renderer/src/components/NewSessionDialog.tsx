@@ -9,14 +9,18 @@ import { paletteFilter } from '../../../shared/palette';
 import { useShallow } from 'zustand/react/shallow';
 import { activeWorkspaceTabs, useAnubis } from '../store';
 import { useUi } from '../ui';
-import { launchInNewWindow } from '../launch';
+import { launchHere, launchInNewWindow } from '../launch';
+import { DirError, type DirProblem } from './DirError';
 import { orchestratorTab } from '../tabs';
 import { isOrchestratorOf } from '../../../shared/state';
 import { Modal } from './ui';
+import { pickFolder } from '../folders';
 
 const NEW_TAB = '__new__';
 /** The orchestrator's own tab in a workspace that lists its project (`orchestratorTab`), made there when missing. */
 const ORCH_TAB = '__orch__';
+/** The shell whose Claude Session button opened the dialog: the session starts there (offered only then). */
+const THIS_SHELL = '__here__';
 
 /** The project key a session name starts with. */
 const keyOf = (name: string) => /^([A-Z][A-Z0-9]*-\d+|NOJIRA-[a-z0-9-]+)/.exec(name)?.[1];
@@ -50,9 +54,10 @@ export function NewSessionDialog() {
   const [worktree, setWorktree] = useState('');
   const [mode, setMode] = useState<PermissionMode>(settings?.defaultPermissionMode ?? 'auto');
   const [tabId, setTabId] = useState(() =>
-    prefill ? (hasOrchestratorTab(prefill.name) ? ORCH_TAB : (tabs.find((t) => t.projectKey === prefill.key)?.id ?? NEW_TAB)) : (activeTabId ?? NEW_TAB),
+    prefill?.winId ? THIS_SHELL : prefill ? (hasOrchestratorTab(prefill.name) ? ORCH_TAB : (tabs.find((t) => t.projectKey === prefill.key)?.id ?? NEW_TAB)) : (activeTabId ?? NEW_TAB),
   );
-  const [error, setError] = useState('');
+  const [problem, setProblem] = useState<DirProblem | null>(null);
+  const setError = (error: string) => setProblem(error ? { error } : null);
   const [busy, setBusy] = useState(false);
   const close = () => useUi.getState().openDialog(null);
 
@@ -86,23 +91,29 @@ export function NewSessionDialog() {
   const wtOk = worktree === '' || WORKTREE_RE.test(worktree);
   const canLaunch = !!cwd && nameOk && wtOk && !busy;
 
-  const submit = async () => {
-    if (!canLaunch) return;
+  /** Null when launched, else why not (also shown). */
+  const submit = async (): Promise<string | null> => {
+    if (!canLaunch) return null;
     setBusy(true);
     setError('');
+    const spec = { cwd, name, permissionMode: mode, ...(promptPath ? { promptPath } : {}), ...(worktree ? { worktree } : {}) };
+    if (tabId === THIS_SHELL && prefill?.winId) {
+      const res = await launchHere(prefill.winId, spec);
+      setBusy(false);
+      if (res.ok) close();
+      else setProblem({ error: res.error, ...(res.outside ? { outside: res.outside } : {}) });
+      return res.ok ? null : res.error;
+    }
     const key = keyOf(name);
     let target = tabId;
     // The orchestrator's tab; when the name no longer names one, the project's tab here, else a new tab.
     if (target === ORCH_TAB) target = (key && orchestratorTab(key, name)) || (tabs.find((t) => key && t.projectKey === key)?.id ?? NEW_TAB);
     if (target === NEW_TAB) target = useAnubis.getState().addTab(key ?? name.slice(0, 30), undefined, key);
-    const res = await launchInNewWindow(
-      target,
-      { cwd, name, permissionMode: mode, ...(promptPath ? { promptPath } : {}), ...(worktree ? { worktree } : {}) },
-      key,
-    );
+    const res = await launchInNewWindow(target, spec, key);
     setBusy(false);
     if (res.ok) close();
     else setError(res.error);
+    return res.ok ? null : res.error;
   };
 
   const branchOf = (path: string) => repos?.find((r) => r.path === path)?.branch ?? null;
@@ -167,7 +178,7 @@ export function NewSessionDialog() {
             className="btn"
             data-testid="ns-other"
             onClick={() =>
-              void window.anubis.dialog.pickFolder(settings?.workspaceRoots[0]).then((p) => {
+              void pickFolder(settings?.workspaceRoots[0]).then((p) => {
                 if (!p) return;
                 setOther(p);
                 choose(p, null);
@@ -233,6 +244,7 @@ export function NewSessionDialog() {
         <label>
           Tab
           <select value={tabId} onChange={(e) => setTabId(e.target.value)} data-testid="ns-tab">
+            {prefill?.winId && <option value={THIS_SHELL}>This shell</option>}
             {(tabId === ORCH_TAB || hasOrchestratorTab(name)) && <option value={ORCH_TAB}>The orchestrator's tab</option>}
             {tabs.map((t) => (
               <option key={t.id} value={t.id}>
@@ -246,11 +258,7 @@ export function NewSessionDialog() {
       <p className="hint">
         {settings?.autoEnter ? 'The line is typed and Enter is sent after 300 ms.' : 'The line is typed at the prompt. Read it, then press Enter yourself.'}
       </p>
-      {error && (
-        <p className="error" data-testid="ns-error">
-          {error}
-        </p>
-      )}
+      <DirError problem={problem} retry={submit} onDone={(error) => setError(error ?? '')} testId="ns-error" />
     </Modal>
   );
 }

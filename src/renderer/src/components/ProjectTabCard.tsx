@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { orchestratorMenu, projectActions } from '../../../shared/projectModel';
 import { contextOf, openOrchestrator, runProjectAction, useProjectList } from '../projects';
 import { useAnubis } from '../store';
-import { newShellWindow } from '../actions';
+import { newShellPane } from '../actions';
 import { KeyTag } from './ui';
 
 /**
@@ -48,7 +48,7 @@ export function ProjectTabCard({ tabId }: { tabId: string }) {
           </button>
         )
       )}
-      <button type="button" className="btn" onClick={() => void newShellWindow(tabId)}>
+      <button type="button" className="btn" onClick={() => void newShellPane(tabId)}>
         New shell
       </button>
       {note && <p className="hint">{note}</p>}

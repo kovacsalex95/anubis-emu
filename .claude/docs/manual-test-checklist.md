@@ -19,6 +19,12 @@ a fresh profile, so the first-run steps show.
 6. New session → pick the scratch repo, name `TEST-1 · orch`, a prompt file → the line is typed, then Enter follows
    ("Press Enter for me" is on). Status goes starting → busy → idle; Shift+Enter in Claude's prompt adds a newline.
    Turn "Press Enter for me" off: the next launch types the line and waits for your Enter.
+   In a fresh shell (Windows: inside WSL; macOS: check the buttons grey out while `vim` runs, `tpgid` from `ps`),
+   the pane header shows **Claude Code** and **Claude Session** (icons only on a narrow pane). `vim` there: both
+   disabled, "The shell is busy". Claude Code with a two-line starter prompt: `claude … "$(cat '…/prompts/…')"` is
+   typed into that shell, Claude gets both lines, the window is named after the folder; the buttons hide while it
+   runs and come back after `/exit`. Claude Session: New session with "This shell" and the folder filled in; it
+   starts in that shell. `cd /tmp` then Claude Code: refused, and Add as a work folder and continue starts it.
 7. Close the window while busy → confirm dialog. Quit with a busy session → quit dialog lists it.
 8. Restart: the resume banner offers the session; Resume types `claude --resume …`.
 9. Run `sleep 300 &` in a shell, then launch into it: allowed (background job is not "busy").
@@ -34,17 +40,25 @@ a fresh profile, so the first-run steps show.
 17. Workspaces: + makes `Workspace N`; a long job started in one finishes while another is shown; each keeps its
     selected tab across switches and a restart; the next / previous / 1…9 workspace keys switch and type nothing
     into the shell.
-18. `cd` into a subfolder of the scratch repo, then split right, use the Shell button and New tab: `pwd` in each new
-    shell prints the subfolder (macOS: `lsof`; Windows: `readlink` inside WSL). The pane shows `<repo> · <branch>`;
+18. `cd` into a subfolder of the scratch repo, then split right, use the Shell button and New tab: each shows a
+    folder picker with the subfolder first and selected; Enter opens the shell, and `pwd` in each prints the subfolder (macOS: `lsof`; Windows: `readlink` inside WSL). ↓ picks a workspace folder or home instead; Escape and the
+    picker's `×` leave no window (a New tab's picker takes its tab with it); quitting with a picker open and starting
+    again shows no empty pane. The pane shows `<repo> · <branch>`;
     after `cd ..` and a click on another pane and back, the name follows. Rename it: it stops; right-click →
-    Automatic name brings it back.
+    Automatic name brings it back. With the shell renamed, `cd` into another folder: the pane's folder follows within
+    about 2 s without a click; `cd /` shows `/` there, while a split still opens in the last accepted folder (Windows:
+    `cd /mnt/c/…` shows it too; macOS: no visible slowdown with several panes). Double-click a tab row, a shell row and a pane's title: one editor with the name
+    (selected), the colours and Automatic name; Enter saves both name and colour, Escape keeps both.
 19. A project's main-button menu → New orchestrator… → `api`: META gets `/start <KEY> api` (built-in list: New
     session as `<KEY> · orch api`); its workers show under it in the Sessions tree, the main button still Focuses the
     first orchestrator. The same menu's New session (no orchestrator)… opens New session as `<KEY> · main`.
-20. A new workspace → Add projects, folders, Jira…: tick a project (its orchestrator's tab opens, or a tab with
-    Start), add a folder with Browse… (a folder outside the work folders is refused), find a Jira issue by key, by
+20. The Sessions view shows only the tabs and shells, under Tab and Shell (no items lists, no `+ Session`; New
+    Claude session is in its `⋯` menu). A new workspace → Add projects, folders, Jira… (later: right-click its tab →
+    Projects, folders, Jira…, or a new shell's picker → Add folder…, which also opens the shell there): tick a project (its orchestrator's tab opens, or a tab with
+    Start), add a folder with Browse… (it fills the field; Add stores it; a folder outside the work folders is refused, the
+    error shows under the input and offers Add as a work folder and continue), find a Jira issue by key, by
     link and by a search with quotes in it. New tab there opens in the folder (`pwd`); New session lists it first. The
-    Jira view shows the issue under "Workspace". Restart: the items are kept. `×` on each: every tab stays.
+    Jira view shows the issue under "Workspace". Restart: the items are kept. Remove each in the picker: every tab stays.
 21. Two workspaces list the same project; its menu → New orchestrator… → `web`: once its source lists `web` (or a
     window named `<KEY> · orch web` opens), both workspaces have a `<KEY> · orch web` tab; its window opens in the
     shown workspace's tab. Restart: no tab doubled. Remove the project from one workspace, start `db`: only the other
@@ -66,9 +80,21 @@ a fresh profile, so the first-run steps show.
 ## Windows (experimental) extras
 - Without WSL: an error box says WSL 2 is needed (with the install hint) and the app quits.
 - With WSL: windows open the distro's login shell in the Linux folder; the cwd shown is a Linux path.
+- Close windows every way (pane `×`, the tree's `×`, right-click → Close window, Close tab, deleting a workspace),
+  including a split just made: the app stays up (a double kill of a ConPTY used to crash it, `0xc0000374`).
 - Prompt file Browse… inside `\\wsl.localhost\…` works; a `C:\` file is mapped to `/mnt/c/…`.
-- A workspace folder picked with Browse… inside `\\wsl.localhost\…` is stored as its Linux path and accepted under a
-  work folder; a typed `~/dev/app` resolves to the distro's home.
+- Workspace folders (DevTools open: no unhandled rejection in the console at any step). In the workspace's
+  "Projects, folders, Jira…" dialog:
+  - Browse… inside `\\wsl.localhost\<distro>\…` under a work folder: the field shows its Linux path (`/home/…`),
+    no error; Add stores it.
+  - Browse… in another distro (or a network share): the field stays empty and "This folder is not visible inside
+    <distro>" shows right under the input.
+  - Browse… on `C:\…`: the field shows `/mnt/c/…`; outside the work folders the error offers **Add as a work folder
+    and continue** (its tooltip warns that `/mnt/…` is slow); one click adds both the work folder (Settings → General
+    lists it) and the workspace folder.
+  - Typed `C:\Users\<you>\…`, `C:/Users/<you>/…`, `/mnt/c/Users/<you>/…` and `~/dev/x`: each is checked (the Add
+    button reads "Checking…" while `wsl.exe` runs); the first three name the same `/mnt/c/…` folder; `~/dev/x`
+    resolves to the distro's home.
 - Status dots follow the session (ps inside WSL); "needs you" works with the app's hook installed inside the distro
   (its handler under the distro's `~/.local/share/anubis-emu/hooks/`).
 - Notifications show the app name (AppUserModelId).
