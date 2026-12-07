@@ -87,3 +87,5 @@
 .wi-row .row-name, .wi-chosen .row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wi-chosen { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .wi-chosen li { display: flex; align-items: center; gap: 8px; font-size: var(--fs-2); }
+.dir-error { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.dir-error .error { margin: 0; font-size: var(--fs-2); overflow-wrap: anywhere; }
