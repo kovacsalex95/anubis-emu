@@ -101,6 +101,8 @@ test('a worker launch file is a ghost under its orchestrator; Launch opens its c
   await expect(worker).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.locator('.pane-head.focused')).toHaveAttribute('data-win-id', workerId);
+  // Enter focuses the worker's terminal on the next frame: wait for it, or it takes the focus back from the tab row.
+  await expect.poll(() => page.evaluate(() => document.activeElement?.classList.contains('xterm-helper-textarea'))).toBe(true);
   await page.getByTestId('tab').first().focus();
   await page.keyboard.press('ArrowDown');
   await expect(orchRow).toBeFocused();
