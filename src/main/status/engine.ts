@@ -7,7 +7,7 @@ import { descendantsNamed, type ProcessSource, type ProcTable } from '../proc';
 import type { PtyManager } from '../pty';
 import type { Store } from '../store';
 import { readAgents, type Agent } from './agents';
-import { computeStatus, STARTING_MS } from './compute';
+import { computeStatus, programInForeground, STARTING_MS } from './compute';
 import { eventsDirOf, EventsTailer } from './events';
 
 type Deps = {
@@ -178,10 +178,12 @@ export class StatusEngine {
         follow.push({ winId: win.id, agent: res.agent, talked });
       }
       const prev = this.statuses[win.id];
+      const atRest = res.status === 'shell' || res.status === 'exited';
       next[win.id] = {
         status: res.status,
         since: prev && prev.status === res.status ? prev.since : now,
         ...(eventsOn ? {} : { needsYouOff: true }),
+        ...(atRest && programInForeground(ptys.pid(win.id), this.table) ? { foreground: true as const } : {}),
       };
       if (res.status === 'needs-you' && prev?.status !== 'needs-you') this.deps.onNeedsYou(win);
       if (res.status === 'idle' && prev?.status === 'busy') this.deps.onFinished?.(win);

@@ -48,3 +48,15 @@ export function computeStatus(i: StatusInput): StatusResult {
   if (i.win.claude?.seen) return { status: 'exited' };
   return { status: 'shell' };
 }
+
+/**
+ * Whether a program, not the shell, holds the shell's terminal: its foreground process group (`tpgid`) is another
+ * group. False when the table does not say (macOS without `tpgid`, a shell not seen yet).
+ */
+export function programInForeground(shellPid: number | undefined, table: ReadonlyMap<number, ProcStat>): boolean {
+  if (shellPid === undefined) return false;
+  const st = table.get(shellPid);
+  const fg = st?.tpgid;
+  if (st === undefined || fg === undefined || fg <= 0) return false;
+  return fg !== (st.pgid !== undefined && st.pgid > 0 ? st.pgid : shellPid);
+}

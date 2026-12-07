@@ -188,6 +188,8 @@ export function registerIpc(handle: Handle, s: Services, quitting: () => boolean
     const next = store.update((st) => ({ ...st, settings: { ...st.settings, ...patch } }));
     const a = before;
     const b = next.settings;
+    // A folder refused before may be under a new work folder now ("Add as a work folder and continue").
+    if (a.workspaceRoots.join('\0') !== b.workspaceRoots.join('\0')) accepted.clear();
     if (a.metaRoot !== b.metaRoot || a.workspaceRoots.join('\0') !== b.workspaceRoots.join('\0') || a.defaultPermissionMode !== b.defaultPermissionMode) {
       s.meta.invalidate();
       void s.readyJobs.rescan();

@@ -11,7 +11,8 @@ import type { ProvidersApi } from './providersApi';
 import type { Platform } from './shortcuts';
 import type { CloudIdResult, JiraIssueResult, JiraSearchResult, JiraSettingsPatch, JiraSprint, JiraStatus, JiraTestResult, SetTokenResult } from './jira';
 
-export type LaunchResult = { ok: true; sessionId: string } | { ok: false; error: string };
+/** `outside`: refused only because no work folder holds the folder, which could become one. */
+export type LaunchResult = { ok: true; sessionId: string } | { ok: false; error: string; outside?: string };
 export type { SettingsPatch };
 
 /** The one object the preload exposes as `window.anubis`. No "run command" function. */

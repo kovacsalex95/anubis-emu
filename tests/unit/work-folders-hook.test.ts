@@ -81,7 +81,7 @@ describe('work folders: path checks', () => {
   it('accepts a cwd under any root, refuses one outside all, and one escaping through a symlink', () => {
     expect(validateSpec({ cwd: join(a, 'r1'), name: 'x' }, [a, b]).ok).toBe(true);
     expect(validateSpec({ cwd: join(b, 'r2'), name: 'x' }, [a, b]).ok).toBe(true);
-    expect(validateSpec({ cwd: outside, name: 'x' }, [a, b])).toEqual({ ok: false, error: 'the directory is not under a work folder' });
+    expect(validateSpec({ cwd: outside, name: 'x' }, [a, b])).toEqual({ ok: false, error: 'the directory is not under a work folder', outside });
     expect(validateSpec({ cwd: join(a, 'escape'), name: 'x' }, [a, b]).ok).toBe(false);
   });
   it('refuses every launch while no root is set', () => {
