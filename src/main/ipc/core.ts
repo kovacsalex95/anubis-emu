@@ -22,6 +22,8 @@ import { checkDir, WorkspaceItemsInputSchema, type DirCheck } from '../../shared
 import { acceptLiveCwd, liveFolders } from '../liveCwd';
 import { gitBranch } from '../gitBranch';
 import { registerViewsIpc } from '../views/ipc';
+import { registerNotesIpc } from '../notes/ipc';
+import { log, errText } from '../log';
 
 const MAX_LAYOUT_BYTES = 2 * 1024 * 1024;
 
@@ -35,6 +37,7 @@ export function registerIpc(handle: Handle, s: Services, quitting: () => boolean
   const Cols = z.number().int().min(2).max(1000);
   const Rows = z.number().int().min(1).max(500);
   const pushSettings = (settings: Settings) => page.send('settings:changed', settings);
+  const notes = registerNotesIpc(handle, s);
 
   handle('pty:open', [IdSchema, Cols, Rows], (winId, cols, rows) => {
     const win = store.get().windows.find((w) => w.id === winId);
@@ -63,9 +66,15 @@ export function registerIpc(handle: Handle, s: Services, quitting: () => boolean
     const parsed = LayoutSaveSchema.safeParse(raw);
     if (!parsed.success) throw new IpcRefused('arguments');
     const before = new Set(store.get().windows.map((w) => w.id));
+    const workspacesBefore = store.get().workspaces.map((w) => w.id);
     const next = store.update((st) => mergeLayout(st, parsed.data));
     // A window whose tab was closed is gone: end its shell.
     for (const id of before) if (!next.windows.some((w) => w.id === id)) ptys.close(id);
+    // A deleted workspace's notes go to the trash with it (the page said how many there were when it asked).
+    for (const id of workspacesBefore) {
+      if (next.workspaces.some((w) => w.id === id)) continue;
+      notes.deleteWorkspace(id).catch((err: unknown) => log('warn', 'notes of a deleted workspace not trashed', { err: errText(err) }));
+    }
   });
   handle('windows:create', [WindowCreateSchema], (req) => {
     const res = createWindow(store.get(), req, host.home);
