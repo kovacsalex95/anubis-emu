@@ -25,7 +25,7 @@ a fresh profile, so the first-run steps show.
    typed into that shell, Claude gets both lines, the window is named after the folder; the buttons hide while it
    runs and come back after `/exit`. Claude Session: New session with "This shell" and the folder filled in; it
    starts in that shell. `cd /tmp` then Claude Code: refused, and Add as a work folder and continue starts it.
-7. Close the window while busy → confirm dialog. Quit with a busy session → quit dialog lists it.
+7. Close the window while busy → it hides (or minimizes), no question. Quit application with a busy session → the quit dialog lists it.
 8. Restart: the resume banner offers the session; Resume types `claude --resume …`.
 9. Run `sleep 300 &` in a shell, then launch into it: allowed (background job is not "busy").
 10. Copy (shortcut and right-click), paste, find, zoom in/out/reset.
@@ -67,14 +67,40 @@ a fresh profile, so the first-run steps show.
     it reopens unmaximized at the earlier size. Shrink the screen (or move to a smaller monitor) with a large size
     stored: the window fits the screen. In the Sessions tree, a tab's + Shell (click, and ↓ to it then Enter) opens
     the picker in that tab, showing it first when another tab is shown.
+23. The title bar: the menu (☰), the workspace tabs and `+`, then the window buttons (Linux: the app's own; macOS:
+    the traffic lights at the left; Windows: the native caption buttons at the right). Drag the bar's empty part: the
+    window moves; double-click it: maximized, again: restored; the maximize button's icon follows. Click and
+    drag-reorder workspace tabs; right-click one. Resize from every edge and corner. Shrink the window to its
+    smallest: the buttons never overlap the tabs (the tabs scroll). The menu → Settings… opens Settings, as does
+    Ctrl+, (⌘,), also from a focused terminal (`cat -v` prints nothing); the left bar has no Settings icon. Tab to
+    the menu and the window buttons: each has a tooltip and works with Enter.
+24. Close (the bar's ×): the window hides to the tray (or minimizes where there is none: Linux extras); shells keep
+    running, a finishing session still notifies, and clicking the notification shows the window. The tray icon: a
+    click shows and focuses the window; right-click → Show, Quit application. Start the app again from the launcher:
+    the hidden or minimized window comes back. With a session busy: the menu → Quit application asks (Cancel keeps
+    everything); so do the tray's Quit and the palette's "Quit application"; closing never asks.
+25. Settings → General → Use the system window frame (it says "takes effect after a restart"), Save, quit, start:
+    the system's title bar is back, the workspace bar has only the menu and is no drag region. The system's close
+    button hides to the tray (or minimizes), exactly like the app's. Turn it off again.
 
 ## Linux extras
 - rpm (Fedora) and deb (Ubuntu) install; the desktop entry appears with the icon; a second launch focuses the first.
+- **KDE Plasma, Wayland** (the default session): items 23–25. The frameless window keeps KWin's shadow and rounded
+  corners, resizes from every edge and corner, snaps when dragged to the top, left or right screen edge, and a
+  double-click on the bar maximizes. The tray icon shows in the system tray.
+- **KDE Plasma, X11** (an X11 session, or `--ozone-platform=x11` under Wayland): the same as Wayland.
+- **GNOME with the AppIndicator extension** (Ubuntu's default): the tray icon shows in the top bar; close hides.
+- **GNOME without it** (stock Fedora): no tray icon; close minimizes; the dock/Activities and starting the app again
+  bring the window back. The log says `tray {"available":false}`.
 - Without KWallet/Secret Service, the Jira token is refused with the KWallet hint.
 
 ## macOS extras
 - dmg: first open via right-click → Open (unsigned).
 - Cmd+C/Cmd+V in Settings inputs work (Edit menu); Cmd+Q asks when sessions are busy.
+- The traffic lights sit at the bar's left, centred in it, with the menu and the workspace tabs after them; the
+  green button still goes full screen and tiles. The red button hides the window (no question); the menu-bar icon
+  (a click, or its Show) and the Dock icon bring it back; full screen, then the red button: the window leaves full
+  screen and hides (no black Space left behind).
 - In a terminal, Cmd+V pastes **once** and Cmd+C copies the selection (the Edit menu's accelerators and the
   terminal's own handling must not both act; if they do, drop `copy`/`paste` from the terminal key handler on macOS).
 - Cmd+B / Cmd+1 do not type anything into the shell; Ctrl+B reaches tmux.
@@ -104,6 +130,10 @@ a fresh profile, so the first-run steps show.
 - Status dots follow the session (ps inside WSL); "needs you" works with the app's hook installed inside the distro
   (its handler under the distro's `~/.local/share/anubis-emu/hooks/`).
 - Notifications show the app name (AppUserModelId).
+- The title bar: Windows 11's native minimize, maximize and close sit at the bar's right, in the bar's colours;
+  hovering maximize shows **Snap Layouts**; Win+↑/←/→ snap. The close button hides the window to the notification
+  area's icon (a click shows it). Shutting Windows down or signing out with the app running quits it with no
+  question and does not hold up the shutdown.
 - Ctrl+Shift+F1…F9 and Ctrl+Shift+PageUp/PageDown switch workspaces; AltGr characters (e.g. `@` on a German
   layout) still type into the shell.
 - Window size: resize, quit, reopen: the same size. Maximize, quit, reopen: a normal window at the earlier size; with

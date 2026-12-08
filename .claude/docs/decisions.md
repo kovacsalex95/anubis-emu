@@ -427,6 +427,85 @@ and optional, so an older file loads unchanged (no migration step), and a bad va
   second stored field and a `maximize()` call after the window opens, more than a one-line change, and only the
   size was asked for.
 
+### The window's own title bar
+The workspace bar is the window's title bar: the menu (☰), the workspace tabs and `+`, an empty part, then the
+window buttons. Each platform keeps what its users expect (`shared/windowChrome.ts`, one pure `chromeMode`):
+
+- **Linux: no frame** (`frame: false`), and the bar draws minimize, maximize/restore and close. A spike on KDE
+  Plasma 6 (Wayland, and X11 through XWayland) found nothing missing: the frameless window resizes from every edge and
+  corner, keeps KWin's shadow and rounded corners (Chromium draws its own), snaps when dragged to a screen edge, and
+  a double-click on the drag region maximizes.
+- **macOS: `hiddenInset`.** The native traffic lights stay (custom ones would lose full screen and tiling), placed in
+  the bar's left end, which keeps 76 px free for them.
+- **Windows: `titleBarStyle: 'hidden'` with `titleBarOverlay`**, the native caption buttons drawn over the bar's
+  right end in the bar's colours (`OVERLAY_COLORS`, tokens.css), which keeps Windows 11's Snap Layouts. The bar keeps
+  their width free with the Window Controls Overlay CSS variables (`env(titlebar-area-*)`).
+
+**Drag region.** The bar is `-webkit-app-region: drag`; every button, tab and input in it is `no-drag`, so tabs
+still click, take the keyboard and drag-reorder (HTML drag and drop works inside no-drag elements). Only the tab
+strip scrolls; the menu and the window buttons never shrink, and the window's minimum size (`MIN_SIZE`, 640 × 420)
+leaves room for all of them.
+
+**Double-click maximizes natively** on all three platforms: the drag region is the window's caption, so the window
+manager (Linux, seen in the spike: the page gets no mouse event there), Windows (caption hit-test) and macOS (Electron
+honours the system's double-click setting) handle it. The page therefore has no double-click handler; one would never
+fire. The maximize button's icon follows the window, whoever maximized it: main pushes `window:maximized`.
+
+**Calls.** `window:chrome` (the mode the window was made with, and whether it is maximized), `window:minimize`,
+`window:toggleMaximize`, `window:close` and `app:quit`, each through `makeHandle` with an empty zod tuple, so a call
+with arguments is refused.
+
+**"Use the system window frame"** (`settings.ui.systemFrame`, off by default) is a compatibility option for a
+desktop where the frameless window misbehaves. It is read once, when the window is made (a frame cannot change on a
+live window), so it takes effect after a restart, which Settings says. With it on, the window is framed as before,
+the bar keeps only the menu and is no drag region, and the system's close button behaves like the bar's (below).
+The field is new and optional with a default (`.catch(false).default(false)`), so an older `state.json` loads with
+nothing lost and needs no migration step; the page always sends it with the rest of `settings.ui`.
+
+**Settings moved to the menu.** The left bar holds views only; Settings is the menu's first item, the palette's
+"Settings", and **Ctrl+,** (⌘, on macOS), the common shortcut for it. Unlike the other app shortcuts it is plain
+Ctrl: Ctrl+, produces no control character, so no shell or Claude Code binding is lost.
+
+### Close hides, Quit quits
+Closing the window and quitting the app are separate. **Close** (the bar's ×, the system's close button, the red
+traffic light) never quits and never asks: the shells, sessions, status and notifications keep running in main.
+**Quit application** (the menu, the tray icon's menu, the palette, ⌘Q) is the real quit. It goes through
+`before-quit` and `QuitGuard`, which asks first while a session is busy or needs you; only after that may the window
+close. The question moved there from the window's `close` event.
+
+**Where close puts the window** (`closeAction`):
+- with a tray, it **hides** the window; the tray icon (a click, or its menu's Show) brings it back;
+- with **no tray**, it **minimizes**, so the window is never hidden with no way back (the taskbar or dock has it);
+- on **macOS** it always hides (the platform's convention); the menu-bar icon and the Dock icon (`activate`) bring it
+  back. A full-screen window leaves full screen first, or hiding it would leave a black Space.
+- **A second start** of the app (the launcher, the desktop entry) shows and focuses the window, hidden or minimized:
+  the single-instance lock's `second-instance` event. It is the way back on every desktop.
+
+**Is there a tray?** Electron cannot tell whether its tray icon is visible. macOS (the menu bar) and Windows (the
+notification area) always have one. On Linux, Electron's tray icon is a StatusNotifierItem, which shows only where a
+StatusNotifierItem host runs: KDE has one, and GNOME only with the AppIndicator extension. So main asks the session
+bus whether `org.kde.StatusNotifierWatcher` has an owner (`NameHasOwner`), through `gdbus`, else `dbus-send`, with
+no shell and a 2 s timeout (`main/app/tray.ts`). Any failure (no bus, neither program, a timeout) counts as no tray.
+Until the answer comes (milliseconds), close minimizes. The tray icon is made only when there is a tray.
+
+**The tray icon** is the build's icon: a distribution's when it has one, else the app's. electron-builder copies it
+to `resources/icon.png`; an unpackaged build reads `out/distribution/icon.png` or `build/icon.png`. It is scaled
+down once (64 px on Linux, 32 on Windows, 18 on macOS). Its menu: Show, a separator, Quit application. The template
+and the handlers are built by plain functions (`trayMenuTemplate`, `setUpTray`), so the unit tests drive them with a
+fake `Tray`; a real tray icon cannot be clicked by Playwright.
+
+**Windows shutdown or sign-out.** A window's `session-end` quits at once with no question (`QuitGuard.endSession`):
+a close that only hid the window would hold up the shutdown.
+
+**No `backgroundThrottling: false`.** A hidden window's page is throttled like a minimized one always was, and that
+is kept. Everything that must happen while nobody looks runs in main: the shells and their output (buffered until
+the page reads it), the status engine, notifications, launch files, a queued `/start`, the planner. The page's own
+timers are only refreshes and polls (META and Jira every so often, the pane folders "while visible"), which catch up
+when the window is shown. Turning throttling off would spend CPU on drawing terminals nobody sees.
+
+**Tests.** `ANUBIS_TRAY=none` or `yes` decides instead of D-Bus, honoured only by an unpackaged build (as
+`ANUBIS_USER_DATA` is), so e2e can test both close behaviours on any desktop.
+
 ## Packaging and security
 
 ### Electron fuses; asar integrity
