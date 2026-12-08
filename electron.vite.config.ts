@@ -50,6 +50,9 @@ export default defineConfig({
     root: resolve(__dirname, 'src/renderer'),
     define,
     plugins: [react(), devCsp()],
+    // monaco-editor's package exports map every subpath to a `.js` file, so its CSS (the codicon font's) is reached
+    // by this alias instead (decisions.md "Notes: Monaco under the CSP").
+    resolve: { alias: [{ find: /^monaco-css\/(.*)$/, replacement: `${resolve(__dirname, 'node_modules/monaco-editor/esm/vs')}/$1` }] },
     build: { rollupOptions: { input: { index: resolve(__dirname, 'src/renderer/index.html') } } },
   },
 });

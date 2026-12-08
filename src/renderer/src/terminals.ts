@@ -67,7 +67,7 @@ function terminalSettings(): TerminalSettings {
 }
 
 /** The user's family first, then the bundled font and the system monospace. */
-function fontStack(family: string): string {
+export function fontStack(family: string): string {
   const fallbacks = "'JetBrains Mono', 'DejaVu Sans Mono', monospace";
   return family && family !== 'JetBrains Mono' ? `'${family}', ${fallbacks}` : fallbacks;
 }
