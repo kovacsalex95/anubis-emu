@@ -161,8 +161,12 @@ export class QuitGuard {
     return false;
   }
 
-  /** The session is ending (Windows shutdown or log-off): quit without asking, as the OS will not wait. */
-  endSession(): void {
+  /**
+   * The session is ending (Windows shutdown or log-off, or SIGTERM/SIGHUP on Linux and macOS): quit without asking,
+   * as the OS will not wait. State is still saved and the shells still end, through `onBeforeQuit`.
+   */
+  endSession(reason: string): void {
+    log('info', 'session end', { reason });
     this.confirmed = true;
     app.quit();
   }

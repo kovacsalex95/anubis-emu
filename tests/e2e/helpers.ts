@@ -1,5 +1,5 @@
 import { _electron as electron, expect, type ElectronApplication, type Locator, type Page } from '@playwright/test';
-import { mkdirSync, mkdtempSync, readFileSync, existsSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, existsSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -99,4 +99,56 @@ export async function openNewSession(page: Page): Promise<void> {
 export async function openSettings(page: Page): Promise<void> {
   await page.getByTestId('app-menu').click();
   await page.getByTestId('menu-settings').click();
+}
+
+/**
+ * A fake `claude` on a fresh profile, with one shell in `<dir>/dev`, for the quit tests: launched, it records its pid
+ * in `pidFile` and sleeps; `claude agents --json` reports that pid as busy. `launchBusy` starts the app and a session
+ * in that shell, and waits until it is busy. `cleanUp` ends the fake session if it is still running.
+ */
+export function busyClaudeProfile(dir: string): { userData: string; env: Record<string, string>; pidFile: string; cleanUp: () => void } {
+  const dev = join(dir, 'dev');
+  const bin = join(dir, 'bin');
+  const run = join(dir, 'run');
+  const userData = join(dir, 'userData');
+  for (const d of [dev, bin, run, userData]) mkdirSync(d, { recursive: true });
+  const fake = join(bin, 'claude');
+  writeFileSync(
+    fake,
+    `#!/bin/sh
+if [ "$1" = "agents" ]; then
+  if [ -f '${run}/pid' ]; then printf '[{"pid":%s,"sessionId":"11111111-2222-4333-8444-555555555555","status":"busy"}]' "$(cat '${run}/pid')"; else echo '[]'; fi
+  exit 0
+fi
+if [ "$1" = "--version" ]; then echo "9.9.9 (Claude Code)"; exit 0; fi
+echo $$ > '${run}/pid'
+exec sleep 600
+`,
+  );
+  chmodSync(fake, 0o755);
+  writeFileSync(join(userData, 'state.json'), JSON.stringify({ version: 1, settings: { workspaceRoots: [dev], autoEnter: true } }));
+  const pidFile = join(run, 'pid');
+  return {
+    userData,
+    pidFile,
+    // HOME is the work folder, so the first shell opens there and a launch in it is allowed.
+    env: { HOME: dev, PATH: `${bin}:${process.env.PATH ?? ''}` },
+    cleanUp: () => {
+      try {
+        process.kill(Number(readFileSync(pidFile, 'utf8').trim()));
+      } catch {
+        // never started, or already ended
+      }
+    },
+  };
+}
+
+/** Launches a session (the fake `claude`) in the first shell and waits until the status engine calls it busy. */
+export async function startBusySession(page: Page): Promise<string> {
+  await expect(page.getByTestId('win-tab')).toHaveCount(1);
+  const first = await page.evaluate(async () => (await window.anubis.state.get()).windows[0]!);
+  const res = await page.evaluate(([id, cwd]) => window.anubis.launch(id!, { cwd: cwd!, name: 'busy one' }), [first.id, first.cwd]);
+  expect(res).toMatchObject({ ok: true });
+  await expect.poll(() => page.evaluate(async (id) => (await window.anubis.status.get())[id]?.status, first.id), { timeout: 20_000 }).toBe('busy');
+  return first.id;
 }

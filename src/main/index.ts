@@ -9,6 +9,7 @@ import { createServices } from './app/services';
 import { DIST, stagedDir } from './distribution';
 import { detectTray, setUpTray, trayIconPath, trayIconSize, trayOverride } from './app/tray';
 import { registerWindowIpc } from './app/windowIpc';
+import { onSessionEndSignals } from './app/signals';
 import { chromeMode, closeAction } from '../shared/windowChrome';
 import { toPlatform } from '../shared/shortcuts';
 import { createHost, setHost } from './host';
@@ -121,6 +122,11 @@ app.on('web-contents-created', (_e, wc) => {
 if (process.platform === 'win32') app.setAppUserModelId(DIST.appId);
 
 app.whenReady().then(async () => {
+  // Linux and macOS: a logout or shutdown ends with SIGTERM (or SIGHUP). Quit at once, with no question, as Windows'
+  // `session-end` does (decisions.md "Close hides, Quit quits"). Registered here, not at load: Chromium installs its
+  // own handlers after the main script has run, and the last one installed wins. Until the guard exists there is
+  // nothing to ask about, so a plain quit does.
+  onSessionEndSignals(process, process.platform, (signal) => (quit ? quit.endSession(signal) : app.quit()));
   const userData = app.getPath('userData');
   initLog(join(userData, 'logs'));
   log('info', 'app start', { version: app.getVersion(), electron: process.versions.electron ?? '', platform: process.platform });
@@ -170,7 +176,7 @@ app.whenReady().then(async () => {
       e.preventDefault();
       closeToBackground();
     },
-    onSessionEnd: () => guard.endSession(),
+    onSessionEnd: () => guard.endSession('session-end'),
     size: {
       stored: () => services.store.get().windowSize,
       // A size still pending when the app quits is saved after `stop()` wrote the file, so it writes at once.

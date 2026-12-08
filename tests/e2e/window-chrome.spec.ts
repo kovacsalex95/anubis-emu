@@ -1,8 +1,8 @@
 import { expect, test, type ElectronApplication } from '@playwright/test';
 import { spawn } from 'node:child_process';
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { launch, openSettings, ROOT, tempDir } from './helpers';
+import { busyClaudeProfile, launch, openSettings, ROOT, startBusySession, tempDir } from './helpers';
 
 /**
  * The window's own title bar (decisions.md "The window's own title bar") and "Close hides, Quit quits". These run on
@@ -111,37 +111,10 @@ test('Settings opens from the menu and with Ctrl+,; the palette offers Quit appl
 });
 
 test('Quit application asks while a session is busy, and quits when told to', async () => {
-  const dir = tempDir('anubis-chrome-quit-');
-  const dev = join(dir, 'dev');
-  const bin = join(dir, 'bin');
-  const run = join(dir, 'run');
-  const userData = join(dir, 'userData');
-  for (const d of [dev, bin, run, userData]) mkdirSync(d, { recursive: true });
-  // A fake `claude`: launched, it records its pid and sleeps; `claude agents --json` reports that pid as busy.
-  const fake = join(bin, 'claude');
-  writeFileSync(
-    fake,
-    `#!/bin/sh
-if [ "$1" = "agents" ]; then
-  if [ -f '${run}/pid' ]; then printf '[{"pid":%s,"sessionId":"11111111-2222-4333-8444-555555555555","status":"busy"}]' "$(cat '${run}/pid')"; else echo '[]'; fi
-  exit 0
-fi
-if [ "$1" = "--version" ]; then echo "9.9.9 (Claude Code)"; exit 0; fi
-echo $$ > '${run}/pid'
-exec sleep 600
-`,
-  );
-  chmodSync(fake, 0o755);
-  writeFileSync(join(userData, 'state.json'), JSON.stringify({ version: 1, settings: { workspaceRoots: [dev], autoEnter: true } }));
-  // HOME is the work folder, so the first shell opens there and a launch in it is allowed.
-  const { app, page } = await launch(userData, { ANUBIS_TRAY: 'none', HOME: dev, PATH: `${bin}:${process.env.PATH ?? ''}` });
+  const profile = busyClaudeProfile(tempDir('anubis-chrome-quit-'));
+  const { app, page } = await launch(profile.userData, { ANUBIS_TRAY: 'none', ...profile.env });
   try {
-    await expect(page.getByTestId('win-tab')).toHaveCount(1);
-    const first = await page.evaluate(async () => (await window.anubis.state.get()).windows[0]!);
-    const winId = first.id;
-    const res = await page.evaluate(([id, cwd]) => window.anubis.launch(id!, { cwd: cwd!, name: 'busy one' }), [winId, first.cwd]);
-    expect(res).toMatchObject({ ok: true });
-    await expect.poll(() => page.evaluate(async (id) => (await window.anubis.status.get())[id]?.status, winId), { timeout: 20_000 }).toBe('busy');
+    await startBusySession(page);
 
     // The question is a native message box: answer it from main, Cancel first.
     await app.evaluate(({ dialog }) => {
@@ -174,11 +147,7 @@ exec sleep 600
     await page.getByTestId('menu-quit').click();
     await exited;
   } finally {
-    try {
-      process.kill(Number(readFileSync(join(run, 'pid'), 'utf8').trim()));
-    } catch {
-      // never started, or already ended
-    }
+    profile.cleanUp();
     if (app.process().exitCode === null) await app.close().catch(() => undefined);
   }
 });
