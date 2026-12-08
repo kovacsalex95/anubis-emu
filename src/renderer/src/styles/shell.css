@@ -274,7 +274,7 @@ button.sh-toggle:hover { color: var(--fg-2); }
 /* The bar is the window's title bar (decisions.md "The window's own title bar"): hamburger, tabs, `+`, an empty part
    that moves the window, then the window buttons. Only the tabs scroll; the menu and the buttons never shrink. */
 .ws-bar {
-  flex: none; display: flex; align-items: stretch; height: var(--wsbar-h); padding: 0 0 0 4px; background: var(--bg-0);
+  flex: none; display: flex; align-items: stretch; height: var(--wsbar-h); padding: 0; background: var(--bg-0);
   border-bottom: 1px solid var(--line); min-width: 0;
 }
 .ws-bar.drag { -webkit-app-region: drag; }
@@ -283,7 +283,9 @@ button.sh-toggle:hover { color: var(--fg-2); }
 .ws-bar[data-chrome='inset'] { padding-left: 76px; }
 /* Windows: the native caption buttons are drawn over the bar's right end (Window Controls Overlay). */
 .ws-bar[data-chrome='overlay'] { padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)); }
-.app-menu { flex: none; display: flex; align-items: center; padding-right: 4px; }
+/* The hamburger is as wide as the activity bar below it, and fills the bar's height like the window buttons. */
+.app-menu { flex: none; display: flex; align-items: stretch; width: var(--activity-w); }
+.app-menu > .ib { width: 100%; height: auto; border-radius: 0; }
 .ws-tabs { flex: 0 1 auto; min-width: 0; display: flex; align-items: stretch; gap: 2px; overflow-x: auto; scrollbar-width: none; }
 .ws-tabs > .ib { align-self: center; margin-left: 2px; flex: none; }
 .ws-fill { flex: 1 1 24px; min-width: 24px; }
