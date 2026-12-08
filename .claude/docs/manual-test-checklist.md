@@ -95,6 +95,12 @@ a fresh profile, so the first-run steps show.
 
 ## Linux extras
 - rpm (Fedora) and deb (Ubuntu) install; the desktop entry appears with the icon; a second launch focuses the first.
+- **The icon, KDE and GNOME**: the launcher (Kickoff, Activities) shows the jackal on its dark tile, sharp in the
+  list (small) and the grid (large); the taskbar or dock and Alt+Tab show the same while the app runs, not a generic
+  or Electron icon. `pnpm dist:dir`: copy `release/linux-unpacked/` to `/opt/anubis-emu/` and
+  `build/anubis-emu.desktop` to `~/.local/share/applications/`: the launcher and taskbar show the logo too.
+- **The tray icon, light and dark** (KDE: Breeze and Breeze Dark; GNOME with AppIndicator: light and dark style): the
+  gold head with its dark rim and the `>` cut out reads on both panels, and is not blurred.
 - **KDE Plasma, Wayland** (the default session): items 23–25. The frameless window keeps KWin's shadow and rounded
   corners, resizes from every edge and corner, snaps when dragged to the top, left or right screen edge, and a
   double-click on the bar maximizes. The tray icon shows in the system tray.
@@ -109,7 +115,10 @@ a fresh profile, so the first-run steps show.
 - Without KWallet/Secret Service, the Jira token is refused with the KWallet hint.
 
 ## macOS extras
-- dmg: first open via right-click → Open (unsigned).
+- dmg: first open via right-click → Open (unsigned). The dmg window, the app in Finder (list and icon view), the
+  Dock and ⌘Tab show the jackal on its dark rounded square, the same size as other apps' icons.
+- The menu-bar icon is the black head with the `>` cut out, drawn as a template: white on a dark menu bar, black on a
+  light one (System Settings → Appearance), and sharp on a Retina screen.
 - Cmd+C/Cmd+V in Settings inputs work (Edit menu); Cmd+Q asks when sessions are busy.
 - The traffic lights sit at the bar's left, centred in it, with the menu and the workspace tabs after them; the
   green button still goes full screen and tiles. The red button hides the window (no question); the menu-bar icon
@@ -126,6 +135,11 @@ a fresh profile, so the first-run steps show.
 
 ## Windows (experimental) extras
 - Without WSL: an error box says WSL 2 is needed (with the install hint) and the app quits.
+- The icon at display scaling 100 % and 150 % (Settings → System → Display): the installer, the Start menu entry,
+  Explorer (the exe in details, medium and large icons), the taskbar and Alt+Tab show the jackal on its dark tile,
+  sharp (the 16 to 32 px sizes are the simplified drawing, with a thick `>`).
+- The notification-area icon, with Windows in light and in dark mode (Settings → Personalization → Colors): the gold
+  head with its dark rim reads on both taskbars, at 100 % and at 150 %.
 - With WSL: windows open the distro's login shell in the Linux folder; the cwd shown is a Linux path.
 - Close windows every way (pane `×`, the tree's `×`, right-click → Close window, Close tab, deleting a workspace),
   including a split just made: the app stays up (a double kill of a ConPTY used to crash it, `0xc0000374`).

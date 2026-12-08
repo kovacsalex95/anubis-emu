@@ -516,9 +516,11 @@ bus whether `org.kde.StatusNotifierWatcher` has an owner (`NameHasOwner`), throu
 no shell and a 2 s timeout (`main/app/tray.ts`). Any failure (no bus, neither program, a timeout) counts as no tray.
 Until the answer comes (milliseconds), close minimizes. The tray icon is made only when there is a tray.
 
-**The tray icon** is the build's icon: a distribution's when it has one, else the app's. electron-builder copies it
-to `resources/icon.png`; an unpackaged build reads `out/distribution/icon.png` or `build/icon.png`. It is scaled
-down once (64 px on Linux, 32 on Windows, 18 on macOS). Its menu: Show, a separator, Quit application. The template
+**The tray icon** is drawn for the tray (see "The app icon"): `trayTemplate.png` on macOS, `tray.ico` on Windows,
+`tray-32.png` or `tray-64.png` (on a scaled display) on Linux, from `resources/tray/` packaged or `build/tray/`
+unpackaged, used as drawn. A distribution that brings its own PNG has no tray files: its PNG is the tray icon, as
+before (`resources/icon.png`, or the staged `out/distribution/icon.png` unpackaged), scaled down once (64 px on
+Linux, 32 on Windows, 18 on macOS). Its menu: Show, a separator, Quit application. The template
 and the handlers are built by plain functions (`trayMenuTemplate`, `setUpTray`), so the unit tests drive them with a
 fake `Tray`; a real tray icon cannot be clicked by Playwright.
 
@@ -643,6 +645,55 @@ images are out of scope. Split keeps both sides at the same fraction of their sc
 by line: simple, and good enough for prose).
 
 ## Packaging and security
+
+### The app icon
+The logo (`icon.svg`, a jackal head with the app's `>`) has three derived sources beside it, and `pnpm icons`
+(`scripts/icons.ts`) draws every file the builds need from them into `build/`. The output is committed, so a build
+needs no drawing step and no tool beyond Node.
+- **`icon-tile.svg`**: the logo on a dark (`#171a21`) rounded square, on Apple's grid (an 824 px square in a 1024 px
+  canvas). macOS (`icon.icns`, 16 to 1024 px at 1× and 2×) and `build/icon.png` take the whole canvas. Linux
+  (`build/icons/NxN.png`) and Windows (`icon.ico`) take a tighter crop of the same file (the square fills 92 %), as
+  icons there fill their slot; Apple's margin would make the app look smaller than its neighbours.
+- **`icon-small.svg`**, for 32 px and below on Linux and Windows: no brow facet, a thicker `>`, lighter brown, and
+  the head filling a full-size square. The tile's detail turns to mush at 16 px.
+- **`tray.svg`**: the head as one solid shape with the `>` cut out of the throat. On macOS it is black on
+  transparent, a **template image** (`setTemplateImage`, never resized, `@2x` beside it), which the menu bar turns
+  white or black with the theme.
+- **Linux and Windows trays cannot follow the theme**: an app does not learn the panel's colour, and a dark Plasma
+  panel, a light GNOME top bar and Windows' light or dark taskbar all occur. So their tray icon is the same glyph in
+  **one gold (`#f0b04a`) with a dark (`#171a21`) rim**: on a dark panel the gold carries it and the rim disappears;
+  on a light one the rim draws the outline the gold alone would lack (gold on white has too little contrast). A black
+  or white glyph would vanish on one of the two; the full-colour tile would be a dark blob on a dark panel.
+- **Small ICO sizes are 32-bit BMPs, 256 px is a PNG**: what Windows' own tools write, and what every consumer
+  (resource compilers, NSIS) reads. The ICNS holds PNGs only, under `iconutil`'s type codes.
+- **Reproducible bytes, no metadata.** resvg runs as WebAssembly (`@resvg/resvg-wasm`, pinned exactly), so the
+  pixels do not depend on the OS or CPU, and the ICO and ICNS containers are written by the script, with no other
+  package. PNGs keep only their image chunks (no text, date or tool name). Running it twice gives the same bytes, and
+  a unit test (`tests/unit/icons.test.ts`, also `pnpm icons --check`) fails when the committed files are stale. A
+  resvg update may move pixels: regenerate and commit with it.
+- **A distribution's own PNG keeps the old path**: electron-builder makes every platform's icon from it, and it is
+  also the tray icon. A distribution without an icon gets the app's full set, tray included (`electron-builder.ts`
+  `ownIcon`).
+
+**The Linux window icon and Wayland.** `BrowserWindow({ icon })` gets the 256 px PNG (`resources/icon.png`; a larger
+distribution PNG is scaled down first). On X11 it becomes `_NET_WM_ICON`. On Wayland a window has no icon of its own
+in the core protocol: the shell matches the window's **app id** to a desktop entry and shows that entry's icon. As
+seen with `WAYLAND_DEBUG=1` on KDE Plasma 6.8 (Wayland), Electron 45:
+- sets the app id from `desktopName`: `anubis-emu` packaged (a distribution: its `name`), which matches the desktop
+  entry and its `StartupWMClass`; unpackaged (`electron out/main/index.js`, dev and tests) it is `electron`;
+- also sends the window icon through `xdg-toplevel-icon-v1` (KWin offers it), a 256 px buffer, packaged and
+  unpackaged.
+So the taskbar and Alt+Tab can show the desktop entry's icon when the entry is installed, and the window's own icon
+where none matches: the same picture either way. What the panel draws was not looked at (the manual checklist has
+it); the protocol traffic above was. GNOME (Mutter) has no `xdg-toplevel-icon-v1` today and relies on the
+desktop entry alone.
+
+**The desktop entry for `dist:dir`.** The deb and rpm install `build/icons/` into the hicolor theme as
+`anubis-emu.png`, and their generated entry says `Icon=anubis-emu`. The plain `release/linux-unpacked/` installs
+nothing, so the template `build/anubis-emu.desktop` names the icon by **absolute path** inside the release it already
+points at: `Icon=/opt/anubis-emu/resources/icon.png` beside `Exec=/opt/anubis-emu/anubis-emu`. It needs no extra step
+and nothing written outside the release folder, and it follows the release when it is replaced; the cost is one
+256 px picture scaled down for small launcher sizes, where a hicolor install would use the drawn 16 to 32 px ones.
 
 ### Electron fuses; asar integrity
 The packaged binary has RunAsNode, NODE_OPTIONS and the inspect flags off, and loads the app only from the asar.

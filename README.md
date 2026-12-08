@@ -30,8 +30,10 @@ pnpm dist:win         # release/*-experimental-setup.exe, unsigned
 ```
 
 - **Linux:** install the rpm (`sudo dnf install release/anubis-emu-*.rpm`) or deb (`sudo apt install ./release/anubis-emu_*.deb`).
-  The package adds a desktop entry. `pnpm dist:dir` builds only `release/linux-unpacked/` (to run in place; the
-  template `build/anubis-emu.desktop` points a desktop entry at it).
+  The package adds a desktop entry and the icon. `pnpm dist:dir` builds only `release/linux-unpacked/`, to run in
+  place: copy it to `/opt/anubis-emu/` and `build/anubis-emu.desktop` to `~/.local/share/applications/`. That entry
+  points at the program and its icon there (`/opt/anubis-emu/resources/icon.png`); for another folder, change its
+  `Exec`, `TryExec` and `Icon` lines.
 - **macOS:** open the dmg and drag the app to Applications. The first start needs right-click → Open (unsigned).
 - **Windows:** run the installer; SmartScreen asks first (More info → Run anyway).
 
@@ -44,7 +46,8 @@ pnpm install
 pnpm dev              # Vite dev server + Electron, hot reload
 pnpm typecheck
 pnpm lint             # includes the "no HTML from outside" rules
-pnpm test             # unit tests
+pnpm test             # unit tests (they also fail when the committed icons are stale)
+pnpm icons            # after changing icon.svg, icon-tile.svg, icon-small.svg or tray.svg: redraws build/'s icons
 pnpm test:e2e         # builds, then drives the app with Playwright on a throwaway profile
 pnpm audit --prod     # the shipped dependencies
 ```
@@ -91,7 +94,7 @@ staged into `out/distribution/`. [examples/distribution/](examples/distribution/
 | `name` (required) | Lower-case words and dashes. The package, product and executable name, the desktop entry's file and window class, and the name of every data folder: userData (`~/.config/<name>`), the hook's folder and the events log (`~/.local/share/<name>/hooks`, `~/.local/state/<name>/events`). The OS secret store keys the Jira token by it too, so keep it stable once people use the build. |
 | `title` | The name people see: window title, desktop entry, dialogs. Default `Anubis`. |
 | `appId`, `description` | The reverse-DNS id (macOS, Windows) and the desktop entry's comment. |
-| `icon` | A square PNG of 256 px or more (512 px or more is best), relative to the folder. |
+| `icon` | A square PNG of 256 px or more (512 px or more is best), relative to the folder. electron-builder makes every platform's icon from it, and it is the tray icon too. Without it the build has the app's own icons: each platform's drawn set and the tray icons. |
 | `about`, `helpUrl` | A line and an `https` "Help" link in Settings → General → About. |
 | `settings` | Defaults for a **fresh profile**: `workspaceRoots` (absolute or `~/…`; only folders that exist are used, and with none the first-run dialog asks as usual), `jiraSite`, `autoEnter` ("Press Enter for me"), `defaultPermissionMode` (no bypass modes). A value already stored in the profile always wins, even an empty one. |
 | `providers` | Provider folders shipped inside the build. Settings → Integrations → Providers lists them as trusted ("ships with the app"); they are hashed again at each start, as an update replaces their files, are never made active on their own, and cannot be removed. They live in the app's read-only resources, so a bundled provider must not write its own folder. Linux and macOS only: on Windows the shells (in WSL) cannot reach the app's resources, and they are skipped. |
