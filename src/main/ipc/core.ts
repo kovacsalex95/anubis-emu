@@ -133,6 +133,13 @@ export function registerIpc(handle: Handle, s: Services, quitting: () => boolean
     store.update(() => next);
     return { ok: true as const, items };
   });
+  // Only the workspace's own folders are looked at, so the page cannot probe arbitrary paths. A plain stat (through
+  // the host's path mapping) is enough here: no realpath, so no `wsl.exe` per folder on Windows.
+  handle('workspaces:missingDirs', [IdSchema], (workspaceId) => {
+    const ws = store.get().workspaces.find((w) => w.id === workspaceId);
+    if (!ws) throw new IpcRefused('state');
+    return ws.items.dirs.filter((d) => !isDirectory(d));
+  });
   handle('windows:close', [IdSchema], (winId) => {
     ptys.close(winId);
     store.update((st) => closeWindow(st, winId));

@@ -58,6 +58,8 @@ export interface AnubisApi {
     checkDir(path: string): Promise<DirCheck>;
     /** Replaces the workspace's items; refused (with the reason) when a new folder fails `checkDir`. */
     setItems(workspaceId: string, items: WorkspaceItems): Promise<{ ok: true; items: WorkspaceItems } | { ok: false; error: string }>;
+    /** The workspace's folders that are no longer folders (gone, or a file now): the Workspace view marks them. */
+    missingDirs(workspaceId: string): Promise<string[]>;
   };
   /** Validates the spec and types the command line into the window's shell. Never takes a string command. */
   launch(winId: string, spec: LaunchSpec): Promise<LaunchResult>;

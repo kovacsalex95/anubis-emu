@@ -30,6 +30,7 @@ describe('shortcuts on Linux and Windows', () => {
     expect(matchShortcut(ctrlShift('!', 'Digit1'), 'linux')).toBe('view1');
     expect(matchShortcut(ctrlShift('@', 'Digit2'), 'linux')).toBe('view2');
     expect(matchShortcut(ctrlShift('#', 'Digit3'), 'linux')).toBe('view3');
+    expect(matchShortcut(ctrlShift('$', 'Digit4'), 'linux')).toBe('view4');
     expect(matchShortcut(ctrlShift(')', 'Digit0'), 'linux')).toBe('zoomReset');
     expect(matchShortcut(ctrlShift('+', 'Equal'), 'linux')).toBe('zoomIn');
     expect(matchShortcut(ctrlShift('_', 'Minus'), 'linux')).toBe('zoomOut');
@@ -88,6 +89,9 @@ describe('shortcuts on macOS', () => {
     expect(matchShortcut(cmd('D', '', true), 'darwin')).toBe('splitDown');
     expect(matchShortcut(cmd('b'), 'darwin')).toBe('toggleSidebar');
     expect(matchShortcut(cmd('1', 'Digit1'), 'darwin')).toBe('view1');
+    expect(matchShortcut(cmd('4', 'Digit4'), 'darwin')).toBe('view4');
+    // ⌥⌘4 is workspace 4, not the Workspace view.
+    expect(matchShortcut(ev({ key: '4', code: 'Digit4', metaKey: true, altKey: true }), 'darwin')).toBe('workspace4');
     expect(matchShortcut(cmd('}', 'BracketRight', true), 'darwin')).toBe('nextTab');
     expect(matchShortcut(cmd('{', 'BracketLeft', true), 'darwin')).toBe('prevTab');
     expect(matchShortcut(cmd('c'), 'darwin')).toBe('copy');
@@ -105,6 +109,8 @@ describe('labels', () => {
   it('name each platform the way it writes keys', () => {
     expect(shortcutLabel('newSession', 'linux')).toBe('Ctrl+Shift+T');
     expect(shortcutLabel('view3', 'win32')).toBe('Ctrl+Shift+3');
+    expect(shortcutLabel('view4', 'linux')).toBe('Ctrl+Shift+4');
+    expect(shortcutLabel('view4', 'darwin')).toBe('⌘4');
     expect(shortcutLabel('nextTab', 'linux')).toBe('Ctrl+PageDown');
     expect(shortcutLabel('newSession', 'darwin')).toBe('⌘T');
     expect(shortcutLabel('splitDown', 'darwin')).toBe('⇧⌘D');

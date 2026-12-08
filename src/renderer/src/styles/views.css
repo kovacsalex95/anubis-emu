@@ -36,3 +36,14 @@
 .p-newOrch { display: grid; gap: 4px; }
 .p-newOrch label { display: flex; align-items: center; gap: 8px; }
 .p-newOrch input { width: 14em; }
+
+/* The Workspace view: the shown workspace's name and colour, then its sections (Folders; more later). */
+.wsv-head { display: flex; align-items: center; gap: 8px; margin: 6px 8px 4px; font-weight: 600; color: var(--fg); min-width: 0; }
+.wsv-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wsv-section { margin-top: 4px; }
+.wsv-add { margin: 2px 8px 8px; display: flex; flex-direction: column; gap: 4px; }
+.wsv-add .f-row { flex-wrap: wrap; gap: 4px; }
+.wsv-add .f-row input { flex: 1 1 100%; min-width: 0; }
+.wsv-path { direction: rtl; text-align: left; white-space: nowrap; }
+.wsv-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin: 0 0 8px; }
+.wsv-empty .btn { margin-left: 8px; }

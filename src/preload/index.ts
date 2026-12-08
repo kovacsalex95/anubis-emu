@@ -68,6 +68,7 @@ const api: AnubisApi = {
   workspaces: {
     checkDir: (path) => ipcRenderer.invoke('workspaces:checkDir', path),
     setItems: (workspaceId, items) => ipcRenderer.invoke('workspaces:setItems', workspaceId, items),
+    missingDirs: (workspaceId) => ipcRenderer.invoke('workspaces:missingDirs', workspaceId),
   },
   launch: (winId, spec) => ipcRenderer.invoke('launch', winId, spec),
   repos: { list: () => ipcRenderer.invoke('repos:list') },

@@ -4,6 +4,7 @@ import { useAnubis } from '../../store';
 import { SessionsView } from '../../views/SessionsView';
 import { ProjectsView } from '../../views/ProjectsView';
 import { JiraView } from '../../views/JiraView';
+import { WorkspaceView } from '../../views/WorkspaceView';
 
 /**
  * The sidebar container: one view at a time, resizable 220–420 px by its right edge (remembered in
@@ -22,6 +23,7 @@ export function Sidebar() {
       {view === 'sessions' && <SessionsView />}
       {view === 'projects' && <ProjectsView />}
       {view === 'jira' && <JiraView />}
+      {view === 'workspace' && <WorkspaceView />}
       <div
         className="sidebar-handle"
         role="separator"
