@@ -246,8 +246,9 @@ context-menu key or Shift+F10 (`isMenuKey`) opens the row's menu under it.
 
 ### + Shell is a row of its tab
 The Sessions header has one button, **Tab**. A new shell is made from the tab it goes into: every tab's last row is
-**+ Shell** (`tab-new-shell`, with `data-tab-id`), drawn as a button like the header's Tab button, starting where a
-shell row's content (its status dot) starts. The row is the tree item; the button inside it is only its look (a real
+**+ Shell** (`tab-new-shell`, with `data-tab-id`), drawn as quiet text with no background that becomes a button on
+hover, left-aligned like the shell rows (its icon where a shell row's status dot starts). The row is the tree item; the
+button inside it is only its look (a real
 `<button>` inside a `treeitem` would be a second focus stop). It shows in an empty tab too, so every tab can now be collapsed
 (the chevron is always there), and hides with the tab's other rows. A click shows that tab, then runs the same
 `newShellPane(tab, 'right')` as Split right: the picker pane opens right of the tab's focused window, else its active

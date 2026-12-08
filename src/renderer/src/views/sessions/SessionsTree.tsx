@@ -295,7 +295,7 @@ export function SessionsTree() {
           return (
             <Row key={it.id} level={1} testId="tab-new-shell" data-tab-id={it.tabId} className="s-add" aria-label="New shell in this tab" title={labelWithKey('New shell in this tab, split right', 'splitRight')} onClick={() => activate(it)} {...props}>
               <span className="s-chev" aria-hidden />
-              {/* Looks like the header's Tab button; the row itself is the tree item that takes the click and keys. */}
+              {/* Quiet text that turns into a button on hover; the row itself is the tree item that takes the click and keys. */}
               <span className="btn sv-btn s-add-btn" aria-hidden>
                 <SquarePlus size={14} aria-hidden /> Shell
               </span>

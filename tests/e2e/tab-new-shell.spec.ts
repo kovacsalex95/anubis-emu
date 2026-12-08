@@ -55,16 +55,23 @@ test('the Sessions header keeps only New tab; every tab ends with a + Shell row 
     await expect(add).toHaveAttribute('aria-level', '2');
     await expect(add).toHaveAttribute('role', 'treeitem');
 
-    // A button like the header's Tab button, starting where a shell row's content (its status dot) starts.
+    // Quiet text left-aligned with the shells (its icon where a shell row's status dot starts), a button on hover.
     const left = async (sel: string) => (await page.locator(sel).boundingBox())!.x;
     const shellX = await left('[data-testid="session-win"][data-win-id="w-a"] [data-testid="status-dot"]');
     for (const id of ['t-a', 't-c']) {
       const btn = `[data-testid="tab-new-shell"][data-tab-id="${id}"] .s-add-btn`;
-      expect(Math.abs((await left(btn)) - shellX)).toBeLessThan(0.5);
+      expect(Math.abs((await left(`${btn} svg`)) - shellX)).toBeLessThan(0.5);
       await expect(page.locator(btn)).toHaveText('Shell');
     }
-    const look = (sel: string) => page.locator(sel).evaluate((e) => { const c = getComputedStyle(e); return [c.height, c.borderRadius, c.fontSize, c.backgroundColor, c.color]; });
-    expect(await look('[data-testid="tab-new-shell"][data-tab-id="t-a"] .s-add-btn')).toEqual(await look('[data-testid="new-tab"]'));
+    const addBtn = '[data-testid="tab-new-shell"][data-tab-id="t-a"] .s-add-btn';
+    const look = (sel: string) => page.locator(sel).evaluate((e) => { const c = getComputedStyle(e); return { bg: c.backgroundColor, color: c.color }; });
+    const rest = await look(addBtn);
+    expect(rest.bg).toBe('rgba(0, 0, 0, 0)');
+    expect(rest.color).not.toBe((await look('[data-testid="new-tab"]')).color);
+    await page.locator('[data-testid="tab-new-shell"][data-tab-id="t-a"]').hover();
+    await expect.poll(async () => (await look(addBtn)).bg).not.toBe('rgba(0, 0, 0, 0)');
+    await expect.poll(async () => (await look(addBtn)).color).not.toBe(rest.color);
+    await page.mouse.move(0, 0);
 
     // Hidden while its tab is collapsed, back when it is opened again (an empty tab can be collapsed too).
     for (const id of ['t-a', 't-c']) {

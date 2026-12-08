@@ -47,10 +47,13 @@
 
 
 /*
- * A tab's "+ Shell" row: a button like the header's Tab button, starting where a shell row's content (its status dot)
- * starts. The row is the tree item; only the button shows hover and press.
+ * A tab's "+ Shell" row: quiet text, left-aligned with its icon where a shell row's status dot starts, that becomes a
+ * button on hover. The row is the tree item; only the button shows hover and press.
  */
 .s-tree .s-add, .s-tree .s-add:hover, .s-tree .s-add:active { background: transparent; }
-.s-add-btn { flex: 1; min-width: 0; }
-.s-tree .s-add:hover .s-add-btn { background: var(--bg-strong); }
+.s-add-btn {
+  flex: none; justify-content: flex-start; height: 22px; margin-left: -6px; padding: 0 8px 0 6px;
+  background: transparent; color: var(--fg-3);
+}
+.s-tree .s-add:hover .s-add-btn { background: var(--bg-active); color: var(--fg); }
 .s-tree .s-add:active .s-add-btn { background: rgba(255, 255, 255, 0.14); }
