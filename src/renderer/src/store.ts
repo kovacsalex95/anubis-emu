@@ -46,8 +46,12 @@ type AnubisStore = {
   /** The user's rename: also stops automatic names for the tab (no-op when the title is unchanged). */
   renameTab(tabId: string, title: string): void;
   setTabColor(tabId: string, color: Color): void;
-  /** Shows the tab, switching to its workspace when it is in another one. */
+  /** Shows the tab, switching to its workspace when it is in another one (a note shown there gives way to it). */
   setActiveTab(tabId: string): void;
+  /** The workspace shows its tab again instead of its open note (decisions.md "Notes"). */
+  closeNote(workspaceId: string): void;
+  /** Shows a note in place of the workspace's tab (main checked it and stored it). */
+  applyOpenNotes(openNotes: Record<string, string | null>): void;
   /** A new, empty workspace (`Workspace N`, automatic name), shown at once; resolves with its id. */
   addWorkspace(): string;
   /** Shows the workspace, with the tab that was selected there. */
@@ -207,6 +211,7 @@ export const useAnubis = create<AnubisStore>((set, get) => ({
       if (!show) return { tabs: [...s.tabs, tab], workspaces: wsTab ? s.workspaces : withWorkspaceTab(s.workspaces, workspaceId, id) };
       return { tabs: [...s.tabs, tab], activeTabId: id, workspaces: withWorkspaceTab(s.workspaces, workspaceId, id) };
     });
+    if (show) get().closeNote(workspaceId);
     schedulePersist();
     return id;
   },
@@ -243,7 +248,24 @@ export const useAnubis = create<AnubisStore>((set, get) => ({
     const wsId = get().tabs.find((t) => t.id === tabId)?.workspaceId;
     if (!wsId) return;
     set((s) => ({ activeTabId: tabId, activeWorkspaceId: wsId, workspaces: withWorkspaceTab(s.workspaces, wsId, tabId) }));
+    get().closeNote(wsId);
     schedulePersist();
+  },
+  closeNote(workspaceId) {
+    if (!get().workspaces.find((w) => w.id === workspaceId)?.openNote) return;
+    set((s) => ({ workspaces: s.workspaces.map((w) => (w.id === workspaceId ? { ...w, openNote: null } : w)) }));
+    window.anubis.notes
+      .setOpen(workspaceId, null)
+      .then((r) => r.ok && get().applyOpenNotes(r.openNotes))
+      .catch((err: unknown) => console.error('closing the note refused', err));
+  },
+  applyOpenNotes(openNotes) {
+    set((s) => ({
+      workspaces: s.workspaces.map((w) => {
+        const n = openNotes[w.id];
+        return n === undefined || n === w.openNote ? w : { ...w, openNote: n };
+      }),
+    }));
   },
   addWorkspace() {
     const id = newId('ws');

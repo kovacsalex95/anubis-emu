@@ -6,6 +6,7 @@ import { destroy } from './terminals';
 import { useUi } from './ui';
 import type { SplitDirection } from '../../shared/placement';
 import { dockApis, setPendingPlacement } from './dock';
+import { noteCount } from './notes';
 
 export function closeWindowNow(winId: string): void {
   destroy(winId);
@@ -61,27 +62,34 @@ export function closeTabAsked(tabId: string): void {
  * will close. The last workspace cannot be deleted.
  */
 export function deleteWorkspaceAsked(workspaceId: string): void {
-  const st = useAnubis.getState();
-  const ws = st.workspaces.find((w) => w.id === workspaceId);
-  if (!ws || st.workspaces.length <= 1) return;
-  const tabIds = new Set(st.tabs.filter((t) => t.workspaceId === workspaceId).map((t) => t.id));
-  const wins = st.windows.filter((w) => tabIds.has(w.tabId));
-  const run = () => {
-    wins.forEach((w) => destroy(w.id));
-    useAnubis.getState().deleteWorkspace(workspaceId);
-  };
-  useUi.getState().ask({
-    title: `Delete workspace “${ws.title}”?`,
-    body: wins.length
-      ? [
-          `Its ${tabIds.size} tab(s) and ${wins.length} window(s) will be closed, and their shells ended:`,
-          ...wins.map((w) => {
-            const s = st.statuses[w.id]?.status;
-            return `• ${w.title}${isWorking(s) ? ` (${statusLabel(s)})` : ''}`;
-          }),
-        ]
-      : [tabIds.size ? `Its ${tabIds.size} empty tab(s) will be closed.` : 'It has no tabs.'],
-    actions: [{ label: 'Delete workspace', danger: true, run }],
+  const st0 = useAnubis.getState();
+  if (!st0.workspaces.some((w) => w.id === workspaceId) || st0.workspaces.length <= 1) return;
+  // Its notes go to the trash with it (main does that when the workspace leaves its state), so it says how many.
+  void noteCount(workspaceId).then((notes) => {
+    const st = useAnubis.getState();
+    const ws = st.workspaces.find((w) => w.id === workspaceId);
+    if (!ws || st.workspaces.length <= 1) return;
+    const tabIds = new Set(st.tabs.filter((t) => t.workspaceId === workspaceId).map((t) => t.id));
+    const wins = st.windows.filter((w) => tabIds.has(w.tabId));
+    const run = () => {
+      wins.forEach((w) => destroy(w.id));
+      useAnubis.getState().deleteWorkspace(workspaceId);
+    };
+    const noteLine = notes ? [`Its ${notes === 1 ? 'note goes' : `${notes} notes go`} to the trash.`] : [];
+    useUi.getState().ask({
+      title: `Delete workspace “${ws.title}”?`,
+      body: wins.length
+        ? [
+            `Its ${tabIds.size} tab(s) and ${wins.length} window(s) will be closed, and their shells ended:`,
+            ...wins.map((w) => {
+              const s = st.statuses[w.id]?.status;
+              return `• ${w.title}${isWorking(s) ? ` (${statusLabel(s)})` : ''}`;
+            }),
+            ...noteLine,
+          ]
+        : [tabIds.size ? `Its ${tabIds.size} empty tab(s) will be closed.` : 'It has no tabs.', ...noteLine],
+      actions: [{ label: 'Delete workspace', danger: true, run }],
+    });
   });
 }
 
@@ -121,6 +129,8 @@ export function newShellPane(tabId?: string, direction: SplitDirection = 'right'
   let target = tabId ?? st.windows.find((w) => w.id === fromWinId)?.tabId ?? st.activeTabId;
   const madeTab = !target;
   if (!target) target = st.addTab();
+  // A new shell in the shown tab is something to see: a note shown in its place gives way.
+  else if (target === st.activeTabId) st.closeNote(st.activeWorkspaceId);
   const { focused, from } = sourceWindow(target, fromWinId);
   const id = newId('w');
   setPendingPlacement(id, direction, focused);

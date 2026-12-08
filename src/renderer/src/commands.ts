@@ -10,6 +10,7 @@ import { activeWorkspaceTabs, useAnubis } from './store';
 import { nthWorkspace, sortedWorkspaces, stepWorkspace } from '../../shared/workspaces';
 import { useUi } from './ui';
 import { removeItem } from './workspaceItems';
+import { newScratch } from './notes';
 
 /** Shows the next (or previous) tab of the shown workspace, in the order the Sessions tree shows them. */
 function cycleTab(step: 1 | -1): void {
@@ -67,6 +68,7 @@ export const SHORTCUT_ACTIONS: Partial<Record<ShortcutId, () => void>> = {
   view1: view('sessions'),
   view2: view('projects'),
   view3: view('jira'),
+  view5: view('notes'),
   nextTab: () => cycleTab(1),
   prevTab: () => cycleTab(-1),
   zoomIn: () => zoom(1),
@@ -101,6 +103,8 @@ export function commandList(): Command[] {
     { id: 'view1', label: 'View: Sessions', ...k('view1') },
     { id: 'view2', label: 'View: Projects', ...k('view2') },
     { id: 'view3', label: 'View: Jira', ...k('view3') },
+    { id: 'view5', label: 'View: Notes', ...k('view5') },
+    { id: 'newScratch', label: 'New scratch note', run: () => void newScratch(st.activeWorkspaceId) },
     { id: 'toggleSidebar', label: 'Toggle the sidebar', ...k('toggleSidebar') },
     { id: 'nextTab', label: 'Next tab', ...k('nextTab') },
     { id: 'prevTab', label: 'Previous tab', ...k('prevTab') },

@@ -30,6 +30,7 @@ describe('shortcuts on Linux and Windows', () => {
     expect(matchShortcut(ctrlShift('!', 'Digit1'), 'linux')).toBe('view1');
     expect(matchShortcut(ctrlShift('@', 'Digit2'), 'linux')).toBe('view2');
     expect(matchShortcut(ctrlShift('#', 'Digit3'), 'linux')).toBe('view3');
+    expect(matchShortcut(ctrlShift('%', 'Digit5'), 'linux')).toBe('view5');
     expect(matchShortcut(ctrlShift(')', 'Digit0'), 'linux')).toBe('zoomReset');
     expect(matchShortcut(ctrlShift('+', 'Equal'), 'linux')).toBe('zoomIn');
     expect(matchShortcut(ctrlShift('_', 'Minus'), 'linux')).toBe('zoomOut');
@@ -105,6 +106,8 @@ describe('labels', () => {
   it('name each platform the way it writes keys', () => {
     expect(shortcutLabel('newSession', 'linux')).toBe('Ctrl+Shift+T');
     expect(shortcutLabel('view3', 'win32')).toBe('Ctrl+Shift+3');
+    expect(shortcutLabel('view5', 'win32')).toBe('Ctrl+Shift+5');
+    expect(shortcutLabel('view5', 'darwin')).toBe('⌘5');
     expect(shortcutLabel('nextTab', 'linux')).toBe('Ctrl+PageDown');
     expect(shortcutLabel('newSession', 'darwin')).toBe('⌘T');
     expect(shortcutLabel('splitDown', 'darwin')).toBe('⇧⌘D');

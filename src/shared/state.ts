@@ -199,7 +199,7 @@ export const JiraSettingsSchema = z
   })
   .strip();
 
-export const VIEWS = ['sessions', 'projects', 'jira'] as const;
+export const VIEWS = ['sessions', 'projects', 'jira', 'notes'] as const;
 export type View = (typeof VIEWS)[number];
 export const SIDEBAR_MIN = 220;
 export const SIDEBAR_MAX = 420;

@@ -1,4 +1,4 @@
-import { Folder, ListTree, Settings, Ticket, type LucideIcon } from 'lucide-react';
+import { Folder, ListTree, NotebookPen, Settings, Ticket, type LucideIcon } from 'lucide-react';
 import type { View } from '../../../../shared/state';
 import { useAnubis } from '../../store';
 import { useUi } from '../../ui';
@@ -11,10 +11,11 @@ const VIEW_ITEMS: { view: View; icon: LucideIcon; label: string; shortcut: Short
   { view: 'sessions', icon: ListTree, label: 'Sessions', shortcut: 'view1' },
   { view: 'projects', icon: Folder, label: 'Projects', shortcut: 'view2' },
   { view: 'jira', icon: Ticket, label: 'Jira', shortcut: 'view3' },
+  { view: 'notes', icon: NotebookPen, label: 'Notes', shortcut: 'view5' },
 ];
 
 /**
- * The 48 px activity bar: the three views, Settings pinned at the bottom. Sessions shows the
+ * The 48 px activity bar: the views, Settings pinned at the bottom. Sessions shows the
  * needs-you count (red), Projects the ready-jobs count (blue). Clicking the open view's icon collapses the sidebar.
  */
 export function ActivityBar() {

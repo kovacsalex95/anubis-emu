@@ -14,6 +14,7 @@ import './styles/sessions.css';
 import './styles/views.css';
 import './styles/dialogs.css';
 import './styles/projects.css';
+import './styles/notes.css';
 import { App } from './App';
 import { DIST } from './distribution';
 
