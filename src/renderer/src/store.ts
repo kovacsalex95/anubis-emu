@@ -249,7 +249,7 @@ export const useAnubis = create<AnubisStore>((set, get) => ({
     const id = newId('ws');
     set((s) => {
       const color = TAB_COLORS[s.workspaces.length % TAB_COLORS.length] ?? 'blue';
-      const ws: Workspace = { id, title: autoWorkspaceTitle(null, s.workspaces), titleAuto: true, color, activeTabId: null, items: emptyItems() };
+      const ws: Workspace = { id, title: autoWorkspaceTitle(null, s.workspaces), titleAuto: true, color, activeTabId: null, items: emptyItems(), openNote: null };
       const order = s.workspaces.some((w) => w.order !== undefined) ? { order: s.workspaces.length } : {};
       return { workspaces: [...s.workspaces, { ...ws, ...order }], activeWorkspaceId: id, activeTabId: null };
     });

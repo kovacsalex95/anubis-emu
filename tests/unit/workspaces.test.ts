@@ -42,7 +42,7 @@ function oldProfile(): Record<string, unknown> {
 }
 
 function ws(id: string, extra: Partial<Workspace> = {}): Workspace {
-  return { id, title: id, titleAuto: false, color: 'blue', activeTabId: null, items: { projects: [], dirs: [], jira: [] }, ...extra };
+  return { id, title: id, titleAuto: false, color: 'blue', activeTabId: null, items: { projects: [], dirs: [], jira: [] }, openNote: null, ...extra };
 }
 
 function twoWorkspaces(): PersistedState {
@@ -56,7 +56,7 @@ function twoWorkspaces(): PersistedState {
 describe('the workspace migration', () => {
   it('puts every tab of an older state into one workspace, "Main", with today’s selected tab', () => {
     const s = PersistedStateSchema.parse(oldProfile());
-    expect(s.workspaces).toEqual([{ id: 'ws-main', title: 'Main', titleAuto: false, color: 'blue', activeTabId: 't-2', items: { projects: [], dirs: [], jira: [] } }]);
+    expect(s.workspaces).toEqual([{ id: 'ws-main', title: 'Main', titleAuto: false, color: 'blue', activeTabId: 't-2', items: { projects: [], dirs: [], jira: [] }, openNote: null }]);
     expect(s.activeWorkspaceId).toBe('ws-main');
     expect(s.activeTabId).toBe('t-2');
     expect(s.tabs.map((t) => t.workspaceId)).toEqual(['ws-main', 'ws-main', 'ws-main']);
