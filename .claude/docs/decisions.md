@@ -427,6 +427,84 @@ and optional, so an older file loads unchanged (no migration step), and a bad va
   second stored field and a `maximize()` call after the window opens, more than a one-line change, and only the
   size was asked for.
 
+## Notes
+
+### Notes
+A workspace's notes are plain Markdown files in the app's data folder, `<userData>/notes/<workspace id>/<name>.md`
+(`main/notes/store.ts`). **The folder is the source of truth:** state.json keeps no list, so a note can be opened,
+backed up or deleted outside the app, and the list is whatever the folder holds. They live on the app's side of the
+machine on every platform: they are not shell paths, so no Host or WSL code touches them, except the folder Export's
+dialog starts in.
+
+- **Names.** One path segment from a safe set (letters, digits, space, `.`, `-`, `_`, starting with a letter or
+  digit, not ending with a space or a dot, no `..`), at most 80 characters, `.md` added (`shared/notes.ts`). Main
+  checks every name and workspace id again before it builds a path, whatever the page sent, and lists only files
+  whose names pass, so nothing the page sends can reach outside a workspace's folder. Clashes ignore case, as macOS and
+  Windows file systems do; a copy or move into a workspace that has the name gets `-2`, `-3` and so on (`freeName`).
+  A rename that clashes is refused with the reason instead.
+- **Writes** are atomic (temp file, fsync, rename: `atomicWrite`) and refused over 5 MB. Only an existing note is
+  written, so an autosave that arrives after a delete or a move never brings the file back. The page saves 500 ms
+  after the last change, on blur, when another note or a tab is shown, before a rename, move, delete or export, and
+  when the window closes.
+- **Delete** uses `shell.trashItem`, so it can be undone from the OS trash. A deleted workspace's folder goes to the
+  trash too: main does it when a layout save no longer has the workspace (the page asks first and says how many notes
+  there are), so the page cannot forget it.
+- **Export** writes a copy where the save dialog points (it starts in the workspace's first folder, mapped with
+  `toHostPath`, so on Windows a `\\wsl.localhost\…` folder; else home). The app never reads, edits or tracks that
+  copy, and the note stays: a note bound to an outside file would need a watcher and a conflict rule for edits made
+  elsewhere, for little gain.
+- **Tests** stub the trash and the dialog with `ANUBIS_FAKE_TRASH=<dir>` and `ANUBIS_FAKE_SAVE_PATH=<file>`, honoured
+  only by an unpackaged build, as `ANUBIS_FAKE_JIRA` is.
+
+**The open note.** `Workspace.openNote` (a file name or null) says the workspace shows that note in place of its tab.
+It is main's, like `items`: a layout save never changes it (`mergeLayout` keeps main's), and it changes only through
+the note calls (`notes:setOpen`, create, rename, move, delete), which answer with every workspace's open note for the
+page to mirror. Main keeps it pointing at a note that exists: a rename follows it, a move or a delete clears it, a
+note missing at start or in a list clears it (`renameOpenNote`, `closeOpenNote`, `pruneOpenNotes` in stateMerge.ts).
+An older state.json gets null everywhere (`migrateOpenNote`, a pure function run before the schema), so it opens on
+its tabs as before.
+
+**In place of the tab, not beside the shells.** A note replaces the content area rather than becoming a dockview
+panel: no window kind without a shell, nothing in status, resume or kill has to learn about one, and the tiling stays
+terminals only. Every `TabView` stays mounted while a note is shown, so the shells keep running and their terminals
+are not recreated. Anything that shows a tab gives the content area back to it: selecting a tab (the Sessions view,
+tab cycling, the palette, a notification, Focus), a new tab, or a new shell in the shown tab (`closeNote`).
+
+**Editor, Split or Preview** is a page preference per note, kept in the page's own storage (`localStorage`): losing it
+costs nothing, and main's state stays free of view details. A new note opens in the editor.
+
+### Notes: Monaco under the CSP
+The editor is `monaco-editor` from npm, never a CDN: `@monaco-editor/react`'s default loader fetches Monaco from a
+CDN, which `connect-src 'none'` and `script-src 'self'` forbid, and which would break offline use. The CSP is
+unchanged: no `blob:`, no `unsafe-eval`, no remote source.
+
+- **Only what a note needs** (`components/notes/monaco.ts`): the editor API, core commands, find, clipboard, comment,
+  folding, multi-cursor, line and word operations, links, and the Markdown language. No other language, no hover, no
+  suggestions, and no command palette or quick open (those contributions are not bundled; F1 and Ctrl+Shift+P are
+  also unbound in Monaco's keybindings). The chunk is loaded on demand, when a note is first shown.
+- **Workers are bundled files.** `self.MonacoEnvironment.getWorker` returns a Vite `?worker` import, a file served
+  from `'self'`; Monaco's default would make the worker from a `blob:` URL. Monaco makes its worker service only when
+  something asks for it, so the editor asks once (`startWorkerService`), or the link finder would never run. The e2e
+  test checks the worker starts and that no `Refused to` message is ever logged.
+- **The codicon font** is a bundled asset (`font-src 'self'`). Monaco's package exports map every subpath to a `.js`
+  file, so its CSS is reached through a Vite alias, `monaco-css/…`.
+- **App shortcuts win.** The page's capture-phase `keydown` listener on `window` runs them first; the editor's
+  container stops those same keys in the capture phase, so they never reach Monaco (Ctrl+Shift+B, Ctrl+Shift+P and
+  the rest do what they do everywhere). Keys with no page action (copy, paste, find) and plain Ctrl keys stay Monaco's.
+- **Theme and font:** a dark theme built from the app's tokens (read from `tokens.css` at start), and the font family
+  and size of Settings → Terminal.
+- **DOMPurify**, which Monaco brings for its hover markdown, is pinned to a release without known advisories through
+  `overrides` in `pnpm-workspace.yaml`; drop the override once Monaco depends on a fixed version.
+
+### Notes: the preview
+`react-markdown` with `remark-gfm` (tables, task lists, strikethrough). It builds React elements, never HTML, so the
+"no HTML from outside" rule and its lint (`react/no-danger`, `no-unsanitized`) stay on with no exception. There is no
+`rehype-raw`, and raw HTML written in a note is turned into text before rendering (`remarkHtmlAsText`): a `<script>`
+shows as the text it is. Links open only through `shell:openExternal`, which takes http and https alone. Images: the
+CSP blocks remote ones (`img-src 'self' data:`), so the preview shows their alt text as a small placeholder; local
+images are out of scope. Split keeps both sides at the same fraction of their scroll height (proportional, not line
+by line: simple, and good enough for prose).
+
 ## Packaging and security
 
 ### Electron fuses; asar integrity
