@@ -63,8 +63,10 @@ a fresh profile, so the first-run steps show.
     window named `<KEY> · orch web` opens), both workspaces have a `<KEY> · orch web` tab; its window opens in the
     shown workspace's tab. Restart: no tab doubled. Remove the project from one workspace, start `db`: only the other
     gets a tab.
-22. In the Sessions tree, a tab's + Shell (click, and ↓ to it then Enter) opens the picker in that tab, showing it
-    first when another tab is shown.
+22. Resize the window, quit, start again: the same size, wherever the window manager puts it. Maximize it and quit:
+    it reopens unmaximized at the earlier size. Shrink the screen (or move to a smaller monitor) with a large size
+    stored: the window fits the screen. In the Sessions tree, a tab's + Shell (click, and ↓ to it then Enter) opens
+    the picker in that tab, showing it first when another tab is shown.
 
 ## Linux extras
 - rpm (Fedora) and deb (Ubuntu) install; the desktop entry appears with the icon; a second launch focuses the first.
@@ -78,6 +80,8 @@ a fresh profile, so the first-run steps show.
 - Cmd+B / Cmd+1 do not type anything into the shell; Ctrl+B reaches tmux.
 - ⌥⌘] / ⌥⌘[ and ⌥⌘1…9 switch workspaces and type no character into the shell.
 - Keychain prompt appears when storing the Jira token.
+- Window size: resize, ⌘Q, reopen: the same size. Green-button full screen, ⌘Q, reopen: a normal window at the earlier
+  size (full screen is not restored). On a laptop screen after an external monitor: the window fits the screen.
 
 ## Windows (experimental) extras
 - Without WSL: an error box says WSL 2 is needed (with the install hint) and the app quits.
@@ -102,3 +106,6 @@ a fresh profile, so the first-run steps show.
 - Notifications show the app name (AppUserModelId).
 - Ctrl+Shift+F1…F9 and Ctrl+Shift+PageUp/PageDown switch workspaces; AltGr characters (e.g. `@` on a German
   layout) still type into the shell.
+- Window size: resize, quit, reopen: the same size. Maximize, quit, reopen: a normal window at the earlier size; with
+  display scaling at 150 % the size is the same as at 100 % in logical pixels (no growing or shrinking on each start).
+  Snap to half the screen (Win+←), quit, reopen: the snapped size comes back as a normal window.
