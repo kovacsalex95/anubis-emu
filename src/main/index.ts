@@ -1,12 +1,16 @@
-import { app, dialog, ipcMain, safeStorage, session, shell } from 'electron';
-import { readFileSync } from 'node:fs';
+import { app, dialog, ipcMain, Menu, nativeImage, safeStorage, session, shell, Tray } from 'electron';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createMainWindow, Notifier, QuitGuard } from './app/lifecycle';
 import { Page } from './app/page';
 import { installMenu } from './app/menu';
 import { createServices } from './app/services';
-import { DIST } from './distribution';
+import { DIST, stagedDir } from './distribution';
+import { detectTray, setUpTray, trayIconPath, trayIconSize, trayOverride } from './app/tray';
+import { registerWindowIpc } from './app/windowIpc';
+import { chromeMode, closeAction } from '../shared/windowChrome';
+import { toPlatform } from '../shared/shortcuts';
 import { createHost, setHost } from './host';
 import { DISTRO_RE } from './host/wsl';
 import { makeHandle, makeSenderCheck } from './ipc';
@@ -77,6 +81,38 @@ const fakeJira = !app.isPackaged && process.env.ANUBIS_FAKE_JIRA ? process.env.A
 
 const page = new Page();
 let quit: QuitGuard | null = null;
+/** Whether close may hide the window: until the tray probe answers, it minimizes (always a way back). */
+let hasTray = false;
+/** The tray icon, kept referenced: a collected `Tray` vanishes from the tray. */
+const trays: Tray[] = [];
+
+/**
+ * The close button, the system's or the app's: hide to the tray, or minimize where there is none. It never quits
+ * and never asks; only a real quit does (decisions.md "Close hides, Quit quits").
+ */
+function closeToBackground(): void {
+  const w = page.window;
+  if (!w) return;
+  if (closeAction(toPlatform(process.platform), hasTray) === 'minimize') return w.minimize();
+  // macOS: hiding a full-screen window leaves a black Space behind; leave full screen first.
+  if (w.isFullScreen()) {
+    w.once('leave-full-screen', () => w.hide());
+    w.setFullScreen(false);
+    return;
+  }
+  w.hide();
+}
+
+/** The tray icon, where the desktop shows one (`detectTray`); tests may decide with `ANUBIS_TRAY`. */
+async function startTray(): Promise<void> {
+  hasTray = trayOverride(app.isPackaged, process.env.ANUBIS_TRAY) ?? (await detectTray(process.platform));
+  log('info', 'tray', { available: hasTray });
+  if (!hasTray) return;
+  const file = trayIconPath({ packaged: app.isPackaged, resourcesPath: process.resourcesPath, stagedDir: stagedDir(app.isPackaged, process.resourcesPath, __dirname), appPath: app.getAppPath(), exists: existsSync });
+  const px = trayIconSize(process.platform);
+  const icon = nativeImage.createFromPath(file).resize({ width: px, height: px });
+  trays.push(setUpTray(new Tray(icon), DIST.title, { show: () => page.show(), quit: () => app.quit() }, (t) => Menu.buildFromTemplate(t)));
+}
 
 app.on('web-contents-created', (_e, wc) => {
   hardenWebContents(wc, (url) => void shell.openExternal(url));
@@ -119,27 +155,36 @@ app.whenReady().then(async () => {
   services.start();
   void safeStorage.isAsyncEncryptionAvailable().then((ok) => log('info', 'secret store', { backend: electronCrypto.backend(), available: ok }));
   hardenSession(session.defaultSession);
-  registerIpc(makeHandle(ipcMain, makeSenderCheck(isAppUrl)), services, () => guard.quitting);
+  // The frame is fixed when the window is made: the setting takes effect after a restart.
+  const mode = chromeMode(toPlatform(process.platform), services.store.get().settings.ui.systemFrame);
+  const handle = makeHandle(ipcMain, makeSenderCheck(isAppUrl));
+  registerIpc(handle, services, () => guard.quitting);
+  registerWindowIpc(handle, page, mode, () => app.quit());
   createMainWindow(page, {
     preload: join(__dirname, '../preload/index.js'),
     load: (w) => void (devUrl ? w.loadURL(devUrl) : w.loadFile(indexHtml)),
+    mode,
     onClose: (e) => {
-      if (!guard.mayQuit()) e.preventDefault();
+      // A real quit (its question already answered) closes the window; anything else only puts it away.
+      if (guard.quitting) return;
+      e.preventDefault();
+      closeToBackground();
     },
+    onSessionEnd: () => guard.endSession(),
     size: {
       stored: () => services.store.get().windowSize,
       // A size still pending when the app quits is saved after `stop()` wrote the file, so it writes at once.
       save: (windowSize) => void services.store.update((s) => ({ ...s, windowSize }), { flush: guard.quitting }),
     },
   });
+  void startTray().catch((err: unknown) => log('warn', 'tray failed', { error: err instanceof Error ? err.message : String(err) }));
 });
 
-app.on('second-instance', () => {
-  const w = page.window;
-  if (!w) return;
-  if (w.isMinimized()) w.restore();
-  w.focus();
-});
+// A second start (the menu entry, the desktop file) brings back a hidden or minimized window: the way back when
+// there is no tray icon.
+app.on('second-instance', () => page.show());
+// macOS: clicking the Dock icon brings back the hidden window.
+app.on('activate', () => page.show());
 
 app.on('before-quit', (e) => quit?.onBeforeQuit(e));
 

@@ -33,6 +33,8 @@ const config: Configuration = {
   // The Claude Code hook handler ships beside the asar; Settings → Integrations copies it into the app's data folder.
   extraResources: [
     { from: 'resources', to: 'resources' },
+    // The tray icon (main/app/tray.ts `trayIconPath`): the build's icon, read at run time.
+    { from: dist?.icon ? join(STAGE, 'icon.png') : 'build/icon.png', to: 'icon.png' },
     // The META template, for Install META… and upgrades (caches left out); a distribution's overlay is staged into it.
     { from: dist?.metaStaged ? join(STAGE, 'meta') : 'providers/meta', to: 'providers/meta', filter: cacheFilter },
     // A distribution's bundled providers.

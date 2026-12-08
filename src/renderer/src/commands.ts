@@ -76,6 +76,7 @@ export const SHORTCUT_ACTIONS: Partial<Record<ShortcutId, () => void>> = {
   zoomOut: () => zoom(-1),
   zoomReset: () => zoom(0),
   palette: () => useUi.getState().openDialog('palette'),
+  settings: () => useUi.getState().openSettings(),
   nextWorkspace: () => cycleWorkspace(1),
   prevWorkspace: () => cycleWorkspace(-1),
   workspace1: jumpTo(1),
@@ -117,7 +118,8 @@ export function commandList(): Command[] {
     { id: 'zoomIn', label: 'Terminal: zoom in', ...k('zoomIn') },
     { id: 'zoomOut', label: 'Terminal: zoom out', ...k('zoomOut') },
     { id: 'zoomReset', label: 'Terminal: reset zoom', ...k('zoomReset') },
-    { id: 'settings', label: 'Settings', run: () => useUi.getState().openSettings() },
+    { id: 'settings', label: 'Settings', ...k('settings') },
+    { id: 'quit', label: 'Quit application', run: () => void window.anubis.app.quit() },
     { id: 'rescan', label: 'Look for ready jobs now', run: () => void window.anubis.sessions.rescan() },
   ];
   if (resumableCount() > 0) actions.push({ id: 'resumeAll', label: 'Resume all Claude sessions', run: () => void resumeEverything() });

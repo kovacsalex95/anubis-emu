@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { launch, tempDir, openNewSession } from './helpers';
+import { launch, tempDir, openNewSession, openSettings } from './helpers';
 
 /** A fresh profile with nothing else installed. HOME (and the XDG folders) are a scratch folder, never the real one. */
 test('fresh profile: no META, no Jira, asks for work folders; the hook installs in a scratch HOME', async () => {
@@ -48,7 +48,7 @@ test('fresh profile: no META, no Jira, asks for work folders; the hook installs 
     await expect(page.getByTestId('new-session')).toHaveCount(0);
 
     // Settings → Integrations: the diff first, then the write.
-    await page.getByTestId('open-settings').click();
+    await openSettings(page);
     await page.getByTestId('settings-integrations').click();
     await expect(page.getByTestId('hook-state')).toContainText('not installed');
     await page.getByTestId('hook-install').click();

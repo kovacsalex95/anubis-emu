@@ -14,10 +14,19 @@ import { DIST } from '../distribution';
 import { pickFolder } from '../folders';
 
 type Section = SettingsSection;
-type General = Pick<Settings, 'workspaceRoots' | 'metaRoot' | 'autoEnter' | 'defaultPermissionMode' | 'notifications' | 'wslDistro'>;
+/** `systemFrame` is stored in `settings.ui` but edited (and saved) with General. */
+type General = Pick<Settings, 'workspaceRoots' | 'metaRoot' | 'autoEnter' | 'defaultPermissionMode' | 'notifications' | 'wslDistro'> & { systemFrame: boolean };
 
 function generalOf(s: Settings): General {
-  return { workspaceRoots: s.workspaceRoots, metaRoot: s.metaRoot, autoEnter: s.autoEnter, defaultPermissionMode: s.defaultPermissionMode, notifications: s.notifications, wslDistro: s.wslDistro };
+  return {
+    workspaceRoots: s.workspaceRoots,
+    metaRoot: s.metaRoot,
+    autoEnter: s.autoEnter,
+    defaultPermissionMode: s.defaultPermissionMode,
+    notifications: s.notifications,
+    wslDistro: s.wslDistro,
+    systemFrame: s.ui.systemFrame,
+  };
 }
 
 const SECTION_LABEL: Record<Section, string> = { general: 'General', terminal: 'Terminal', integrations: 'Integrations', jira: 'Jira' };
@@ -59,11 +68,13 @@ export function SettingsDialog() {
     setMsg('');
     try {
       if (section === 'general') {
-        const next = { ...general, metaRoot: general.metaRoot.trim() };
+        const { systemFrame, ...rest } = general;
+        const next = { ...rest, metaRoot: general.metaRoot.trim() };
         const found = await window.anubis.settings.checkFolders({ workspaceRoots: next.workspaceRoots, metaRoot: next.metaRoot });
         setProblems(found);
         if (found.workspaceRoots?.error || found.metaRoot?.error) return;
-        useAnubis.getState().setSettings(await window.anubis.settings.set(next));
+        const ui = useAnubis.getState().settings?.ui ?? settings.ui;
+        useAnubis.getState().setSettings(await window.anubis.settings.set({ ...next, ui: { ...ui, systemFrame } }));
         if (found.workspaceRoots?.warning || found.metaRoot?.warning) return setMsg('Saved.');
       } else if (section === 'terminal') {
         useAnubis.getState().setTerminal(terminal);
@@ -151,6 +162,12 @@ export function SettingsDialog() {
             <input type="checkbox" checked={general.notifications.finished} onChange={(e) => g({ notifications: { ...general.notifications, finished: e.target.checked } })} data-testid="set-notify-finished" />
             A session finished its turn
           </label>
+          <h4>Window</h4>
+          <label className="check">
+            <input type="checkbox" checked={general.systemFrame} onChange={(e) => g({ systemFrame: e.target.checked })} data-testid="set-system-frame" />
+            Use the system window frame (takes effect after a restart)
+          </label>
+          <p className="hint">For desktops where the app's own title bar does not work well. The close button still keeps the app running.</p>
           {PLATFORM === 'win32' && (
             <label>
               WSL distro (empty: the default one; takes effect after a restart)

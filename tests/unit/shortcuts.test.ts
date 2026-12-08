@@ -104,6 +104,12 @@ describe('shortcuts on macOS', () => {
     expect(matchShortcut(ctrlShift('T'), 'darwin')).toBeNull();
     expect(matchShortcut(ev({ key: 't', metaKey: true, ctrlKey: true }), 'darwin')).toBeNull();
   });
+  it('open Settings with Ctrl+, (⌘, on macOS), and not with Shift', () => {
+    expect(matchShortcut(ev({ key: ',', code: 'Comma', ctrlKey: true }), 'linux')).toBe('settings');
+    expect(matchShortcut(ev({ key: ',', code: 'Comma', ctrlKey: true }), 'win32')).toBe('settings');
+    expect(matchShortcut(ev({ key: ',', code: 'Comma', metaKey: true }), 'darwin')).toBe('settings');
+    expect(matchShortcut(ev({ key: '<', code: 'Comma', ctrlKey: true, shiftKey: true }), 'linux')).toBeNull();
+  });
 });
 
 describe('labels', () => {
@@ -117,6 +123,8 @@ describe('labels', () => {
     expect(shortcutLabel('nextTab', 'linux')).toBe('Ctrl+PageDown');
     expect(shortcutLabel('newSession', 'darwin')).toBe('⌘T');
     expect(shortcutLabel('splitDown', 'darwin')).toBe('⇧⌘D');
+    expect(shortcutLabel('settings', 'linux')).toBe('Ctrl+,');
+    expect(shortcutLabel('settings', 'darwin')).toBe('⌘,');
   });
   it('every shortcut has a label on every platform', () => {
     for (const p of ['linux', 'win32', 'darwin'] as const) for (const id of SHORTCUT_IDS) expect(shortcutLabel(id, p)).not.toBe('');

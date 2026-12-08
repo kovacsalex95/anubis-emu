@@ -52,7 +52,7 @@ describe('schema defaults', () => {
     const { jira: oldJira, notifications: _n, devRoot, ...oldRest } = OLD.settings;
     expect(rest).toEqual({ ...oldRest, workspaceRoots: [devRoot], providers: [], activeProvider: '' }); // the old dev root became the one work folder; no provider
     expect(jira).toEqual({ ...oldJira, hidden: [] });
-    expect(ui).toEqual({ view: 'sessions', sidebarWidth: 280, sidebarOpen: true, collapsedGroups: [] });
+    expect(ui).toEqual({ view: 'sessions', sidebarWidth: 280, sidebarOpen: true, collapsedGroups: [], systemFrame: false }); // no frame setting yet: the app's own title bar
     expect(projects).toEqual({ showDone: false, showArchived: false });
   });
   it('a fresh state has the same defaults', () => {
@@ -63,8 +63,13 @@ describe('schema defaults', () => {
   it('a bad UI value falls back to its default instead of failing the whole file', () => {
     const s = load({ ...OLD, settings: { ...OLD.settings, ui: { view: 'nope', sidebarWidth: 9999, sidebarOpen: false } } });
     expect(s.windows).toHaveLength(1); // the file was not thrown away
-    expect(s.settings.ui).toEqual({ view: 'sessions', sidebarWidth: 280, sidebarOpen: false, collapsedGroups: [] });
+    expect(s.settings.ui).toEqual({ view: 'sessions', sidebarWidth: 280, sidebarOpen: false, collapsedGroups: [], systemFrame: false });
     expect(load({ ...OLD, settings: { ...OLD.settings, ui: 'garbage' } }).settings.ui.view).toBe('sessions');
+  });
+  it('keeps a stored system-frame choice, and a bad one falls back to off alone', () => {
+    const ui = { view: 'jira', sidebarWidth: 300, sidebarOpen: true, collapsedGroups: ['projects:parked'] };
+    expect(load({ ...OLD, settings: { ...OLD.settings, ui: { ...ui, systemFrame: true } } }).settings.ui).toEqual({ ...ui, systemFrame: true });
+    expect(load({ ...OLD, settings: { ...OLD.settings, ui: { ...ui, systemFrame: 'yes' } } }).settings.ui).toEqual({ ...ui, systemFrame: false });
   });
   it('keeps the new tab and window fields', () => {
     const s = load({
@@ -77,10 +82,11 @@ describe('schema defaults', () => {
     expect(s.windows[1]?.parentWinId).toBe('w-1');
   });
   it('the page may patch ui and projects only with valid, whole objects', () => {
-    expect(SettingsPatchSchema.safeParse({ ui: { view: 'jira', sidebarWidth: 300, sidebarOpen: true, collapsedGroups: [] } }).success).toBe(true);
+    expect(SettingsPatchSchema.safeParse({ ui: { view: 'jira', sidebarWidth: 300, sidebarOpen: true, collapsedGroups: [], systemFrame: true } }).success).toBe(true);
     expect(SettingsPatchSchema.safeParse({ ui: { view: 'jira' } }).success).toBe(false);
-    expect(SettingsPatchSchema.safeParse({ ui: { view: 'x', sidebarWidth: 300, sidebarOpen: true, collapsedGroups: [] } }).success).toBe(false);
-    expect(SettingsPatchSchema.safeParse({ ui: { view: 'jira', sidebarWidth: 100, sidebarOpen: true, collapsedGroups: [] } }).success).toBe(false);
+    expect(SettingsPatchSchema.safeParse({ ui: { view: 'jira', sidebarWidth: 300, sidebarOpen: true, collapsedGroups: [], systemFrame: 'yes' } }).success).toBe(false);
+    expect(SettingsPatchSchema.safeParse({ ui: { view: 'x', sidebarWidth: 300, sidebarOpen: true, collapsedGroups: [], systemFrame: false } }).success).toBe(false);
+    expect(SettingsPatchSchema.safeParse({ ui: { view: 'jira', sidebarWidth: 100, sidebarOpen: true, collapsedGroups: [], systemFrame: false } }).success).toBe(false);
     expect(SettingsPatchSchema.safeParse({ projects: { showDone: true, showArchived: false } }).success).toBe(true);
     expect(SettingsPatchSchema.safeParse({ jira: {} }).success).toBe(false);
   });

@@ -4,7 +4,8 @@
  * shortcut it saw would also reach the shell (Ctrl+3 is ESC there, which interrupts a Claude turn).
  *
  * On Linux and Windows every shortcut uses Ctrl+Shift (the terminal-emulator convention), so plain Ctrl keys stay the
- * shell's (Ctrl+B for tmux, readline, Claude Code). On macOS the modifier is Cmd, which shells do not use.
+ * shell's (Ctrl+B for tmux, readline, Claude Code). On macOS the modifier is Cmd, which shells do not use. The few
+ * plain-Ctrl keys (Ctrl+PageUp/PageDown, Ctrl+, for Settings) send nothing a shell binds.
  * Workspace keys are explained in decisions.md "Workspace shortcuts".
  */
 
@@ -29,6 +30,7 @@ export const SHORTCUT_IDS = [
   'zoomOut',
   'zoomReset',
   'palette',
+  'settings',
   'nextWorkspace',
   'prevWorkspace',
   'workspace1',
@@ -88,6 +90,7 @@ const PC: Record<ShortcutId, Binding[]> = {
   zoomOut: [code('Minus')],
   zoomReset: [code('Digit0')],
   palette: [letter('p')],
+  settings: [code('Comma', false)],
   nextWorkspace: [{ key: 'PageDown', shift: true }],
   prevWorkspace: [{ key: 'PageUp', shift: true }],
   ...nine((n) => code(`F${n}`)),
@@ -112,6 +115,7 @@ const MAC: Record<ShortcutId, Binding[]> = {
   zoomOut: [code('Minus', false)],
   zoomReset: [code('Digit0', false)],
   palette: [letter('p')],
+  settings: [code('Comma', false)],
   nextWorkspace: [optCode('BracketRight')],
   prevWorkspace: [optCode('BracketLeft')],
   ...nine((n) => optCode(`Digit${n}`)),
@@ -147,6 +151,7 @@ const CODE_LABEL: Record<string, string> = {
   Digit3: '3',
   Equal: '=',
   Minus: '-',
+  Comma: ',',
   BracketLeft: '[',
   BracketRight: ']',
   ...Object.fromEntries(NINE.map((n) => [`Digit${n}`, String(n)])),

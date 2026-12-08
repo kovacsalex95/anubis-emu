@@ -216,6 +216,11 @@ export const UiSettingsSchema = z
     sidebarOpen: z.boolean().catch(true).default(true),
     /** Collapsed groups in the views, by an id each view chooses (e.g. `projects:parked`). */
     collapsedGroups: z.array(z.string().max(200)).max(200).catch([]).default([]),
+    /**
+     * Use the system's window frame instead of the app's own title bar (decisions.md "The window's own title bar").
+     * Read once when the window is created, so it takes effect after a restart. An older file has none: off.
+     */
+    systemFrame: z.boolean().catch(false).default(false),
   })
   .strip();
 export type UiSettings = z.infer<typeof UiSettingsSchema>;
@@ -227,6 +232,7 @@ export const UiSettingsPatchSchema = z
     sidebarWidth: z.number().int().min(SIDEBAR_MIN).max(SIDEBAR_MAX),
     sidebarOpen: z.boolean(),
     collapsedGroups: z.array(z.string().max(200)).max(200),
+    systemFrame: z.boolean(),
   })
   .strict();
 

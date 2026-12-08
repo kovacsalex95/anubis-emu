@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
-import { launch, tempDir } from './helpers';
+import { launch, tempDir, openSettings } from './helpers';
 
 /** git with no user or system config (no signing) and a fixed identity: the install and `add` commit. */
 const GIT_ENV = {
@@ -64,7 +64,7 @@ while IFS= read -r line; do printf '%s\\n' "$line" >> '${run}/submitted'; done
   const meta = join(dev, 'meta');
   try {
     // Install META…: the folder defaults to <first work folder>/meta, the work folders are prefilled.
-    await page.getByTestId('open-settings').click();
+    await openSettings(page);
     const settings = page.getByTestId('settings');
     await settings.getByTestId('settings-integrations').click();
     await settings.getByTestId('meta-install').click();

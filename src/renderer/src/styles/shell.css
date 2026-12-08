@@ -69,7 +69,6 @@ button.link:hover { text-decoration: underline; }
 .act.on { color: var(--fg); background: var(--bg-active); }
 .act.on::before { content: ''; position: absolute; left: -6px; top: 9px; bottom: 9px; width: 2px; border-radius: 2px; background: var(--accent); }
 .act .badge { position: absolute; top: 3px; right: 2px; min-width: 15px; height: 15px; line-height: 15px; font-size: 10px; padding: 0 4px; }
-.act-spacer { flex: 1; }
 
 /* ---- sidebar ---- */
 .sidebar { position: relative; background: var(--bg-1); border-right: 1px solid var(--line); display: flex; flex-direction: column; }
@@ -272,11 +271,26 @@ button.sh-toggle:hover { color: var(--fg-2); }
 
 /* ================= workspaces (components/shell/WorkspaceBar.tsx) ================= */
 
+/* The bar is the window's title bar (decisions.md "The window's own title bar"): hamburger, tabs, `+`, an empty part
+   that moves the window, then the window buttons. Only the tabs scroll; the menu and the buttons never shrink. */
 .ws-bar {
-  flex: none; display: flex; align-items: stretch; gap: 2px; height: var(--wsbar-h); padding: 0 6px; background: var(--bg-0);
-  border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none;
+  flex: none; display: flex; align-items: stretch; height: var(--wsbar-h); padding: 0 0 0 4px; background: var(--bg-0);
+  border-bottom: 1px solid var(--line); min-width: 0;
 }
-.ws-bar > .ib { align-self: center; margin-left: 2px; }
+.ws-bar.drag { -webkit-app-region: drag; }
+.ws-bar.drag :is(button, input, .ws-tab, [role='tab']) { -webkit-app-region: no-drag; }
+/* macOS: the native traffic lights sit over the bar's left end. */
+.ws-bar[data-chrome='inset'] { padding-left: 76px; }
+/* Windows: the native caption buttons are drawn over the bar's right end (Window Controls Overlay). */
+.ws-bar[data-chrome='overlay'] { padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)); }
+.app-menu { flex: none; display: flex; align-items: center; padding-right: 4px; }
+.ws-tabs { flex: 0 1 auto; min-width: 0; display: flex; align-items: stretch; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.ws-tabs > .ib { align-self: center; margin-left: 2px; flex: none; }
+.ws-fill { flex: 1 1 24px; min-width: 24px; }
+.win-buttons { flex: none; display: flex; align-items: stretch; }
+.ib.win-btn { width: 46px; height: auto; border-radius: 0; color: var(--fg-2); }
+.ib.win-btn:hover { background: var(--bg-strong); color: var(--fg); }
+.ib.win-btn.win-close:hover { background: #c42b1c; color: #fff; }
 .ws-tab {
   position: relative; display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 220px; padding: 0 10px;
   color: var(--fg-2); font-size: var(--fs-ui); cursor: default; user-select: none; border-radius: var(--r-ctl) var(--r-ctl) 0 0;

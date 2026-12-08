@@ -1,6 +1,7 @@
 import { app, BrowserWindow, dialog, Notification, screen, shell } from 'electron';
 import type { Notifications, Win } from '../../shared/state';
 import { initialSize, MIN_SIZE, SizeSaver, type Size } from '../../shared/windowSize';
+import { frameOptions, type ChromeMode } from '../../shared/windowChrome';
 import { DIST } from '../distribution';
 import { log } from '../log';
 import { hardenWebContents, secureWebPreferences } from '../security';
@@ -51,10 +52,20 @@ export type SizeMemory = { stored: () => Size | undefined; save: (size: Size) =>
 /**
  * The app's window, at the stored size clamped to the work area of the display under the pointer (where window
  * managers usually open a new window). Its position is never stored or set: the window manager places it.
+ * `mode` decides its frame (decisions.md "The window's own title bar"); `onClose` runs for every close request, and
+ * may cancel it (close hides or minimizes unless the app is quitting).
  */
 export function createMainWindow(
   page: Page,
-  opts: { preload: string; load: (w: BrowserWindow) => void; onClose: (e: Electron.Event) => void; size: SizeMemory },
+  opts: {
+    preload: string;
+    load: (w: BrowserWindow) => void;
+    onClose: (e: Electron.Event) => void;
+    /** Windows is shutting down or logging off: the app must quit now, with no question. */
+    onSessionEnd: () => void;
+    size: SizeMemory;
+    mode: ChromeMode;
+  },
 ): BrowserWindow {
   const workArea = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workAreaSize;
   const { width, height } = initialSize(opts.size.stored(), workArea);
@@ -66,6 +77,7 @@ export function createMainWindow(
     backgroundColor: '#0d0f13',
     title: DIST.title,
     autoHideMenuBar: true,
+    ...frameOptions(opts.mode),
     webPreferences: secureWebPreferences(opts.preload),
   });
   hardenWebContents(win.webContents, (url) => void shell.openExternal(url));
@@ -83,14 +95,20 @@ export function createMainWindow(
     saver.flush();
     opts.onClose(e);
   });
+  win.on('session-end', () => opts.onSessionEnd());
+  // The maximize button's icon follows the window, whoever maximized it (the button, a double-click, the WM).
+  const pushMaximized = () => page.send('window:maximized', win.isMaximized());
+  win.on('maximize', pushMaximized);
+  win.on('unmaximize', pushMaximized);
   page.attach(win);
   opts.load(win);
   return win;
 }
 
 /**
- * Quitting ends every shell. While a session is busy or waiting for the user, quitting (or closing the window) asks
- * first; a second request while the question is open is ignored.
+ * Quitting ends every shell. While a session is busy or waiting for the user, quitting asks first; a second request
+ * while the question is open is ignored. Only a real quit gets here (Quit application, the tray's Quit, ⌘Q): closing
+ * the window hides or minimizes it and never asks (decisions.md "Close hides, Quit quits").
  */
 export class QuitGuard {
   private confirmed = false;
@@ -123,7 +141,7 @@ export class QuitGuard {
     return res.response === 1;
   }
 
-  /** True when the quit (or window close) may go ahead now; otherwise the question is shown. */
+  /** True when the quit may go ahead now; otherwise the question is shown. */
   mayQuit(): boolean {
     if (this.confirmed) return true;
     const blocking = this.blocking();
@@ -141,6 +159,12 @@ export class QuitGuard {
         this.asking = false;
       });
     return false;
+  }
+
+  /** The session is ending (Windows shutdown or log-off): quit without asking, as the OS will not wait. */
+  endSession(): void {
+    this.confirmed = true;
+    app.quit();
   }
 
   /** `before-quit`: stops everything once the quit is allowed. */

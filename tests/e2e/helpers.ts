@@ -94,3 +94,9 @@ export async function openNewSession(page: Page): Promise<void> {
   await page.getByTestId('sessions-more').click();
   await page.getByTestId('more-new-session').click();
 }
+
+/** Settings opens from the title bar's menu (the hamburger). */
+export async function openSettings(page: Page): Promise<void> {
+  await page.getByTestId('app-menu').click();
+  await page.getByTestId('menu-settings').click();
+}

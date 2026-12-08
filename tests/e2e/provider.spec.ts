@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { chmodSync, cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { launch, tempDir } from './helpers';
+import { launch, tempDir, openSettings } from './helpers';
 
 /**
  * The provider host end to end with the fixture provider (outside the work folders, as a real one may be).
@@ -47,7 +47,7 @@ while IFS= read -r line; do printf '%s\\n' "$line" >> '${run}/submitted'; done
   };
   try {
     // Settings → Providers: the preview shows the exact commands and patterns; nothing runs before Trust.
-    await page.getByTestId('open-settings').click();
+    await openSettings(page);
     const settings = page.getByTestId('settings');
     await settings.getByTestId('settings-integrations').click();
     await settings.getByTestId('provider-dir').fill(prov);

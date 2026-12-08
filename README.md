@@ -247,7 +247,19 @@ starts it (the plain `pnpm test:e2e` round builds without one).
 - **The window keeps its size.** It reopens at the size you left it (its normal size: a maximized or full-screen
   window keeps the last size it had before), shrunk to fit the screen it opens on. Where it opens is up to your window
   manager: the position is never stored. A window closed maximized reopens unmaximized.
-- **Quitting ends the shells.** If a session is busy or waiting for you, quitting asks first. After the next start a
+- **The title bar is the workspace bar.** The window has no system title bar: the top bar holds the **menu** (☰),
+  the workspaces and `+`, then **minimize**, **maximize** and **close**. Drag its empty part to move the window;
+  double-click it to maximize or restore. macOS keeps its own traffic lights at the left, and Windows its own caption
+  buttons at the right (so Snap Layouts still work). The menu has **Settings…** (also Ctrl+, or ⌘,) and **Quit
+  application**. If the bar does not suit your desktop, Settings → General → **Use the system window frame** brings
+  back the system's title bar after a restart; the bar then keeps only the menu.
+- **Close keeps the app running.** The close button (the bar's or the system's) hides the window to the **tray**;
+  click the tray icon, or its menu's **Show**, to bring it back. Where the desktop has no tray (stock GNOME without
+  the AppIndicator extension, found by asking D-Bus for a StatusNotifierItem host), close minimizes instead. Starting
+  the app again also brings back a hidden or minimized window. Shells, sessions and notifications keep running
+  meanwhile; on macOS the menu-bar icon and the Dock bring it back.
+- **Quit application ends the shells.** Quit is in the menu, the tray icon's menu, the command palette and, on macOS,
+  ⌘Q. If a session is busy or waiting for you, it asks first; closing the window never asks. After the next start a
   banner offers to resume every Claude session that was running (each window also offers **Resume**); nothing resumes on
   its own.
 - **Notifications** (when the app is not focused): a window needs you, and, if enabled, a session finished its turn.
@@ -262,8 +274,9 @@ starts it (the plain `pnpm test:e2e` round builds without one).
 
 ### Keyboard
 
-App shortcuts never reach the shell. On Linux and Windows they all use Ctrl+Shift, so plain Ctrl keys stay the
-shell's (Ctrl+B for tmux, readline and Claude Code); on macOS they use Cmd.
+App shortcuts never reach the shell. On Linux and Windows they use Ctrl+Shift, so plain Ctrl keys stay the shell's
+(Ctrl+B for tmux, readline and Claude Code); the few plain-Ctrl ones (Ctrl+PageUp/PageDown, Ctrl+,) send nothing a
+shell uses. On macOS they use Cmd.
 
 | Action | Linux, Windows | macOS |
 |---|---|---|
@@ -278,6 +291,7 @@ shell's (Ctrl+B for tmux, readline and Claude Code); on macOS they use Cmd.
 | Find in a terminal | Ctrl+Shift+F | ⌘F |
 | Zoom in / out / reset | Ctrl+Shift+= / Ctrl+Shift+- / Ctrl+Shift+0 | ⌘= / ⌘- / ⌘0 |
 | Command palette | Ctrl+Shift+P | ⇧⌘P |
+| Settings | Ctrl+, | ⌘, |
 | Newline in Claude's prompt | Shift+Enter | Shift+Enter |
 
 ## Where data lives
