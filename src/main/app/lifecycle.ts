@@ -1,5 +1,6 @@
-import { app, BrowserWindow, dialog, Notification, shell } from 'electron';
+import { app, BrowserWindow, dialog, Notification, screen, shell } from 'electron';
 import type { Notifications, Win } from '../../shared/state';
+import { initialSize, MIN_SIZE, SizeSaver, type Size } from '../../shared/windowSize';
 import { DIST } from '../distribution';
 import { log } from '../log';
 import { hardenWebContents, secureWebPreferences } from '../security';
@@ -44,17 +45,44 @@ export class Notifier {
   }
 }
 
-export function createMainWindow(page: Page, opts: { preload: string; load: (w: BrowserWindow) => void; onClose: (e: Electron.Event) => void }): BrowserWindow {
+/** What `createMainWindow` needs to remember the window's size (decisions.md "The window's size is remembered, not its place"). */
+export type SizeMemory = { stored: () => Size | undefined; save: (size: Size) => void };
+
+/**
+ * The app's window, at the stored size clamped to the work area of the display under the pointer (where window
+ * managers usually open a new window). Its position is never stored or set: the window manager places it.
+ */
+export function createMainWindow(
+  page: Page,
+  opts: { preload: string; load: (w: BrowserWindow) => void; onClose: (e: Electron.Event) => void; size: SizeMemory },
+): BrowserWindow {
+  const workArea = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workAreaSize;
+  const { width, height } = initialSize(opts.size.stored(), workArea);
   const win = new BrowserWindow({
-    width: 1400,
-    height: 900,
+    width,
+    height,
+    minWidth: Math.min(MIN_SIZE.width, width),
+    minHeight: Math.min(MIN_SIZE.height, height),
     backgroundColor: '#0d0f13',
     title: DIST.title,
     autoHideMenuBar: true,
     webPreferences: secureWebPreferences(opts.preload),
   });
   hardenWebContents(win.webContents, (url) => void shell.openExternal(url));
-  win.on('close', opts.onClose);
+  const saver = new SizeSaver(
+    () => {
+      if (win.isDestroyed()) return null;
+      const [w, h] = win.getSize();
+      return { maximized: win.isMaximized(), fullScreen: win.isFullScreen(), minimized: win.isMinimized(), size: { width: w ?? 0, height: h ?? 0 } };
+    },
+    opts.size.stored,
+    opts.size.save,
+  );
+  win.on('resize', () => saver.resized());
+  win.on('close', (e) => {
+    saver.flush();
+    opts.onClose(e);
+  });
   page.attach(win);
   opts.load(win);
   return win;

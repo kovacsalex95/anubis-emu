@@ -6,6 +6,7 @@ import { MAX_PROVIDERS, ProviderEntrySchema } from './provider';
 import { KEY_RE } from './meta';
 import { ISSUE_KEY_RE } from './jira';
 import { parseRole } from './sessions';
+import { WindowSizeSchema } from './windowSize';
 
 /** Eight colours readable on the dark theme. */
 export const COLORS = ['blue', 'teal', 'green', 'yellow', 'orange', 'red', 'pink', 'purple'] as const;
@@ -363,6 +364,12 @@ export const PersistedStateObjectSchema = z
       activeWorkspaceId: IdSchema.nullable().default(null),
       settings: SettingsSchema.default(() => SettingsObjectSchema.parse({})),
       handledLaunchFiles: z.array(z.string().max(1024)).max(5000).default([]),
+      /**
+       * The app window's last normal size (main only: not in `PublicState`, and no page call can set it). Absent in an
+       * older file, and a bad value is dropped, so the window opens at the default size (decisions.md "The window's size
+       * is remembered, not its place").
+       */
+      windowSize: WindowSizeSchema.optional().catch(undefined),
       secrets: z
         .object({ jiraToken: z.string().max(10_000).optional() })
         .strip()

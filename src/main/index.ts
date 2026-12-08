@@ -126,6 +126,11 @@ app.whenReady().then(async () => {
     onClose: (e) => {
       if (!guard.mayQuit()) e.preventDefault();
     },
+    size: {
+      stored: () => services.store.get().windowSize,
+      // A size still pending when the app quits is saved after `stop()` wrote the file, so it writes at once.
+      save: (windowSize) => void services.store.update((s) => ({ ...s, windowSize }), { flush: guard.quitting }),
+    },
   });
 });
 

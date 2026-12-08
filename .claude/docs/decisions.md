@@ -391,6 +391,26 @@ working. The token is stored only as OS secret-store ciphertext, decrypted per r
 put in an error or URL. On Linux, a secret store that would keep it as plain text is refused. A 200 answer without an
 account id (the anonymous user) counts as a failed test.
 
+## The app window
+
+### The window's size is remembered, not its place
+The app window opens at the size it was last left at (`windowSize` in `state.json`), else 1400 × 900. **Main owns
+it:** it is not in `PublicState` and no page call sets it, so the page can never write it. Its schema is additive
+and optional, so an older file loads unchanged (no migration step), and a bad value is dropped alone.
+
+- **Saved** half a second after the last `resize` event (a drag fires dozens), and at once when the window closes;
+  a write that happens while quitting goes to the file straight away, since `stop()` has already written it.
+- **Normal size only.** While the window is maximized, full screen or minimized nothing is saved, so the stored size
+  stays the last normal one and un-maximizing after a restart gives a sensible window (`sizeToSave`).
+- **Clamped** on open to the work area of the display under the pointer (where window managers usually open a new
+  window), so a size saved on a larger monitor still fits, and kept at least 640 × 420 (the Sessions tree beside a
+  pane) unless the work area itself is smaller (`initialSize`).
+- **Never the position.** The window manager places the window: a stored position is wrong after a monitor change,
+  and Wayland does not let an app place its own window anyway.
+- **Maximized is not restored.** A window closed maximized reopens at its normal size. Restoring it would need a
+  second stored field and a `maximize()` call after the window opens, more than a one-line change, and only the
+  size was asked for.
+
 ## Packaging and security
 
 ### Electron fuses; asar integrity

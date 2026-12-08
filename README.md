@@ -221,6 +221,9 @@ starts it (the plain `pnpm test:e2e` round builds without one).
 - **The toolbar** above the terminals shows the active tab, **Next** (what needs you, then what to continue or start)
   and **Running** (every live Claude session of every workspace as a tree, each tab named with its workspace; Enter or
   a click focuses it, switching workspace when needed).
+- **The window keeps its size.** It reopens at the size you left it (its normal size: a maximized or full-screen
+  window keeps the last size it had before), shrunk to fit the screen it opens on. Where it opens is up to your window
+  manager: the position is never stored. A window closed maximized reopens unmaximized.
 - **Quitting ends the shells.** If a session is busy or waiting for you, quitting asks first. After the next start a
   banner offers to resume every Claude session that was running (each window also offers **Resume**); nothing resumes on
   its own.
