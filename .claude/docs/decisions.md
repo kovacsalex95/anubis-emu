@@ -216,6 +216,34 @@ only send escape sequences nothing binds, and the app swallows them like every a
 macOS: ⌥⌘] / ⌥⌘[ and ⌥⌘1…9, matched by key code (Option changes the character). ⌘1…3 stay the views and ⇧⌘]/[ the tabs;
 ⌃1…9 is left alone because Mission Control uses it for Spaces.
 
+### The Workspace view
+A left-bar view (`workspace`, the fourth; Ctrl+Shift+4, ⌘4) that gives an overview of the **shown** workspace, laid
+out in sections so more (statistics) can go under the first one later. Today it has one: **Folders**, the workspace's
+own `items.dirs` in their stored order. The global work folders stay in Settings → General; the two are different
+things, and only the workspace's are listed here.
+
+**Nothing new about folders.** Add is the items dialog's field, extracted as `FolderField.tsx` and used by both, so
+the checks (`checkDir` in main, a typed Windows path mapped), the messages and "Add as a work folder and continue"
+are the same code. Every change goes through `workspaces:setItems`, so the view and the dialog can never disagree: the
+view reads the store, which main's answer updates. Remove is the same reference change as everywhere else (no tab
+closes, no shell ends). From the menu it removes at once (an explicit choice, and undone by adding the folder again);
+the Delete key asks first, since a key is easy to press by accident.
+
+**Missing folders.** A folder that has gone since it was added stays in the list ("Workspace items"), so the view marks
+it "missing" and still offers Remove (Open a shell here is disabled: the shell would start in the home folder
+instead). Main answers `workspaces:missingDirs(workspaceId)`, which only looks at that workspace's own folders, so the
+page cannot use it to probe arbitrary paths. It is a plain `stat` through the host's path mapping, not `realpath`, so
+on Windows it costs no `wsl.exe` per folder. The page asks when the list changes and when the app window gets the
+focus back (a folder deleted meanwhile in a file manager or a shell); there is no polling.
+
+**Open a shell here** makes a new tab in the shown workspace with a shell in that folder: `addTab` + `addWindow`, the
+same calls the folder picker ends in, without the picker, since the folder is already chosen. Main still checks the
+folder like any window's.
+
+**The keyboard.** The list is one tab stop with a roving cursor, like the Sessions tree: ↑/↓, Home and End move
+(`listStep` in `shared/listNav.ts`), the focused row is the one the keys act on however it got the focus, and the
+context-menu key or Shift+F10 (`isMenuKey`) opens the row's menu under it.
+
 ### + Shell is a row of its tab
 The Sessions header has one button, **Tab**. A new shell is made from the tab it goes into: every tab's last row is
 **+ Shell** (`tab-new-shell`, with `data-tab-id`), drawn as a button like the header's Tab button, starting where a

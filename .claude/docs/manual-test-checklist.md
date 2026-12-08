@@ -67,6 +67,11 @@ a fresh profile, so the first-run steps show.
     it reopens unmaximized at the earlier size. Shrink the screen (or move to a smaller monitor) with a large size
     stored: the window fits the screen. In the Sessions tree, a tab's + Shell (click, and ↓ to it then Enter) opens
     the picker in that tab, showing it first when another tab is shown.
+23. Ctrl+Shift+4 (⌘4): the Workspace view shows the shown workspace's name and colour and its folders. Add one typed
+    (on Windows also `C:\…` and `\\wsl.localhost\…`), one with Browse…, and one outside the work folders (Add as a
+    work folder and continue). Right-click → Open a shell here: a new tab, `pwd` is that folder. Copy path, then paste.
+    Delete a folder on disk, focus the app again: it shows "missing"; remove it. ↑/↓, Delete (asks), Shift+F10. Switch
+    workspace: the list follows. Restart: kept.
 
 ## Linux extras
 - rpm (Fedora) and deb (Ubuntu) install; the desktop entry appears with the icon; a second launch focuses the first.

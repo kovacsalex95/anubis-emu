@@ -179,8 +179,16 @@ starts it (the plain `pnpm test:e2e` round builds without one).
   ends with a **+ Shell** button (an empty tab too; hidden while the tab is collapsed): it shows that tab and opens a new
   shell there, split right of the tab's active pane. The arrow keys reach it like any row, and Enter or Space opens
   it. New Claude session is in the `⋯` menu, the command palette and its shortcut (Ctrl+Shift+T, ⌘T).
+- **The Workspace view** (the left bar's fourth icon, Ctrl+Shift+4, ⌘4) is an overview of the shown workspace: its
+  name and colour, then its **Folders** (the workspace's own folders, not the work folders in Settings), in their
+  order, shortened with `~`. **Add** (the folder icon, or the button of an empty list) opens the same folder field as
+  the picker: typed or Browse…, the same checks, and **Add as a work folder and continue**. Right-click a folder (or
+  the menu key, or Shift+F10) for **Open a shell here** (a new tab with a shell in that folder), **Copy path** and
+  **Remove from workspace**; ↑/↓, Home and End move, and Delete asks, then removes. Removing never closes a tab or
+  ends a shell. A folder that no longer exists is marked "missing" and can still be removed. It follows the shown
+  workspace, and its items wherever they change.
 - **A workspace's items.** They are edited in the picker: a workspace's right-click menu → **Projects, folders,
-  Jira…**, an empty workspace's button, or the palette's "Workspace: add …". It has three parts: every project of the Projects view, with a filter
+  Jira…**, an empty workspace's button, or the palette's "Workspace: add …" (folders also in the Workspace view). It has three parts: every project of the Projects view, with a filter
   (those already in are ticked); a folder, typed (on Windows also `C:\…`) or picked with Browse… (which fills the field), which must exist
   under a work folder: one outside them offers **Add as a work folder and continue**; and a
   Jira issue by key (`ABC-123`), by link (`https://<site>/browse/ABC-123`, or one with `selectedIssue=ABC-123`), or by
@@ -248,7 +256,7 @@ shell's (Ctrl+B for tmux, readline and Claude Code); on macOS they use Cmd.
 |---|---|---|
 | New Claude session | Ctrl+Shift+T | ⌘T |
 | Split right / down (new shell) | Ctrl+Shift+E / Ctrl+Shift+O | ⌘D / ⇧⌘D |
-| Sessions / Projects / Jira view | Ctrl+Shift+1 / 2 / 3 | ⌘1 / 2 / 3 |
+| Sessions / Projects / Jira / Workspace view | Ctrl+Shift+1 / 2 / 3 / 4 | ⌘1 / 2 / 3 / 4 |
 | Show or hide the sidebar | Ctrl+Shift+B | ⌘B |
 | Next / previous tab (in the workspace) | Ctrl+PageDown / Ctrl+PageUp | ⇧⌘] / ⇧⌘[ |
 | Next / previous workspace | Ctrl+Shift+PageDown / Ctrl+Shift+PageUp | ⌥⌘] / ⌥⌘[ |
