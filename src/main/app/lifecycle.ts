@@ -65,6 +65,8 @@ export function createMainWindow(
     onSessionEnd: () => void;
     size: SizeMemory;
     mode: ChromeMode;
+    /** The Linux window icon; macOS and Windows take theirs from the app. */
+    icon?: Electron.NativeImage | undefined;
   },
 ): BrowserWindow {
   const workArea = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workAreaSize;
@@ -77,6 +79,7 @@ export function createMainWindow(
     backgroundColor: '#0d0f13',
     title: DIST.title,
     autoHideMenuBar: true,
+    ...(opts.icon ? { icon: opts.icon } : {}),
     ...frameOptions(opts.mode),
     webPreferences: secureWebPreferences(opts.preload),
   });

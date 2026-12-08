@@ -1,13 +1,13 @@
-import { app, dialog, ipcMain, Menu, nativeImage, safeStorage, session, shell, Tray } from 'electron';
+import { app, dialog, ipcMain, Menu, nativeImage, safeStorage, screen, session, shell, Tray, type NativeImage } from 'electron';
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createMainWindow, Notifier, QuitGuard } from './app/lifecycle';
 import { Page } from './app/page';
 import { installMenu } from './app/menu';
 import { createServices } from './app/services';
 import { DIST, stagedDir } from './distribution';
-import { detectTray, setUpTray, trayIconPath, trayIconSize, trayOverride } from './app/tray';
+import { appIconPath, detectTray, setUpTray, trayIconPath, trayIconSize, trayIsTemplate, trayOverride, WINDOW_ICON_PX, type IconPlaces } from './app/tray';
 import { registerWindowIpc } from './app/windowIpc';
 import { onSessionEndSignals } from './app/signals';
 import { chromeMode, closeAction } from '../shared/windowChrome';
@@ -104,14 +104,35 @@ function closeToBackground(): void {
   w.hide();
 }
 
+/** Where the icons are on this machine (tray.ts `IconPlaces`). */
+function iconPlaces(): IconPlaces {
+  // The repo root from out/main, not `app.getAppPath()`: the tests start `electron out/main/index.js`, whose app path is
+  // out/main.
+  return { packaged: app.isPackaged, resourcesPath: process.resourcesPath, stagedDir: stagedDir(app.isPackaged, process.resourcesPath, __dirname), appPath: join(__dirname, '..', '..'), exists: existsSync };
+}
+
+/**
+ * The Linux window icon (X11 `_NET_WM_ICON`; decisions.md "The app icon" for what Wayland shows). macOS and Windows
+ * take the icon from the app bundle and the exe, so they get none here.
+ */
+function windowIcon(): NativeImage | undefined {
+  if (process.platform !== 'linux') return undefined;
+  const img = nativeImage.createFromPath(appIconPath(iconPlaces()));
+  if (img.isEmpty()) return undefined;
+  return img.getSize().width > WINDOW_ICON_PX ? img.resize({ width: WINDOW_ICON_PX, height: WINDOW_ICON_PX }) : img;
+}
+
 /** The tray icon, where the desktop shows one (`detectTray`); tests may decide with `ANUBIS_TRAY`. */
 async function startTray(): Promise<void> {
   hasTray = trayOverride(app.isPackaged, process.env.ANUBIS_TRAY) ?? (await detectTray(process.platform));
   log('info', 'tray', { available: hasTray });
   if (!hasTray) return;
-  const file = trayIconPath({ packaged: app.isPackaged, resourcesPath: process.resourcesPath, stagedDir: stagedDir(app.isPackaged, process.resourcesPath, __dirname), appPath: app.getAppPath(), exists: existsSync });
-  const px = trayIconSize(process.platform);
-  const icon = nativeImage.createFromPath(file).resize({ width: px, height: px });
+  const file = trayIconPath({ ...iconPlaces(), platform: process.platform, scale: screen.getPrimaryDisplay().scaleFactor });
+  const px = trayIconSize(process.platform, file);
+  const loaded = nativeImage.createFromPath(file);
+  const icon = px === null ? loaded : loaded.resize({ width: px, height: px });
+  if (trayIsTemplate(process.platform, file)) icon.setTemplateImage(true);
+  log('info', 'tray icon', { file: basename(file), empty: icon.isEmpty() });
   trays.push(setUpTray(new Tray(icon), DIST.title, { show: () => page.show(), quit: () => app.quit() }, (t) => Menu.buildFromTemplate(t)));
 }
 
@@ -170,6 +191,7 @@ app.whenReady().then(async () => {
     preload: join(__dirname, '../preload/index.js'),
     load: (w) => void (devUrl ? w.loadURL(devUrl) : w.loadFile(indexHtml)),
     mode,
+    icon: windowIcon(),
     onClose: (e) => {
       // A real quit (its question already answered) closes the window; anything else only puts it away.
       if (guard.quitting) return;

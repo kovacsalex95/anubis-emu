@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { chromeMode, closeAction, frameOptions, hasCustomButtons, isDragRegion, TITLE_BAR_HEIGHT } from '../../src/shared/windowChrome';
-import { detectTray, parseNameHasOwner, setUpTray, trayIconPath, trayMenuTemplate, trayOverride, type Run, type TrayLike } from '../../src/main/app/tray';
+import { appIconPath, detectTray, parseNameHasOwner, setUpTray, TRAY_FILES, trayFileName, trayIconPath, trayIconSize, trayIsTemplate, trayMenuTemplate, trayOverride, type Run, type TrayLike } from '../../src/main/app/tray';
 
 describe('the window frame', () => {
   it('is the app’s own per platform, unless the system frame is chosen', () => {
@@ -106,10 +108,57 @@ describe('the tray icon', () => {
     expect(h.show).toHaveBeenCalledOnce();
     expect(h.quit).not.toHaveBeenCalled();
   });
-  it('uses the packaged icon, else the staged distribution icon, else the app’s own', () => {
-    const base = { resourcesPath: '/opt/app/resources', stagedDir: '/src/out/distribution', appPath: '/src' };
-    expect(trayIconPath({ ...base, packaged: true, exists: () => true })).toBe('/opt/app/resources/icon.png');
-    expect(trayIconPath({ ...base, packaged: false, exists: () => true })).toBe('/src/out/distribution/icon.png');
-    expect(trayIconPath({ ...base, packaged: false, exists: () => false })).toBe('/src/build/icon.png');
+});
+
+describe('the tray and window icon files', () => {
+  const base = { resourcesPath: '/opt/app/resources', stagedDir: '/src/out/distribution', appPath: '/src' };
+  const PLATFORMS: [NodeJS.Platform, number, string][] = [
+    ['darwin', 2, 'trayTemplate.png'],
+    ['win32', 1.5, 'tray.ico'],
+    ['linux', 1, 'tray-32.png'],
+    ['linux', 2, 'tray-64.png'],
+  ];
+  /** A file system that has exactly these files. */
+  const fs = (...files: string[]) => (p: string) => files.includes(p);
+
+  it('picks the platform’s own tray file', () => {
+    expect(PLATFORMS.map(([p, scale]) => trayFileName(p, scale))).toEqual(PLATFORMS.map(([, , f]) => f));
+  });
+
+  describe.each(PLATFORMS)('%s at %s×', (platform, scale, own) => {
+    const at = { ...base, platform, scale };
+
+    it('no distribution icon: the own tray file, packaged, unpackaged (dev) and with a staged distribution without one', () => {
+      expect(trayIconPath({ ...at, packaged: true, exists: fs(`/opt/app/resources/tray/${own}`, '/opt/app/resources/icon.png') })).toBe(`/opt/app/resources/tray/${own}`);
+      expect(trayIconPath({ ...at, packaged: false, exists: fs() })).toBe(`/src/build/tray/${own}`);
+      expect(trayIconPath({ ...at, packaged: false, exists: fs('/src/out/distribution/resolved.json') })).toBe(`/src/build/tray/${own}`);
+    });
+
+    it('a distribution PNG: that PNG, packaged and staged', () => {
+      expect(trayIconPath({ ...at, packaged: true, exists: fs('/opt/app/resources/icon.png') })).toBe('/opt/app/resources/icon.png');
+      expect(trayIconPath({ ...at, packaged: false, exists: fs('/src/out/distribution/icon.png') })).toBe('/src/out/distribution/icon.png');
+    });
+
+    it('the own file is used as drawn; a distribution PNG is scaled down as before', () => {
+      expect(trayIconSize(platform, `/opt/app/resources/tray/${own}`)).toBeNull();
+      expect(trayIconSize(platform, `/src/build/tray/${own}`)).toBeNull();
+      expect(trayIconSize(platform, '/opt/app/resources/icon.png')).toBe({ darwin: 18, win32: 32, linux: 64 }[platform as string]);
+      expect(trayIconSize(platform, '/src/out/distribution/icon.png')).toBe({ darwin: 18, win32: 32, linux: 64 }[platform as string]);
+    });
+
+    it('only macOS’s own file is a template image', () => {
+      expect(trayIsTemplate(platform, `/src/build/tray/${own}`)).toBe(platform === 'darwin');
+      expect(trayIsTemplate(platform, '/src/out/distribution/icon.png')).toBe(false);
+    });
+  });
+
+  it('the app icon PNG (Linux window icon): packaged resources/icon.png, else the staged PNG, else the app’s 256 px icon', () => {
+    expect(appIconPath({ ...base, packaged: true, exists: fs() })).toBe('/opt/app/resources/icon.png');
+    expect(appIconPath({ ...base, packaged: false, exists: fs('/src/out/distribution/icon.png') })).toBe('/src/out/distribution/icon.png');
+    expect(appIconPath({ ...base, packaged: false, exists: fs() })).toBe('/src/build/icons/256x256.png');
+  });
+
+  it('every own tray file the app may pick is generated, and every generated one is known', () => {
+    expect([...TRAY_FILES].sort()).toEqual(readdirSync(join(__dirname, '..', '..', 'build', 'tray')).filter((f) => !f.includes('@2x')).sort());
   });
 });

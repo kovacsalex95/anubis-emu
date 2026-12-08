@@ -15,6 +15,8 @@ const dist: Staged | null = existsSync(resolvedFile) ? (JSON.parse(readFileSync(
 const name = dist?.name ?? 'anubis-emu';
 const title = dist?.title ?? 'Anubis';
 const description = dist?.description ?? 'Terminal workspace for Claude Code sessions';
+/** Whether the build uses the app's own icon set: always, unless a distribution brings its own PNG. */
+const ownIcon = !dist?.icon;
 const cacheFilter = ['**/*', '!**/__pycache__/**', '!**/.pytest_cache/**', '!**/.venv/**'];
 
 const config: Configuration = {
@@ -29,12 +31,17 @@ const config: Configuration = {
   asarUnpack: ['**/node_modules/node-pty/**'],
   afterPack: 'build/afterPack.cjs',
   npmRebuild: false,
-  icon: dist?.icon ? join(STAGE, 'icon.png') : 'build/icon.png',
+  // The app icon. A distribution's own PNG is the whole set, as before: electron-builder makes each platform's icon
+  // from it. Every other build (a distribution without an icon included) takes the app's set from `pnpm icons`:
+  // `mac.icon`, `win.icon` and `linux.icon` below.
+  icon: ownIcon ? 'build/icon.png' : join(STAGE, 'icon.png'),
   // The Claude Code hook handler ships beside the asar; Settings → Integrations copies it into the app's data folder.
   extraResources: [
     { from: 'resources', to: 'resources' },
-    // The tray icon (main/app/tray.ts `trayIconPath`): the build's icon, read at run time.
-    { from: dist?.icon ? join(STAGE, 'icon.png') : 'build/icon.png', to: 'icon.png' },
+    // Read at run time (main/app/tray.ts): the Linux window icon, and the tray when there are no tray files.
+    { from: ownIcon ? 'build/icons/256x256.png' : join(STAGE, 'icon.png'), to: 'icon.png' },
+    // The app's own tray icons (`trayIconPath` picks the platform's). A distribution's PNG has none.
+    ...(ownIcon ? [{ from: 'build/tray', to: 'tray' }] : []),
     // The META template, for Install META… and upgrades (caches left out); a distribution's overlay is staged into it.
     { from: dist?.metaStaged ? join(STAGE, 'meta') : 'providers/meta', to: 'providers/meta', filter: cacheFilter },
     // A distribution's bundled providers.
@@ -44,6 +51,8 @@ const config: Configuration = {
   linux: {
     target: ['dir', 'rpm', 'deb'],
     executableName: name,
+    // NxN.png, installed by the deb and rpm into the hicolor theme as `<name>.png`.
+    ...(ownIcon ? { icon: 'build/icons' } : {}),
     category: 'Development',
     syncDesktopName: true,
     synopsis: description,
@@ -61,6 +70,7 @@ const config: Configuration = {
   mac: {
     target: [{ target: 'dmg', arch: ['x64', 'arm64'] }],
     category: 'public.app-category.developer-tools',
+    ...(ownIcon ? { icon: 'build/icon.icns' } : {}),
     // Unsigned: Gatekeeper asks once (right-click → Open). Signing and notarization are not set up.
     identity: null,
     hardenedRuntime: false,
@@ -68,6 +78,7 @@ const config: Configuration = {
 
   win: {
     target: [{ target: 'nsis', arch: ['x64'] }],
+    ...(ownIcon ? { icon: 'build/icon.ico' } : {}),
     artifactName: '${productName}-${version}-experimental-setup.${ext}',
   },
 
