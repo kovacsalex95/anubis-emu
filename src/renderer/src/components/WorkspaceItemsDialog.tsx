@@ -4,8 +4,8 @@ import { paletteFilter } from '../../../shared/palette';
 import { shortenHome } from '../../../shared/paths';
 import { parseJiraRef } from '../../../shared/workspaceItems';
 import { useAnubis } from '../store';
-import { checkFolder, pickFolder, reason } from '../folders';
-import { DirError, type DirProblem } from './DirError';
+import { reason } from '../folders';
+import { FolderField } from './FolderField';
 import { useUi } from '../ui';
 import { addItem, removeItem } from '../workspaceItems';
 import { useProjectList } from '../projects';
@@ -93,69 +93,10 @@ function ProjectsSection({ workspaceId, chosen, autoFocus }: SectionProps) {
 function DirsSection({ workspaceId, chosen, autoFocus }: SectionProps) {
   const [removeError, run] = useSectionError();
   const home = useAnubis((s) => s.home);
-  const roots = useAnubis((s) => s.settings?.workspaceRoots);
-  const [path, setPath] = useState('');
-  const [problem, setProblem] = useState<DirProblem | null>(null);
-  const [busy, setBusy] = useState(false);
-  const check = checkFolder;
-  /** Checks and adds; null when added, else why not (also shown). */
-  const add = async (raw: string): Promise<string | null> => {
-    setBusy(true);
-    setProblem(null);
-    try {
-      const c = await check(raw);
-      if (!c.ok) {
-        setProblem(c);
-        return c.error;
-      }
-      const err = await addItem(workspaceId, 'dirs', c.path).catch((e: unknown) => `Not saved: ${reason(e)}`);
-      if (err) setProblem({ error: err });
-      else setPath('');
-      return err;
-    } finally {
-      setBusy(false);
-    }
-  };
-  // Browse fills the field and checks it there: the person sees what was picked, then presses Add or fixes it.
-  const browse = async () => {
-    setProblem(null);
-    const picked = await pickFolder(roots?.[0], (error) => setProblem({ error }));
-    if (!picked) return;
-    setPath(picked);
-    setBusy(true);
-    const c = await check(picked);
-    setBusy(false);
-    if (!c.ok) setProblem(c);
-  };
   return (
     <section data-testid="wi-dirs">
       <h4>Folders</h4>
-      <div className="f-row">
-        <input
-          value={path}
-          placeholder="~/dev/app"
-          aria-label="Folder"
-          onChange={(e) => {
-            setPath(e.target.value);
-            setProblem(null);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              if (path.trim() && !busy) void add(path);
-            }
-          }}
-          data-testid="wi-dir-input"
-          {...(autoFocus ? { 'data-autofocus': true } : {})}
-        />
-        <button type="button" className="btn" disabled={!path.trim() || busy} onClick={() => void add(path)} data-testid="wi-dir-add">
-          {busy ? 'Checking…' : 'Add'}
-        </button>
-        <button type="button" className="btn" disabled={busy} onClick={() => void browse()} data-testid="wi-dir-browse">
-          Browse…
-        </button>
-      </div>
-      <DirError problem={problem} retry={() => add(path)} onDone={(error) => setProblem(error ? { error } : null)} testId="wi-dir-error" />
+      <FolderField workspaceId={workspaceId} testId="wi-dir" {...(autoFocus ? { autoFocus: 'dialog' as const } : {})} />
       <SectionError error={removeError} testId="wi-dir-remove-error" />
       <small>A folder that exists under a work folder. New session lists these first; a new shell opens in the first.</small>
       <ul className="wi-chosen">
