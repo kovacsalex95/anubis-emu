@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { chmodSync, cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { launch, tempDir, openNewSession } from './helpers';
+import { launch, tempDir, openNewSession, openSettings } from './helpers';
 
 /**
  * One kind of project, several orchestrators. A built-in project and a provider's look the same (same row, same
@@ -54,7 +54,7 @@ while IFS= read -r line; do printf '%s\\n' "$line" >> '${run}/submitted'; done
 }
 
 async function trustFixture(page: Page, prov: string): Promise<void> {
-  await page.getByTestId('open-settings').click();
+  await openSettings(page);
   const settings = page.getByTestId('settings');
   await settings.getByTestId('settings-integrations').click();
   await settings.getByTestId('provider-dir').fill(prov);

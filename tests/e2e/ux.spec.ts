@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { launch, tempDir, typeLine } from './helpers';
+import { launch, tempDir, typeLine, openSettings } from './helpers';
 
 test('dialogs close with Escape and give the focus back; Settings checks folders; unsaved changes ask', async () => {
   const dir = tempDir('anubis-ux-');
@@ -18,7 +18,7 @@ test('dialogs close with Escape and give the focus back; Settings checks folders
   await expect(page.getByTestId('new-session')).toHaveCount(0);
   await expect(page.locator('.xterm-helper-textarea').first()).toBeFocused();
 
-  await page.getByTestId('open-settings').click();
+  await openSettings(page);
   await page.getByTestId('root-input').fill(join(dir, 'no-such-folder'));
   await page.getByTestId('root-add').click();
   await page.getByTestId('settings-save').click();

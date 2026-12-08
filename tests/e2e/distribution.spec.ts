@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { launch, ROOT, tempDir } from './helpers';
+import { launch, ROOT, tempDir, openSettings } from './helpers';
 
 /**
  * A build made with the example distribution (`pnpm test:e2e:distribution` builds it). The plain e2e round builds the
@@ -24,7 +24,7 @@ test('distribution: its title, presets, about line, data folders and a bundled p
     expect(await app.evaluate(({ app: a }) => a.getName())).toBe('example-dev');
     await expect(page.getByTestId('first-run')).toHaveCount(0);
 
-    await page.getByTestId('open-settings').click();
+    await openSettings(page);
     const settings = page.getByTestId('settings');
     await expect(settings.getByTestId('about-line')).toContainText("Example Co's build of Anubis");
     await expect(settings.getByTestId('about-help')).toHaveText('Help');

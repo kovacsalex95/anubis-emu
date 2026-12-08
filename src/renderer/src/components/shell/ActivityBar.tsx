@@ -1,4 +1,4 @@
-import { Folder, ListTree, Settings, Ticket, type LucideIcon } from 'lucide-react';
+import { Folder, ListTree, Ticket, type LucideIcon } from 'lucide-react';
 import type { View } from '../../../../shared/state';
 import { useAnubis } from '../../store';
 import { useUi } from '../../ui';
@@ -14,7 +14,7 @@ const VIEW_ITEMS: { view: View; icon: LucideIcon; label: string; shortcut: Short
 ];
 
 /**
- * The 48 px activity bar: the three views, Settings pinned at the bottom. Sessions shows the
+ * The 48 px activity bar: the views (Settings is in the title bar's menu). Sessions shows the
  * needs-you count (red), Projects the ready-jobs count (blue). Clicking the open view's icon collapses the sidebar.
  */
 export function ActivityBar() {
@@ -42,17 +42,6 @@ export function ActivityBar() {
           </button>
         );
       })}
-      <span className="act-spacer" />
-      <button
-        type="button"
-        className="act"
-        aria-label="Settings"
-        title="Settings"
-        data-testid="open-settings"
-        onClick={() => useUi.getState().openSettings()}
-      >
-        <Settings size={18} strokeWidth={1.75} aria-hidden />
-      </button>
     </nav>
   );
 }

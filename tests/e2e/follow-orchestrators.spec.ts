@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { chmodSync, cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { launch, tempDir } from './helpers';
+import { launch, tempDir, openSettings } from './helpers';
 
 /**
  * A workspace follows its projects' new orchestrators. Two workspaces hold the fixture provider's `FIX-2`; when its
@@ -33,7 +33,7 @@ function setup() {
 }
 
 async function trustFixture(page: Page, prov: string): Promise<void> {
-  await page.getByTestId('open-settings').click();
+  await openSettings(page);
   const settings = page.getByTestId('settings');
   await settings.getByTestId('settings-integrations').click();
   await settings.getByTestId('provider-dir').fill(prov);
