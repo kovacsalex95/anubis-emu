@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { launch, tempDir, typeLine, waitForFile } from './helpers';
+import { launch, tabNewShell, tempDir, typeLine, waitForFile } from './helpers';
 
 /**
  * A new shell starts as a folder picker (decisions.md "New shells start with a folder picker"): the source shell's
@@ -95,7 +95,7 @@ test('Escape and × leave no window and no layout entry; a New tab picker closed
     await expect(picker(page)).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(picker(page)).toHaveCount(0);
-    await page.getByTestId('new-shell').click();
+    await (await tabNewShell(page)).click();
     await expect(picker(page)).toBeVisible();
     await page.getByTestId('pending-close').click();
     await expect(picker(page)).toHaveCount(0);
@@ -120,7 +120,7 @@ test('+ Add folder adds it to the workspace and opens the shell there; × on a w
   const { app, page } = await launch(s.userData);
   try {
     await expect(page.getByTestId('win-tab')).toHaveCount(1);
-    await page.getByTestId('new-shell').click();
+    await (await tabNewShell(page)).click();
     await expect(picker(page)).toBeVisible();
 
     // A folder outside the work folders is refused under the field, with the way out.
@@ -140,7 +140,7 @@ test('+ Add folder adds it to the workspace and opens the shell there; × on a w
 
     // The next picker, from that shell, has it first (once: it is the source and a workspace folder); × takes a
     // workspace folder out (the shell in it stays).
-    await page.getByTestId('new-shell').click();
+    await (await tabNewShell(page)).click();
     await expect.poll(async () => (await paths(page)).slice(0, 2)).toEqual([`source:${s.extra}`, `dir:${s.b}`]);
     await picker(page).locator(`[data-kind="dir"][data-path="${s.b}"] [data-testid="fp-remove"]`).click();
     await expect(picker(page).locator(`[data-path="${s.b}"]`)).toHaveCount(0);
@@ -156,7 +156,7 @@ test('a restart with a picker open shows no empty pane', async () => {
   let { app, page } = await launch(s.userData);
   try {
     await expect(page.getByTestId('win-tab')).toHaveCount(1);
-    await page.getByTestId('new-shell').click();
+    await (await tabNewShell(page)).click();
     await expect(picker(page)).toBeVisible();
     // Something that saves the layout happens while the picker is open.
     await page.getByTestId('new-tab').click();

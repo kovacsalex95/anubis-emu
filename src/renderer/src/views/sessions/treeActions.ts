@@ -132,3 +132,12 @@ export function moveTabToWorkspaceMenu(tabId: string, at: DOMRect | undefined): 
   ];
   useUi.getState().openContextMenu({ label: `Move “${tab.title}” to workspace`, x: (at?.left ?? 60) + 20, y: (at?.bottom ?? 60) + 2, items });
 }
+
+/**
+ * A tab's "+ Shell" row: that tab is shown, then a new shell's folder picker opens there, split right of the tab's
+ * focused window, else its active pane (the same path as Split right; decisions.md "+ Shell is a row of its tab").
+ */
+export function newShellInTab(tabId: string): string {
+  useAnubis.getState().setActiveTab(tabId);
+  return newShellPane(tabId, 'right');
+}

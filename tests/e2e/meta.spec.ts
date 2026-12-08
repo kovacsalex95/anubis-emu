@@ -81,7 +81,7 @@ test('a launch.json fixture gives a card that launches correctly; a wrong META p
   await expect(page.getByTestId('launch-card')).toHaveCount(0);
   await page.getByTestId('view-sessions').click();
   const before = await page.getByTestId('win-tab').count();
-  await sessionsMenu(page, 'new-shell');
+  await sessionsMenu(page, 'tab-new-shell');
   await expect(page.getByTestId('win-tab')).toHaveCount(before + 1);
   await app.close();
 });

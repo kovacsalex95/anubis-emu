@@ -10,7 +10,7 @@ test('three windows in two tabs come back after a restart', async () => {
   let { app, page } = await launch(userData);
   await expect(page.getByTestId('tab')).toHaveCount(1);
   await expect(page.getByTestId('win-tab')).toHaveCount(1);
-  await sessionsMenu(page, 'new-shell');
+  await sessionsMenu(page, 'tab-new-shell');
   await expect(page.getByTestId('win-tab')).toHaveCount(2);
   // New tab opens with a shell of its own.
   await sessionsMenu(page, 'new-tab');

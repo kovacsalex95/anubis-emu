@@ -216,13 +216,28 @@ only send escape sequences nothing binds, and the app swallows them like every a
 macOS: ⌥⌘] / ⌥⌘[ and ⌥⌘1…9, matched by key code (Option changes the character). ⌘1…3 stay the views and ⇧⌘]/[ the tabs;
 ⌃1…9 is left alone because Mission Control uses it for Spaces.
 
+### + Shell is a row of its tab
+The Sessions header has one button, **Tab**. A new shell is made from the tab it goes into: every tab's last row is
+**+ Shell** (`tab-new-shell`, with `data-tab-id`), at a window row's indent with its icon in the status dot's slot, so
+its text starts where the shells' names start. It shows in an empty tab too, so every tab can now be collapsed
+(the chevron is always there), and hides with the tab's other rows. A click shows that tab, then runs the same
+`newShellPane(tab, 'right')` as Split right: the picker pane opens right of the tab's focused window, else its active
+pane, and lists that pane's live folder first. The tab's menu "New shell here", the split shortcuts and the pane
+header's buttons are unchanged.
+
+**It is a tree item the arrow keys land on**, not a button reachable with Tab. The tree has one tab stop and a
+roving cursor; a button per tab would add a tab stop for every tab, and reaching it would mean leaving the arrow-key
+model halfway down the tree. As an item it sits in `items` like any row (`kind: 'add'`): ↑/↓, Home/End and ← (to its
+tab) work as for a window row, Enter or Space opens the shell, F2 and Delete do nothing, and it is neither dragged nor
+a drop target. It counts in its level's `aria-setsize`, since it is one of that level's items.
+
 ### Parent links are validated by main
 A window's `parentWinId` is kept only when the parent exists, is in the same tab, is not itself, and following parents
 never loops. Main enforces it (`stateMerge.ts`), the page draws the same rule (`sessionsTree.ts`), so the page can never
 save a tree main would have to guess about.
 
 ### New shells start with a folder picker
-Tab, Shell, Split right / down (pane header, menu, shortcut), "New shell here", Split as worker, and an empty tab's
+Tab, a tab's + Shell, Split right / down (pane header, menu, shortcut), "New shell here", Split as worker, and an empty tab's
 or workspace's New shell open a **folder picker pane** where the shell will be (`FolderPickerPanel.tsx`). It lists
 the source shell's live folder (preselected, so Enter keeps "new shells open in the live folder"), the workspace's
 folders (`×` removes one from the workspace), then home, each once (`pickerOptions` in `shared/folderPicker.ts`).

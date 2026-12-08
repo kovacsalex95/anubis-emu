@@ -1,4 +1,4 @@
-import { _electron as electron, expect, type ElectronApplication, type Page } from '@playwright/test';
+import { _electron as electron, expect, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { mkdirSync, mkdtempSync, readFileSync, existsSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -73,10 +73,20 @@ export async function pickHere(page: Page): Promise<void> {
   await expect(picker).toHaveCount(0);
 }
 
-/** New tab and New shell are buttons under the Sessions header; both open a picker, and its preselected folder is taken. */
-export async function sessionsMenu(page: Page, item: 'new-tab' | 'new-shell', opts: { pick?: boolean } = {}): Promise<void> {
-  await page.getByTestId(item).click();
+/**
+ * New tab is the button under the Sessions header; a new shell is a tab's "+ Shell" row (the shown tab's unless
+ * `tabId` is given). Both open a picker, and its preselected folder is taken.
+ */
+export async function sessionsMenu(page: Page, item: 'new-tab' | 'tab-new-shell', opts: { pick?: boolean; tabId?: string } = {}): Promise<void> {
+  if (item === 'new-tab') await page.getByTestId('new-tab').click();
+  else await (await tabNewShell(page, opts.tabId)).click();
   if (opts.pick !== false) await pickHere(page);
+}
+
+/** A tab's "+ Shell" row in the Sessions tree; without `tabId`, the shown tab's. */
+export async function tabNewShell(page: Page, tabId?: string): Promise<Locator> {
+  const id = tabId ?? (await page.locator('[data-testid="tab"][aria-current="true"]').getAttribute('data-tab-id'));
+  return page.locator(`[data-testid="tab-new-shell"][data-tab-id="${id}"]`);
 }
 
 /** New Claude session from the Sessions view's ⋯ menu (the palette and the shortcut open the same dialog). */

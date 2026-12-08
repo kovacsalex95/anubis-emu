@@ -45,3 +45,12 @@
 .s-tree .s-ghost .row-name { flex: 0 1 auto; min-width: 48px; }
 .s-tree .s-ghost .row-meta { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+
+/*
+ * A tab's "+ Shell" row: quieter than a window row (muted text and icon), its text where a shell row's text starts.
+ * The icon takes the status dot's 8 px slot (it overflows it a little on both sides), so the names line up.
+ */
+.s-add-icon { width: 8px; flex: none; display: grid; place-items: center; overflow: visible; color: var(--fg-3); }
+.s-add-icon svg { flex: none; }
+.s-tree .s-add:hover, .s-tree .s-add:focus-visible { color: var(--fg-2); }
+.s-tree .s-add:hover .s-add-icon, .s-tree .s-add:focus-visible .s-add-icon { color: var(--accent); }

@@ -35,7 +35,7 @@ test('split right, then split down from the new window; both get a shell in the 
   await page.waitForTimeout(1200);
 
   await page.locator('[data-testid="term-panel"]').first().click();
-  await sessionsMenu(page, 'new-shell');
+  await sessionsMenu(page, 'tab-new-shell');
   await expect(page.getByTestId('win-tab')).toHaveCount(2);
   await page.waitForTimeout(1200);
   const second = page.locator('[data-testid="term-panel"]').nth(1);

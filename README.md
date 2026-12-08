@@ -175,8 +175,10 @@ starts it (the plain `pnpm test:e2e` round builds without one).
   workspace keeps running** while another is shown. The Sessions tree, New tab, New session and the shell buttons
   work in the shown workspace; a tab's menu → **Move to workspace…** moves it with its windows. An older profile opens
   with everything in one workspace, "Main". Each workspace tab shows its busy and needs-you counts.
-- **The Sessions view** shows only the shown workspace's tabs and their shells, under two buttons: **Tab** and
-  **Shell**. New Claude session is in its `⋯` menu, the command palette and its shortcut (Ctrl+Shift+T, ⌘T).
+- **The Sessions view** shows only the shown workspace's tabs and their shells, under one button, **Tab**. Each tab
+  ends with a **+ Shell** row (an empty tab too; hidden while the tab is collapsed): it shows that tab and opens a new
+  shell there, split right of the tab's active pane. The arrow keys reach it like any row, and Enter or Space opens
+  it. New Claude session is in the `⋯` menu, the command palette and its shortcut (Ctrl+Shift+T, ⌘T).
 - **A workspace's items.** They are edited in the picker: a workspace's right-click menu → **Projects, folders,
   Jira…**, an empty workspace's button, or the palette's "Workspace: add …". It has three parts: every project of the Projects view, with a filter
   (those already in are ticked); a folder, typed (on Windows also `C:\…`) or picked with Browse… (which fills the field), which must exist
@@ -197,7 +199,7 @@ starts it (the plain `pnpm test:e2e` round builds without one).
     session** on an issue opens New session as `<KEY> · main` in the workspace's first folder.
   While a workspace's name is automatic, it follows its items: the first project's title, else the first Jira key,
   else the first folder's name, else `Workspace N`.
-- **A new shell asks where.** Tab, Shell, Split right or down (pane header, right-click, shortcut), "New shell here"
+- **A new shell asks where.** Tab, a tab's + Shell, Split right or down (pane header, right-click, shortcut), "New shell here"
   and an empty tab's or workspace's New shell open a **folder picker** where the shell will be; nothing runs until
   you pick. It lists the folder the source shell is in now (after any `cd`; preselected, so **Enter** keeps opening
   where you are), the workspace's folders (`×` takes one out of the workspace), and home; ↑/↓ move, a click or Enter

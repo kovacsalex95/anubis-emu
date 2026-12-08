@@ -13,14 +13,17 @@ import { Badge, IconButton, KeyTag, Menu, Row, StatusDot, statusText, useNow, ty
 import { closedSet, useReadyJobs } from './jobs';
 import { toggleAutoName } from '../../components/PaneHeader';
 import { useRenaming } from '../../autoNames';
-import { dismissJob, launchJob, moveTabToWorkspaceMenu, moveToNewTab, moveToTab, setParent, showPromptPath, splitAsWorker, writeOrder, writeTabOrder } from './treeActions';
+import { dismissJob, launchJob, moveTabToWorkspaceMenu, moveToNewTab, moveToTab, newShellInTab, setParent, showPromptPath, splitAsWorker, writeOrder, writeTabOrder } from './treeActions';
+import { labelWithKey } from '../../platform';
 
 /** A visible row of the tree, in display order (keyboard navigation and ARIA levels). */
 type Item =
   | { id: string; kind: 'tab'; node: TabNode; depth: 0; parentId: null; expandable: boolean; expanded: boolean }
   | { id: string; kind: 'win'; node: WinNode; depth: number; parentId: string; expandable: boolean; expanded: boolean }
   | { id: string; kind: 'ghost'; node: GhostNode; depth: number; parentId: string; expandable: false; expanded: false }
-  | { id: string; kind: 'group'; tabId: string | null; ghosts: GhostNode[]; depth: number; parentId: string | null; expandable: true; expanded: boolean };
+  | { id: string; kind: 'group'; tabId: string | null; ghosts: GhostNode[]; depth: number; parentId: string | null; expandable: true; expanded: boolean }
+  /** A tab's last row, "+ Shell" (decisions.md "+ Shell is a row of its tab"). */
+  | { id: string; kind: 'add'; tabId: string; depth: 1; parentId: string; expandable: false; expanded: false };
 
 const PSEUDO = 'ready:pseudo';
 const winCollapseKey = (id: string) => `sessions:${id}`;
@@ -38,7 +41,8 @@ function flatten(tree: Tree, collapsed: Set<string>): Item[] {
     if (expanded) for (const c of n.children) walk(c, depth + 1, n.win.id);
   };
   for (const t of tree.tabs) {
-    const expandable = t.children.length > 0 || t.ready.length > 0;
+    // Every tab has at least its "+ Shell" row, so every tab can be collapsed and opened again.
+    const expandable = true;
     const expanded = !t.tab.collapsed;
     out.push({ id: `t:${t.tab.id}`, kind: 'tab', node: t, depth: 0, parentId: null, expandable, expanded });
     if (!expanded) continue;
@@ -49,6 +53,7 @@ function flatten(tree: Tree, collapsed: Set<string>): Item[] {
       out.push({ id: gid, kind: 'group', tabId: t.tab.id, ghosts: t.ready, depth: 1, parentId: `t:${t.tab.id}`, expandable: true, expanded: open });
       if (open) for (const g of t.ready) walk(g, 2, gid);
     }
+    out.push({ id: `add:${t.tab.id}`, kind: 'add', tabId: t.tab.id, depth: 1, parentId: `t:${t.tab.id}`, expandable: false, expanded: false });
   }
   if (tree.pseudo.length) {
     const open = !collapsed.has(`sessions:${PSEUDO}`);
@@ -104,6 +109,7 @@ export function SessionsTree() {
     else if (it.kind === 'win') revealWindow(it.node.win.id);
     else if (it.kind === 'ghost' && !it.node.job.error) void launchJob(it.node);
     else if (it.kind === 'group') toggleCollapse(it, !it.expanded);
+    else if (it.kind === 'add') newShellInTab(it.tabId);
   };
 
   const onKey = (e: KeyboardEvent<HTMLDivElement>, it: Item) => {
@@ -120,7 +126,7 @@ export function SessionsTree() {
     } else if (k === 'ArrowLeft') {
       if (it.expandable && it.expanded) toggleCollapse(it, false);
       else if (it.parentId) focusRow(it.parentId);
-    } else if (k === 'Enter') activate(it);
+    } else if (k === 'Enter' || (k === ' ' && it.kind === 'add')) activate(it);
     else if (k === 'F2' && (it.kind === 'tab' || it.kind === 'win')) setEditing(it.id);
     else if (k === 'Delete') {
       if (it.kind === 'win') closeWindowAsked(it.node.win.id);
@@ -283,6 +289,16 @@ export function SessionsTree() {
               <Chevron open={it.expanded} />
               <span className="row-name s-group-label">Ready jobs</span>
               <Badge count={it.ghosts.filter((g) => !g.job.error).length} tone="blue" title="ready jobs" />
+            </Row>
+          );
+        if (it.kind === 'add')
+          return (
+            <Row key={it.id} level={1} dim testId="tab-new-shell" data-tab-id={it.tabId} className="s-add" aria-label="New shell in this tab" title={labelWithKey('New shell in this tab, split right', 'splitRight')} onClick={() => activate(it)} {...props}>
+              <span className="s-chev" aria-hidden />
+              <span className="s-add-icon" aria-hidden>
+                <Plus size={12} strokeWidth={2} />
+              </span>
+              <span className="row-name">Shell</span>
             </Row>
           );
         return <GhostRow key={it.id} item={it} props={props} />;

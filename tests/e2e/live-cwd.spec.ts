@@ -49,7 +49,7 @@ test('split, the Shell button and New tab open where the shell is now, not where
   await page.locator('[data-testid="term-panel"][data-win-id="w-a"]').click();
   await typeLine(page, `cd '${work}'`);
   await page.waitForTimeout(300);
-  await sessionsMenu(page, 'new-shell');
+  await sessionsMenu(page, 'tab-new-shell');
   await expect(page.getByTestId('win-tab')).toHaveCount(3);
   await page.waitForTimeout(1200);
   st = await page.evaluate(() => window.anubis.state.get());
