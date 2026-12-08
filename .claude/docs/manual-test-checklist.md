@@ -40,7 +40,7 @@ a fresh profile, so the first-run steps show.
 17. Workspaces: + makes `Workspace N`; a long job started in one finishes while another is shown; each keeps its
     selected tab across switches and a restart; the next / previous / 1…9 workspace keys switch and type nothing
     into the shell.
-18. `cd` into a subfolder of the scratch repo, then split right, use the tab's + Shell row and New tab: each shows a
+18. `cd` into a subfolder of the scratch repo, then split right, use the tab's + Shell button and New tab: each shows a
     folder picker with the subfolder first and selected; Enter opens the shell, and `pwd` in each prints the subfolder (macOS: `lsof`; Windows: `readlink` inside WSL). ↓ picks a workspace folder or home instead; Escape and the
     picker's `×` leave no window (a New tab's picker takes its tab with it); quitting with a picker open and starting
     again shows no empty pane. The pane shows `<repo> · <branch>`;
@@ -52,7 +52,7 @@ a fresh profile, so the first-run steps show.
 19. A project's main-button menu → New orchestrator… → `api`: META gets `/start <KEY> api` (built-in list: New
     session as `<KEY> · orch api`); its workers show under it in the Sessions tree, the main button still Focuses the
     first orchestrator. The same menu's New session (no orchestrator)… opens New session as `<KEY> · main`.
-20. The Sessions view shows only the tabs and shells, under one Tab button, each tab ending in a + Shell row (no items lists, no `+ Session`; New
+20. The Sessions view shows only the tabs and shells, under one Tab button, each tab ending in a + Shell button (no items lists, no `+ Session`; New
     Claude session is in its `⋯` menu). A new workspace → Add projects, folders, Jira… (later: right-click its tab →
     Projects, folders, Jira…, or a new shell's picker → Add folder…, which also opens the shell there): tick a project (its orchestrator's tab opens, or a tab with
     Start), add a folder with Browse… (it fills the field; Add stores it; a folder outside the work folders is refused, the

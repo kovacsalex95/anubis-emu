@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
-import { ChevronDown, ChevronRight, Columns2, CornerUpLeft, FolderInput, Info, Palette, Pencil, Play, Plus, RotateCcw, SquareTerminal, Trash2, Unlink, X, Link } from 'lucide-react';
+import { ChevronDown, ChevronRight, Columns2, CornerUpLeft, FolderInput, Info, Palette, Pencil, Play, Plus, RotateCcw, SquarePlus, SquareTerminal, Trash2, Unlink, X, Link } from 'lucide-react';
 import { TitleSchema, type Tab } from '../../../../shared/state';
 import { buildTree, ghostLabel, type GhostNode, type TabNode, type Tree, type WinNode } from '../../../../shared/sessionsTree';
 import { COLOR_HEX } from '../../colors';
@@ -293,12 +293,12 @@ export function SessionsTree() {
           );
         if (it.kind === 'add')
           return (
-            <Row key={it.id} level={1} dim testId="tab-new-shell" data-tab-id={it.tabId} className="s-add" aria-label="New shell in this tab" title={labelWithKey('New shell in this tab, split right', 'splitRight')} onClick={() => activate(it)} {...props}>
+            <Row key={it.id} level={1} testId="tab-new-shell" data-tab-id={it.tabId} className="s-add" aria-label="New shell in this tab" title={labelWithKey('New shell in this tab, split right', 'splitRight')} onClick={() => activate(it)} {...props}>
               <span className="s-chev" aria-hidden />
-              <span className="s-add-icon" aria-hidden>
-                <Plus size={12} strokeWidth={2} />
+              {/* Looks like the header's Tab button; the row itself is the tree item that takes the click and keys. */}
+              <span className="btn sv-btn s-add-btn" aria-hidden>
+                <SquarePlus size={14} aria-hidden /> Shell
               </span>
-              <span className="row-name">Shell</span>
             </Row>
           );
         return <GhostRow key={it.id} item={it} props={props} />;

@@ -176,7 +176,7 @@ starts it (the plain `pnpm test:e2e` round builds without one).
   work in the shown workspace; a tab's menu → **Move to workspace…** moves it with its windows. An older profile opens
   with everything in one workspace, "Main". Each workspace tab shows its busy and needs-you counts.
 - **The Sessions view** shows only the shown workspace's tabs and their shells, under one button, **Tab**. Each tab
-  ends with a **+ Shell** row (an empty tab too; hidden while the tab is collapsed): it shows that tab and opens a new
+  ends with a **+ Shell** button (an empty tab too; hidden while the tab is collapsed): it shows that tab and opens a new
   shell there, split right of the tab's active pane. The arrow keys reach it like any row, and Enter or Space opens
   it. New Claude session is in the `⋯` menu, the command palette and its shortcut (Ctrl+Shift+T, ⌘T).
 - **A workspace's items.** They are edited in the picker: a workspace's right-click menu → **Projects, folders,

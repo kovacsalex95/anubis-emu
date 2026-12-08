@@ -47,10 +47,10 @@
 
 
 /*
- * A tab's "+ Shell" row: quieter than a window row (muted text and icon), its text where a shell row's text starts.
- * The icon takes the status dot's 8 px slot (it overflows it a little on both sides), so the names line up.
+ * A tab's "+ Shell" row: a button like the header's Tab button, starting where a shell row's content (its status dot)
+ * starts. The row is the tree item; only the button shows hover and press.
  */
-.s-add-icon { width: 8px; flex: none; display: grid; place-items: center; overflow: visible; color: var(--fg-3); }
-.s-add-icon svg { flex: none; }
-.s-tree .s-add:hover, .s-tree .s-add:focus-visible { color: var(--fg-2); }
-.s-tree .s-add:hover .s-add-icon, .s-tree .s-add:focus-visible .s-add-icon { color: var(--accent); }
+.s-tree .s-add, .s-tree .s-add:hover, .s-tree .s-add:active { background: transparent; }
+.s-add-btn { flex: 1; min-width: 0; }
+.s-tree .s-add:hover .s-add-btn { background: var(--bg-strong); }
+.s-tree .s-add:active .s-add-btn { background: rgba(255, 255, 255, 0.14); }

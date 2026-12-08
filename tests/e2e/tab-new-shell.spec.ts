@@ -55,15 +55,16 @@ test('the Sessions header keeps only New tab; every tab ends with a + Shell row 
     await expect(add).toHaveAttribute('aria-level', '2');
     await expect(add).toHaveAttribute('role', 'treeitem');
 
-    // Its text starts where a shell row's text starts.
-    const left = async (sel: string) => (await page.locator(sel).locator('.row-name').boundingBox())!.x;
-    const shellX = await left('[data-testid="session-win"][data-win-id="w-a"]');
-    expect(Math.abs((await left('[data-testid="tab-new-shell"][data-tab-id="t-a"]')) - shellX)).toBeLessThan(0.5);
-    expect(Math.abs((await left('[data-testid="tab-new-shell"][data-tab-id="t-c"]')) - shellX)).toBeLessThan(0.5);
-
-    // Quieter than a window row: muted text.
-    const color = (sel: string) => page.locator(sel).locator('.row-name').evaluate((e) => getComputedStyle(e).color);
-    expect(await color('[data-testid="tab-new-shell"][data-tab-id="t-a"]')).not.toBe(await color('[data-testid="session-win"][data-win-id="w-a"]'));
+    // A button like the header's Tab button, starting where a shell row's content (its status dot) starts.
+    const left = async (sel: string) => (await page.locator(sel).boundingBox())!.x;
+    const shellX = await left('[data-testid="session-win"][data-win-id="w-a"] [data-testid="status-dot"]');
+    for (const id of ['t-a', 't-c']) {
+      const btn = `[data-testid="tab-new-shell"][data-tab-id="${id}"] .s-add-btn`;
+      expect(Math.abs((await left(btn)) - shellX)).toBeLessThan(0.5);
+      await expect(page.locator(btn)).toHaveText('Shell');
+    }
+    const look = (sel: string) => page.locator(sel).evaluate((e) => { const c = getComputedStyle(e); return [c.height, c.borderRadius, c.fontSize, c.backgroundColor, c.color]; });
+    expect(await look('[data-testid="tab-new-shell"][data-tab-id="t-a"] .s-add-btn')).toEqual(await look('[data-testid="new-tab"]'));
 
     // Hidden while its tab is collapsed, back when it is opened again (an empty tab can be collapsed too).
     for (const id of ['t-a', 't-c']) {
