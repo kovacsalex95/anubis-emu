@@ -34,11 +34,11 @@ export async function newTabIn(cwd: string): Promise<string | null> {
   }
 }
 
-export function removeFolder(workspaceId: string, dir: string): void {
+function removeFolder(workspaceId: string, dir: string): void {
   void removeItem(workspaceId, 'dirs', dir).then((err) => report('Folder not removed', err));
 }
 
-/** Delete on a row: asks first, since a key is easy to press by accident. */
+/** Remove (the menu, or Delete on a row): always asks first. */
 export function removeFolderAsked(workspaceId: string, dir: string, wsTitle: string): void {
   useUi.getState().ask({
     title: 'Remove this folder from the workspace?',
@@ -47,7 +47,7 @@ export function removeFolderAsked(workspaceId: string, dir: string, wsTitle: str
   });
 }
 
-export function folderMenu(workspaceId: string, dir: string, missing: boolean): MenuItem[] {
+export function folderMenu(workspaceId: string, dir: string, missing: boolean, wsTitle: string): MenuItem[] {
   return [
     {
       label: 'Open a shell here',
@@ -58,7 +58,7 @@ export function folderMenu(workspaceId: string, dir: string, missing: boolean): 
     },
     { label: 'Copy path', icon: Copy, testId: 'wsv-copy-path', onSelect: () => void window.anubis.clipboard.write(dir) },
     'separator',
-    { label: 'Remove from workspace', icon: FolderMinus, danger: true, testId: 'wsv-remove', onSelect: () => removeFolder(workspaceId, dir) },
+    { label: 'Remove from workspace…', icon: FolderMinus, danger: true, testId: 'wsv-remove', onSelect: () => removeFolderAsked(workspaceId, dir, wsTitle) },
   ];
 }
 

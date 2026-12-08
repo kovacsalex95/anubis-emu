@@ -226,8 +226,8 @@ things, and only the workspace's are listed here.
 the checks (`checkDir` in main, a typed Windows path mapped), the messages and "Add as a work folder and continue"
 are the same code. Every change goes through `workspaces:setItems`, so the view and the dialog can never disagree: the
 view reads the store, which main's answer updates. Remove is the same reference change as everywhere else (no tab
-closes, no shell ends). From the menu it removes at once (an explicit choice, and undone by adding the folder again);
-the Delete key asks first, since a key is easy to press by accident.
+closes, no shell ends). It always asks first, from the menu and from the Delete key. Enter on a row does nothing:
+opening a shell stays an explicit menu choice.
 
 **Missing folders.** A folder that has gone since it was added stays in the list ("Workspace items"), so the view marks
 it "missing" and still offers Remove (Open a shell here is disabled: the shell would start in the home folder

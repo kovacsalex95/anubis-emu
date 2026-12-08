@@ -123,6 +123,9 @@ test('workspace view: folders added, refused, removed, opened in a shell; follow
     await row(page, gone).click({ button: 'right' });
     await expect(page.getByTestId('wsv-open-shell')).toBeDisabled();
     await page.getByTestId('wsv-remove').click();
+    // The menu's Remove asks first, like Delete.
+    await expect(page.getByTestId('confirm')).toContainText(gone);
+    await page.getByTestId('confirm').getByRole('button', { name: 'Remove' }).click();
     await expect.poll(() => paths(page)).toEqual([app1, app2, other]);
 
     // The keyboard: arrows move, Shift+F10 opens the row's menu, Delete asks first.
@@ -167,6 +170,7 @@ test('workspace view: folders added, refused, removed, opened in a shell; follow
     // Removing the folder a shell runs in keeps the tab and the shell.
     await row(page, app2).click({ button: 'right' });
     await page.getByTestId('wsv-remove').click();
+    await page.getByTestId('confirm').getByRole('button', { name: 'Remove' }).click();
     await expect.poll(() => paths(page)).toEqual([app1]);
     await expect.poll(() => tabCount(page)).toBe(tabsAtStart + 1);
     await expect(visibleTab(page).locator('.xterm')).toBeVisible();

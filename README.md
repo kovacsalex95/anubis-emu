@@ -184,7 +184,7 @@ starts it (the plain `pnpm test:e2e` round builds without one).
   order, shortened with `~`. **Add** (the folder icon, or the button of an empty list) opens the same folder field as
   the picker: typed or Browse…, the same checks, and **Add as a work folder and continue**. Right-click a folder (or
   the menu key, or Shift+F10) for **Open a shell here** (a new tab with a shell in that folder), **Copy path** and
-  **Remove from workspace**; ↑/↓, Home and End move, and Delete asks, then removes. Removing never closes a tab or
+  **Remove from workspace…**; ↑/↓, Home and End move, and Delete does the same as Remove. Remove always asks first. Removing never closes a tab or
   ends a shell. A folder that no longer exists is marked "missing" and can still be removed. It follows the shown
   workspace, and its items wherever they change.
 - **A workspace's items.** They are edited in the picker: a workspace's right-click menu → **Projects, folders,

@@ -50,7 +50,7 @@ function FoldersSection({ ws }: { ws: Workspace }) {
     rows.current[i]?.focus();
   };
   const openMenu = (dir: string, x: number, y: number) =>
-    useUi.getState().openContextMenu({ label: dir, x, y, items: folderMenu(ws.id, dir, missing.has(dir)) });
+    useUi.getState().openContextMenu({ label: dir, x, y, items: folderMenu(ws.id, dir, missing.has(dir), ws.title) });
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const dir = dirs[at];
