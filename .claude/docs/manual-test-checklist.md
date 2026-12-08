@@ -147,6 +147,9 @@ a fresh profile, so the first-run steps show.
 - Notifications show the app name (AppUserModelId).
 - Notes live under `%APPDATA%\anubis-emu\notes\` (the Windows side, not WSL). Export… starts in the workspace's
   first folder as `\\wsl.localhost\<distro>\…`, and the copy is written there; Delete puts the note in the Recycle Bin.
+- Notes: rename a note to `CON`, then to `nul.txt`: each says "This name can't be used on this system (…)" with an
+  error code; the note keeps its name and content, the list is unchanged, and no stray file is in
+  `%APPDATA%\anubis-emu\notes\<workspace id>\`. Then rename it to `Ideas`: that works.
 - The title bar: Windows 11's native minimize, maximize and close sit at the bar's right, in the bar's colours;
   hovering maximize shows **Snap Layouts**; Win+↑/←/→ snap. The close button hides the window to the notification
   area's icon (a click shows it). Shutting Windows down or signing out with the app running quits it with no

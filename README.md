@@ -237,7 +237,8 @@ starts it (the plain `pnpm test:e2e` round builds without one).
   by itself (half a second after you stop, when the editor loses focus, and when you switch away); a note is at most
   5 MB. The preview renders GitHub-flavoured Markdown (tables, task lists); HTML in a note is shown as text, links open
   in your browser (http and https only), and images show their alt text. In the list, ↑/↓ move, Enter opens, **F2**
-  or a double-click renames (`.md` is added; letters, digits, spaces, `.`, `-` and `_`), **Delete** asks and moves
+  or a double-click renames (`.md` is added; letters, digits, spaces, `.`, `-` and `_`; a name the system refuses,
+  such as `CON` on Windows, says so and changes nothing), **Delete** asks and moves
   the note to the OS trash. Right-click: Rename, **Move to workspace ▸**, **Copy to workspace ▸** (a name taken there
   gets `-2`, `-3` …), **Export…** (writes a copy wherever you pick; the note stays, and the app never touches that
   copy) and Delete. Deleting a workspace says how many notes it has, and moves them to the trash too.

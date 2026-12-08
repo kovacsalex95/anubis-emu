@@ -566,6 +566,19 @@ dialog starts in.
   whose names pass, so nothing the page sends can reach outside a workspace's folder. Clashes ignore case, as macOS and
   Windows file systems do; a copy or move into a workspace that has the name gets `-2`, `-3` and so on (`freeName`).
   A rename that clashes is refused with the reason instead.
+- **Names the system refuses: the OS is the judge.** Windows will not make a file named after one of its devices
+  (`CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`, with any extension). Linux and macOS take those names,
+  and a note never leaves the machine it was made on, so the name rule keeps no list of them: it would refuse valid
+  names on two platforms, and could still miss what a given Windows version or file system refuses. Instead, when a
+  create, rename, copy or move fails, main answers with a plain reason: "This name can't be used on this system
+  (EINVAL)" for the codes a refused name gives (`EINVAL`, `EPERM`, `ENOENT`, `ENAMETOOLONG`, `EILSEQ`; libuv's
+  names for Windows' invalid-name, access-denied and invalid-parameter errors), "already exists" for `EEXIST`, and
+  "the system refused (CODE)" otherwise (`refusedMessage`). The code stays for support; the path does not. A note
+  that vanished meanwhile says it is gone.
+- **A refused call leaves nothing half-done** (`NotesStore.attempt`): a file it made is removed (a copy that died
+  half-way, never a file that was already there: `wx` and `COPYFILE_EXCL` fail with `EEXIST` before making
+  anything), a workspace folder it made is removed while empty, and a rename either happens or not. The open note
+  and the lists change only on success, as before.
 - **Writes** are atomic (temp file, fsync, rename: `atomicWrite`) and refused over 5 MB. Only an existing note is
   written, so an autosave that arrives after a delete or a move never brings the file back. The page saves 500 ms
   after the last change, on blur, when another note or a tab is shown, before a rename, move, delete or export, and
