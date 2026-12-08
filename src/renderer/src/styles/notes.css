@@ -1,0 +1,59 @@
+/* Notes (decisions.md "Notes"): the list in the sidebar, and the note in place of the tab. */
+.n-list { display: flex; flex-direction: column; gap: 1px; }
+.n-list .row { cursor: pointer; }
+.n-icon { flex: none; color: var(--fg-3); }
+.n-rename { padding: 0 2px; }
+.n-rename-input {
+  flex: 1; min-width: 0; height: 24px; padding: 0 6px; border-radius: var(--r-ctl);
+  border: 1px solid var(--accent); background: var(--bg-2); color: var(--fg); font: inherit;
+}
+.n-rename-input:focus { outline: none; }
+
+.note-view { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--bg-2); }
+.note-head {
+  display: flex; align-items: center; gap: var(--s-2); height: 36px; padding: 0 var(--s-2) 0 var(--s-3); flex: none;
+  border-bottom: 1px solid var(--line);
+}
+.note-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.note-head-acts { display: flex; gap: 2px; }
+
+/* The Editor / Split / Preview switch: one tab stop, arrow keys move (a radiogroup). */
+.seg { display: inline-flex; padding: 2px; gap: 2px; border-radius: var(--r-ctl); background: var(--bg-0); }
+.seg-btn {
+  display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 10px; border: 0; border-radius: 5px;
+  background: transparent; color: var(--fg-2); font: inherit; font-size: var(--fs-2); cursor: pointer;
+}
+.seg-btn:hover { color: var(--fg); }
+.seg-btn.on { background: var(--bg-strong); color: var(--fg); }
+.seg-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.note-body { flex: 1; min-height: 0; display: flex; }
+.note-pane { flex: 1; min-width: 0; display: flex; }
+.note-pane[hidden] { display: none; }
+.note-editor { flex: 1; min-width: 0; min-height: 0; }
+.note-body.mode-split .note-pane-editor { border-right: 1px solid var(--line); }
+.note-preview { flex: 1; min-width: 0; overflow: auto; padding: var(--s-4) var(--s-5); }
+.note-preview:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* Rendered Markdown: React elements only, never raw HTML. */
+.md { color: var(--fg); line-height: 1.6; overflow-wrap: anywhere; }
+.md > :first-child { margin-top: 0; }
+.md h1, .md h2, .md h3, .md h4 { line-height: 1.3; margin: 1.2em 0 0.5em; }
+.md h1 { font-size: 1.6em; } .md h2 { font-size: 1.35em; } .md h3 { font-size: 1.15em; }
+.md h1, .md h2 { padding-bottom: 0.25em; border-bottom: 1px solid var(--line); }
+.md p, .md ul, .md ol, .md table, .md pre, .md blockquote { margin: 0 0 0.9em; }
+.md a { color: var(--accent); text-decoration: underline; cursor: pointer; }
+.md code { font-family: var(--font-mono); font-size: 0.9em; padding: 1px 5px; border-radius: 4px; background: var(--bg-strong); }
+.md pre { padding: var(--s-3); border-radius: var(--r-ctl); background: var(--bg-0); overflow: auto; }
+.md pre code { padding: 0; background: none; }
+.md blockquote { padding-left: var(--s-3); border-left: 3px solid var(--line-strong); color: var(--fg-2); }
+.md table { border-collapse: collapse; }
+.md th, .md td { border: 1px solid var(--line-strong); padding: 4px 10px; text-align: left; }
+.md th { background: var(--bg-hover); }
+.md li.task-list-item { list-style: none; }
+.md li.task-list-item input { margin: 0 6px 0 -18px; vertical-align: middle; }
+.md hr { border: 0; border-top: 1px solid var(--line-strong); }
+.md-img {
+  display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border-radius: 4px;
+  border: 1px dashed var(--line-strong); color: var(--fg-3); font-size: var(--fs-2);
+}

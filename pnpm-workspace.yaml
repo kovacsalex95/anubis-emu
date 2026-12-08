@@ -6,3 +6,6 @@ allowBuilds:
   electron-winstaller: false
 # Do not take a release younger than 7 days (minutes).
 minimumReleaseAge: 10080
+# monaco-editor pins an older DOMPurify with known advisories; 3.5.0 is the first fixed release (pnpm audit --prod).
+overrides:
+  dompurify: 3.5.0

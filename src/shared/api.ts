@@ -8,6 +8,7 @@ import type { ViewsApi } from './viewsApi';
 import type { IntegrationsApi } from './integrationsApi';
 import type { ProjectsApi } from './projectsApi';
 import type { ProvidersApi } from './providersApi';
+import type { NotesApi } from './notesApi';
 import type { Platform } from './shortcuts';
 import type { CloudIdResult, JiraIssueResult, JiraSearchResult, JiraSettingsPatch, JiraSprint, JiraStatus, JiraTestResult, SetTokenResult } from './jira';
 
@@ -125,6 +126,8 @@ export interface AnubisApi {
   projects: ProjectsApi;
   /** The provider host (src/shared/providersApi.ts). */
   providers: ProvidersApi;
+  /** A workspace's notes (src/shared/notesApi.ts). */
+  notes: NotesApi;
 }
 
 export type RepoInfo = { path: string; branch: string | null };

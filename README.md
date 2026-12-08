@@ -228,6 +228,19 @@ starts it (the plain `pnpm test:e2e` round builds without one).
   title, to edit its name, its colour and Automatic name in one small editor (Enter or a click outside saves,
   Escape cancels); F2 still renames in place. A name you chose also stays when you launch Claude in that window. Older
   layouts keep their names: only `Tab N`, `shell N` and the first start's `Main` count as automatic.
+- **Notes.** The Notes view (the left bar's last icon) lists the shown workspace's notes: plain Markdown files, one
+  folder per workspace (below). **+ Scratch** makes `scratch-<n>.md` (the lowest free `n`) and shows it. A note opens
+  **in place of the tab's shells**, which keep running behind it; selecting a tab (in the Sessions view, by keyboard
+  or from the palette) brings them back, and so does the note's `×`. Each workspace remembers its open note, also
+  across a restart. The note offers **Editor** (Monaco, with Markdown highlighting; Ctrl/⌘+click opens a link),
+  **Split** (the editor beside its preview, scrolling together) and **Preview**, remembered per note. Typing is saved
+  by itself (half a second after you stop, when the editor loses focus, and when you switch away); a note is at most
+  5 MB. The preview renders GitHub-flavoured Markdown (tables, task lists); HTML in a note is shown as text, links open
+  in your browser (http and https only), and images show their alt text. In the list, ↑/↓ move, Enter opens, **F2**
+  or a double-click renames (`.md` is added; letters, digits, spaces, `.`, `-` and `_`), **Delete** asks and moves
+  the note to the OS trash. Right-click: Rename, **Move to workspace ▸**, **Copy to workspace ▸** (a name taken there
+  gets `-2`, `-3` …), **Export…** (writes a copy wherever you pick; the note stays, and the app never touches that
+  copy) and Delete. Deleting a workspace says how many notes it has, and moves them to the trash too.
 - **The toolbar** above the terminals shows the active tab, **Next** (what needs you, then what to continue or start)
   and **Running** (every live Claude session of every workspace as a tree, each tab named with its workspace; Enter or
   a click focuses it, switching workspace when needed).
@@ -256,7 +269,7 @@ shell's (Ctrl+B for tmux, readline and Claude Code); on macOS they use Cmd.
 |---|---|---|
 | New Claude session | Ctrl+Shift+T | ⌘T |
 | Split right / down (new shell) | Ctrl+Shift+E / Ctrl+Shift+O | ⌘D / ⇧⌘D |
-| Sessions / Projects / Jira / Workspace view | Ctrl+Shift+1 / 2 / 3 / 4 | ⌘1 / 2 / 3 / 4 |
+| Sessions / Projects / Jira / Workspace / Notes view | Ctrl+Shift+1 / 2 / 3 / 4 / 5 | ⌘1 / 2 / 3 / 4 / 5 |
 | Show or hide the sidebar | Ctrl+Shift+B | ⌘B |
 | Next / previous tab (in the workspace) | Ctrl+PageDown / Ctrl+PageUp | ⇧⌘] / ⇧⌘[ |
 | Next / previous workspace | Ctrl+Shift+PageDown / Ctrl+Shift+PageUp | ⌥⌘] / ⌥⌘[ |
@@ -273,8 +286,9 @@ shell's (Ctrl+B for tmux, readline and Claude Code); on macOS they use Cmd.
 |---|---|---|---|
 | Workspaces, layout, windows, session ids, settings, the encrypted Jira token (`state.json`) | `~/.config/anubis-emu/` | `~/Library/Application Support/anubis-emu/` | `%APPDATA%\anubis-emu\` |
 | Logs (lifecycle and errors only, never terminal content) | `…/logs/` in the same folder | same | same |
+| Notes (`<workspace id>/<name>.md`, plain Markdown) | `…/notes/` in the same folder | same | same (on the Windows side, not in WSL) |
 
-Deleting that folder resets the app (layout, settings and the stored token).
+Deleting that folder resets the app (layout, settings, notes and the stored token).
 
 The Claude Code hook lives where Claude Code runs (on Windows: inside the WSL distro):
 

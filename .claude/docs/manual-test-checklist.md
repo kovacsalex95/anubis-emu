@@ -72,6 +72,11 @@ a fresh profile, so the first-run steps show.
     work folder and continue). Right-click → Open a shell here: a new tab, `pwd` is that folder. Copy path, then paste.
     Delete a folder on disk, focus the app again: it shows "missing"; remove it. ↑/↓, Delete (asks), Shift+F10. Switch
     workspace: the list follows. Restart: kept.
+24. Notes (Ctrl+Shift+5 / ⌘5): + Scratch opens `scratch-1.md` in place of the shells; type, wait a second, and the
+    file under `<userData>/notes/<workspace id>/` has it. Split and Preview render a table and a task list; Ctrl/⌘+click
+    a URL in the editor opens the browser. Ctrl+Shift+P / ⇧⌘P in the editor opens the app's palette. Delete a note:
+    it is in the OS trash and can be restored. Export…: the save dialog starts in the workspace's first folder, and
+    the copy is written there. Delete a workspace with notes: the dialog counts them, and its folder is in the trash.
 
 ## Linux extras
 - rpm (Fedora) and deb (Ubuntu) install; the desktop entry appears with the icon; a second launch focuses the first.
@@ -85,6 +90,7 @@ a fresh profile, so the first-run steps show.
 - Cmd+B / Cmd+1 do not type anything into the shell; Ctrl+B reaches tmux.
 - ⌥⌘] / ⌥⌘[ and ⌥⌘1…9 switch workspaces and type no character into the shell.
 - Keychain prompt appears when storing the Jira token.
+- In a note, ⌘C / ⌘V / ⌘F are the editor's copy, paste and find; ⌘B and ⌘5 still toggle the sidebar and show Notes.
 - Window size: resize, ⌘Q, reopen: the same size. Green-button full screen, ⌘Q, reopen: a normal window at the earlier
   size (full screen is not restored). On a laptop screen after an external monitor: the window fits the screen.
 
@@ -109,6 +115,8 @@ a fresh profile, so the first-run steps show.
 - Status dots follow the session (ps inside WSL); "needs you" works with the app's hook installed inside the distro
   (its handler under the distro's `~/.local/share/anubis-emu/hooks/`).
 - Notifications show the app name (AppUserModelId).
+- Notes live under `%APPDATA%\anubis-emu\notes\` (the Windows side, not WSL). Export… starts in the workspace's
+  first folder as `\\wsl.localhost\<distro>\…`, and the copy is written there; Delete puts the note in the Recycle Bin.
 - Ctrl+Shift+F1…F9 and Ctrl+Shift+PageUp/PageDown switch workspaces; AltGr characters (e.g. `@` on a German
   layout) still type into the shell.
 - Window size: resize, quit, reopen: the same size. Maximize, quit, reopen: a normal window at the earlier size; with

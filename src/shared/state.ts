@@ -7,6 +7,7 @@ import { KEY_RE } from './meta';
 import { ISSUE_KEY_RE } from './jira';
 import { parseRole } from './sessions';
 import { WindowSizeSchema } from './windowSize';
+import { NoteFileSchema } from './notes';
 
 /** Eight colours readable on the dark theme. */
 export const COLORS = ['blue', 'teal', 'green', 'yellow', 'orange', 'red', 'pink', 'purple'] as const;
@@ -122,9 +123,28 @@ export const WorkspaceSchema = z
     /** The tab shown when this workspace is shown; main keeps it inside the workspace. */
     activeTabId: IdSchema.nullable().catch(null).default(null),
     items: WorkspaceItemsSchema.catch(emptyItems).default(emptyItems),
+    /**
+     * The note shown in place of the workspace's tab (a file name in its notes folder), or null: the tab is shown.
+     * Main's: changed only through `notes:setOpen` and the note calls, never by a layout save (decisions.md "Notes").
+     */
+    openNote: NoteFileSchema.nullable().catch(null).default(null),
   })
   .strip();
 export type Workspace = z.infer<typeof WorkspaceSchema>;
+
+/**
+ * Workspaces from a state.json older than notes: each gets `openNote: null` (the tab is shown, as before), and a
+ * value that is not a note's file name becomes null too. Anything that is not an object is left as it is.
+ */
+export function migrateOpenNote(items: unknown): unknown {
+  if (!Array.isArray(items)) return items;
+  return items.map((it: unknown) => {
+    if (!it || typeof it !== 'object' || Array.isArray(it)) return it;
+    const o = it as Record<string, unknown>;
+    if (o.openNote === null || (o.openNote !== undefined && NoteFileSchema.safeParse(o.openNote).success)) return o;
+    return { ...o, openNote: null };
+  });
+}
 
 /** The workspace an older state.json (one with no workspaces) is moved into. */
 export const MIGRATED_WORKSPACE: Pick<Workspace, 'id' | 'title' | 'color'> = { id: 'ws-main', title: 'Main', color: 'blue' };
@@ -179,7 +199,7 @@ export const JiraSettingsSchema = z
   })
   .strip();
 
-export const VIEWS = ['sessions', 'projects', 'jira', 'workspace'] as const;
+export const VIEWS = ['sessions', 'projects', 'jira', 'workspace', 'notes'] as const;
 export type View = (typeof VIEWS)[number];
 export const SIDEBAR_MIN = 220;
 export const SIDEBAR_MAX = 420;
@@ -360,7 +380,7 @@ export const PersistedStateObjectSchema = z
       /** The shown tab: always the active workspace's `activeTabId` (kept in step by `normalizeWorkspaces`). */
       activeTabId: IdSchema.nullable().default(null),
       /** Absent in an older file: `normalizeWorkspaces` then puts every tab into one workspace, "Main". */
-      workspaces: z.array(WorkspaceSchema).max(MAX_WORKSPACES).default([]),
+      workspaces: z.preprocess(migrateOpenNote, z.array(WorkspaceSchema).max(MAX_WORKSPACES)).default([]),
       activeWorkspaceId: IdSchema.nullable().default(null),
       settings: SettingsSchema.default(() => SettingsObjectSchema.parse({})),
       handledLaunchFiles: z.array(z.string().max(1024)).max(5000).default([]),
@@ -392,7 +412,7 @@ export function normalizeWorkspaces(s: PersistedState): PersistedState {
   const seen = new Set<string>();
   let workspaces = s.workspaces.filter((w) => (seen.has(w.id) ? false : (seen.add(w.id), true)));
   if (workspaces.length === 0) {
-    workspaces = [{ ...MIGRATED_WORKSPACE, titleAuto: false, activeTabId: s.activeTabId, items: emptyItems() }];
+    workspaces = [{ ...MIGRATED_WORKSPACE, titleAuto: false, activeTabId: s.activeTabId, items: emptyItems(), openNote: null }];
   }
   const ids = new Set(workspaces.map((w) => w.id));
   const activeWorkspaceId = s.activeWorkspaceId && ids.has(s.activeWorkspaceId) ? s.activeWorkspaceId : workspaces[0]!.id;

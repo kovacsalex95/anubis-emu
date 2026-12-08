@@ -28,6 +28,7 @@ import { startFollowingOrchestrators } from './workspaceItems';
 import { startJiraPolling } from './jira';
 import { shortcutOf } from './platform';
 import { applyTerminalSettings } from './terminals';
+import { NoteView } from './components/notes/NoteView';
 
 /** A workspace with no tab yet (new, or its last tab was closed). */
 function EmptyWorkspace() {
@@ -54,6 +55,9 @@ export function App() {
   const loaded = useAnubis((s) => s.loaded);
   const tabs = useAnubis((s) => s.tabs);
   const activeTabId = useAnubis((s) => s.activeTabId);
+  const workspaceId = useAnubis((s) => s.activeWorkspaceId);
+  /** A note shown in place of the workspace's tab (decisions.md "Notes"); its shells keep running behind it. */
+  const openNote = useAnubis((s) => s.workspaces.find((w) => w.id === s.activeWorkspaceId)?.openNote ?? null);
   const dialog = useUi((s) => s.dialog);
   const sidebarOpen = useAnubis((s) => s.settings?.ui.sidebarOpen ?? true);
   const sidebarWidth = useAnubis((s) => s.settings?.ui.sidebarWidth ?? 280);
@@ -113,12 +117,14 @@ export function App() {
       <main className="main" data-testid="main">
         <Toolbar />
         <ResumeBanner />
-        {/* Every workspace's tabs stay mounted (their shells keep running); only the shown tab is visible. */}
+        {/* Every workspace's tabs stay mounted (their shells keep running); only the shown tab is visible, unless the
+            workspace shows a note in its place. */}
         <div className="tab-stack">
           {tabs.map((t) => (
-            <TabView key={t.id} tabId={t.id} visible={t.id === activeTabId} />
+            <TabView key={t.id} tabId={t.id} visible={t.id === activeTabId && !openNote} />
           ))}
-          {activeTabId === null && <EmptyWorkspace />}
+          {activeTabId === null && !openNote && <EmptyWorkspace />}
+          {openNote && <NoteView workspaceId={workspaceId} name={openNote} />}
         </div>
       </main>
       <StatusBar />

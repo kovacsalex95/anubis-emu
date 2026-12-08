@@ -79,9 +79,15 @@ export function mergeLayout(current: PersistedState, save: LayoutSave): Persiste
   validParents(windows);
   // The page's selected tab becomes its workspace's selected tab (when it is one of that workspace's tabs).
   const shown = save.activeTabId ? tabs.find((t) => t.id === save.activeTabId) : undefined;
-  // Items are main's (`setWorkspaceItems`): a save never changes them, and a new workspace starts with none.
-  const itemsOf = new Map(current.workspaces.map((w) => [w.id, w.items]));
-  const merged = workspaces.map((w) => ({ ...w, items: itemsOf.get(w.id) ?? emptyItems(), ...(shown && shown.workspaceId === w.id ? { activeTabId: shown.id } : {}) }));
+  // Items and the open note are main's (`setWorkspaceItems`, the note calls): a save never changes them, and a new
+  // workspace starts with none.
+  const own = new Map(current.workspaces.map((w) => [w.id, w]));
+  const merged = workspaces.map((w) => ({
+    ...w,
+    items: own.get(w.id)?.items ?? emptyItems(),
+    openNote: own.get(w.id)?.openNote ?? null,
+    ...(shown && shown.workspaceId === w.id ? { activeTabId: shown.id } : {}),
+  }));
   return normalizeWorkspaces({ ...current, tabs, windows, workspaces: merged, activeWorkspaceId, activeTabId: shown?.id ?? null });
 }
 
@@ -176,4 +182,41 @@ export function validParents(windows: Win[]): void {
 export function setWorkspaceItems(current: PersistedState, workspaceId: string, items: WorkspaceItems): PersistedState | null {
   if (!current.workspaces.some((w) => w.id === workspaceId)) return null;
   return { ...current, workspaces: current.workspaces.map((w) => (w.id === workspaceId ? { ...w, items } : w)) };
+}
+
+/**
+ * The open note's rules (decisions.md "Notes"). Main keeps `Workspace.openNote` naming a note that exists: a rename
+ * follows it, and a move, a delete or a missing file clears it. Each returns the state unchanged when nothing applies.
+ */
+
+/** Shows a note in the workspace (or, with null, its tab again). Null when main does not know the workspace. */
+export function setOpenNote(current: PersistedState, workspaceId: string, file: string | null): PersistedState | null {
+  if (!current.workspaces.some((w) => w.id === workspaceId)) return null;
+  return withOpenNote(current, (w) => (w.id === workspaceId ? file : w.openNote));
+}
+
+/** A note was renamed: a workspace showing it shows it under its new name. */
+export function renameOpenNote(current: PersistedState, workspaceId: string, from: string, to: string): PersistedState {
+  return withOpenNote(current, (w) => (w.id === workspaceId && w.openNote === from ? to : w.openNote));
+}
+
+/** A note left the workspace (moved or deleted): the workspace shows its tab again. */
+export function closeOpenNote(current: PersistedState, workspaceId: string, file: string): PersistedState {
+  return withOpenNote(current, (w) => (w.id === workspaceId && w.openNote === file ? null : w.openNote));
+}
+
+/** Clears every open note whose file is gone (at start, and when a list shows it missing). */
+export function pruneOpenNotes(current: PersistedState, exists: (workspaceId: string, file: string) => boolean): PersistedState {
+  return withOpenNote(current, (w) => (w.openNote && !exists(w.id, w.openNote) ? null : w.openNote));
+}
+
+function withOpenNote(current: PersistedState, next: (w: PersistedState['workspaces'][number]) => string | null): PersistedState {
+  let changed = false;
+  const workspaces = current.workspaces.map((w) => {
+    const openNote = next(w);
+    if (openNote === w.openNote) return w;
+    changed = true;
+    return { ...w, openNote };
+  });
+  return changed ? { ...current, workspaces } : current;
 }

@@ -1,4 +1,4 @@
-import { Briefcase, Folder, ListTree, Settings, Ticket, type LucideIcon } from 'lucide-react';
+import { Briefcase, Folder, ListTree, NotebookPen, Settings, Ticket, type LucideIcon } from 'lucide-react';
 import type { View } from '../../../../shared/state';
 import { useAnubis } from '../../store';
 import { useUi } from '../../ui';
@@ -12,6 +12,7 @@ const VIEW_ITEMS: { view: View; icon: LucideIcon; label: string; shortcut: Short
   { view: 'projects', icon: Folder, label: 'Projects', shortcut: 'view2' },
   { view: 'jira', icon: Ticket, label: 'Jira', shortcut: 'view3' },
   { view: 'workspace', icon: Briefcase, label: 'Workspace', shortcut: 'view4' },
+  { view: 'notes', icon: NotebookPen, label: 'Notes', shortcut: 'view5' },
 ];
 
 /**
