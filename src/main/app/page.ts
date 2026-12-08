@@ -30,13 +30,19 @@ export class Page {
     return !!this.win?.isFocused();
   }
 
-  /** Brings the app to the front and shows that window. */
-  reveal(winId: string): void {
+  /** Brings the app window back from the tray, the taskbar or behind other windows, and focuses it. */
+  show(): void {
     const w = this.win;
     if (!w) return;
     if (w.isMinimized()) w.restore();
     w.show();
     w.focus();
+  }
+
+  /** Brings the app to the front and shows that window. */
+  reveal(winId: string): void {
+    if (!this.win) return;
+    this.show();
     this.send('window:reveal', winId);
   }
 }

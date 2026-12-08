@@ -1,4 +1,4 @@
-import { useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react';
 import { Palette, Pencil, Plus, Trash2, ListPlus } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import type { ShortcutId } from '../../../../shared/shortcuts';
@@ -10,6 +10,9 @@ import { keyLabel } from '../../platform';
 import { useAnubis } from '../../store';
 import { useUi } from '../../ui';
 import { Badge, IconButton, StatusDot, type MenuItem } from '../ui';
+import { hasCustomButtons, isDragRegion } from '../../../../shared/windowChrome';
+import { startWindowChrome, useWindowChrome } from '../../windowChrome';
+import { AppMenu, WindowButtons } from './TitleBarParts';
 
 /** Busy and needs-you counts of one workspace's windows (from the status engine). */
 function useCounts(workspaceId: string): { busy: number; needs: number } {
@@ -50,10 +53,15 @@ export function workspaceMenu(ws: Workspace, onRename: () => void, anchor: () =>
 }
 
 /**
- * The workspaces, as tabs at the top of the main area. A click shows one (with the tab selected there); right-click
- * renames, colours, sets the automatic name, deletes; drag reorders. Every workspace's shells keep running.
+ * The window's title bar (decisions.md "The window's own title bar"): the hamburger, the workspaces as tabs, `+`,
+ * then the window buttons where nothing native draws them. A click on a tab shows that workspace (with the tab
+ * selected there); right-click renames, colours, sets the automatic name, deletes; drag reorders. Every workspace's
+ * shells keep running. The bar's empty part moves the window, and a double-click there maximizes (natively, on every
+ * platform); its tabs and buttons are no drag region, so they click and drag-reorder as before.
  */
 export function WorkspaceBar() {
+  const mode = useWindowChrome((s) => s.mode);
+  useEffect(() => startWindowChrome(), []);
   const workspaces = useAnubis((s) => s.workspaces);
   const active = useAnubis((s) => s.activeWorkspaceId);
   const [editing, setEditing] = useState<string | null>(null);
@@ -92,53 +100,58 @@ export function WorkspaceBar() {
   };
 
   return (
-    <div className="ws-bar" role="tablist" aria-label="Workspaces" ref={bar} data-testid="ws-bar">
-      {sorted.map((ws, i) => (
-        <WorkspaceTab
-          key={ws.id}
-          ws={ws}
-          index={i}
-          active={ws.id === active}
-          editing={editing === ws.id}
-          dropBefore={drop?.index === i}
-          dropAfter={drop?.index === i + 1 && i === sorted.length - 1}
-          onDone={(v) => {
-            const t = v?.trim();
-            if (t && t !== ws.title && TitleSchema.safeParse(t).success) useAnubis.getState().renameWorkspace(ws.id, t);
-            setEditing(null);
-          }}
-          onEdit={() => setEditing(ws.id)}
-          onKeyDown={(e) => onKey(e, i)}
-          onContextMenu={(e) => onContext(e, ws)}
-          onDragStart={(e) => {
-            dragging.current = ws.id;
-            e.dataTransfer.effectAllowed = 'move';
-            e.dataTransfer.setData('text/plain', ws.title);
-          }}
-          onDragOver={(e) => {
-            if (!dragging.current) return;
-            e.preventDefault();
-            const index = dropIndex(e, i);
-            if (drop?.index !== index) setDrop({ index });
-          }}
-          onDrop={(e) => {
-            e.preventDefault();
-            const id = dragging.current;
-            if (id) {
-              const from = sorted.findIndex((w) => w.id === id);
-              const to = dropIndex(e, i);
-              useAnubis.getState().moveWorkspace(id, to > from ? to - 1 : to);
-            }
-            dragging.current = null;
-            setDrop(null);
-          }}
-          onDragEnd={() => {
-            dragging.current = null;
-            setDrop(null);
-          }}
-        />
-      ))}
-      <IconButton icon={Plus} label="New workspace" size="sm" testId="ws-add" onClick={() => useAnubis.getState().addWorkspace()} />
+    <div className={isDragRegion(mode) ? 'ws-bar drag' : 'ws-bar'} data-chrome={mode} data-testid="ws-bar">
+      <AppMenu />
+      <div className="ws-tabs" role="tablist" aria-label="Workspaces" ref={bar}>
+        {sorted.map((ws, i) => (
+          <WorkspaceTab
+            key={ws.id}
+            ws={ws}
+            index={i}
+            active={ws.id === active}
+            editing={editing === ws.id}
+            dropBefore={drop?.index === i}
+            dropAfter={drop?.index === i + 1 && i === sorted.length - 1}
+            onDone={(v) => {
+              const t = v?.trim();
+              if (t && t !== ws.title && TitleSchema.safeParse(t).success) useAnubis.getState().renameWorkspace(ws.id, t);
+              setEditing(null);
+            }}
+            onEdit={() => setEditing(ws.id)}
+            onKeyDown={(e) => onKey(e, i)}
+            onContextMenu={(e) => onContext(e, ws)}
+            onDragStart={(e) => {
+              dragging.current = ws.id;
+              e.dataTransfer.effectAllowed = 'move';
+              e.dataTransfer.setData('text/plain', ws.title);
+            }}
+            onDragOver={(e) => {
+              if (!dragging.current) return;
+              e.preventDefault();
+              const index = dropIndex(e, i);
+              if (drop?.index !== index) setDrop({ index });
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              const id = dragging.current;
+              if (id) {
+                const from = sorted.findIndex((w) => w.id === id);
+                const to = dropIndex(e, i);
+                useAnubis.getState().moveWorkspace(id, to > from ? to - 1 : to);
+              }
+              dragging.current = null;
+              setDrop(null);
+            }}
+            onDragEnd={() => {
+              dragging.current = null;
+              setDrop(null);
+            }}
+          />
+        ))}
+        <IconButton icon={Plus} label="New workspace" size="sm" testId="ws-add" onClick={() => useAnubis.getState().addWorkspace()} />
+      </div>
+      <span className="ws-fill" aria-hidden data-testid="title-drag" />
+      {hasCustomButtons(mode) && <WindowButtons />}
     </div>
   );
 }

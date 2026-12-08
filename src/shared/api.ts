@@ -9,6 +9,7 @@ import type { IntegrationsApi } from './integrationsApi';
 import type { ProjectsApi } from './projectsApi';
 import type { ProvidersApi } from './providersApi';
 import type { Platform } from './shortcuts';
+import type { WindowChrome } from './windowChrome';
 import type { CloudIdResult, JiraIssueResult, JiraSearchResult, JiraSettingsPatch, JiraSprint, JiraStatus, JiraTestResult, SetTokenResult } from './jira';
 
 /** `outside`: refused only because no work folder holds the folder, which could become one. */
@@ -111,8 +112,22 @@ export interface AnubisApi {
     write(text: string): Promise<void>;
   };
   openExternal(url: string): Promise<void>;
-  /** Read-only facts about the machine: `info` is read once at start by main; `platform` is a constant. */
-  app: { info(): Promise<AppInfo>; platform: Platform };
+  /**
+   * Read-only facts about the machine: `info` is read once at start by main; `platform` is a constant. `quit` is the
+   * real quit (Quit application): main asks first when sessions are busy.
+   */
+  app: { info(): Promise<AppInfo>; platform: Platform; quit(): Promise<void> };
+  /** The app window, for the title bar (decisions.md "The window's own title bar"). */
+  appWindow: {
+    /** The frame the window was made with, and whether it is maximized now. */
+    chrome(): Promise<WindowChrome>;
+    minimize(): Promise<void>;
+    toggleMaximize(): Promise<void>;
+    /** Like the system's close button: hides to the tray, or minimizes. Never quits. */
+    close(): Promise<void>;
+    /** The window was maximized or restored (by the button, a double-click or the window manager). */
+    onMaximized(cb: (maximized: boolean) => void): () => void;
+  };
   /** The Sessions tree's calls (src/shared/sessionsApi.ts, src/preload/sessions.ts). */
   sessions: SessionsApi;
   /** The Projects and Jira views' calls (src/shared/viewsApi.ts, src/preload/views.ts). */
