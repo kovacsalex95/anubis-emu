@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <!-- The tray icon: icon.svg's head as one solid shape (ears, face and neck, the facets merged, the throat filled in),
+       with the > cut out of the throat as empty space. One colour, so macOS can use it as a template image; the
+       generator recolours it for Linux and Windows. Shapes stay on the 4-unit grid. -->
+  <path fill-rule="evenodd" fill="#000000" d="
+    M20,8 L40,44 L44,4 L60,44 L76,52 L112,64 L104,72 L64,76 L72,116 L24,116 L4,108 L4,52 L24,48 Z
+    M12,60 L52,80 L12,100 L12,88 L28,80 L12,72 Z"/>
+</svg>
