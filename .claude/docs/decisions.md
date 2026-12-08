@@ -525,6 +525,23 @@ fake `Tray`; a real tray icon cannot be clicked by Playwright.
 **Windows shutdown or sign-out.** A window's `session-end` quits at once with no question (`QuitGuard.endSession`):
 a close that only hid the window would hold up the shutdown.
 
+**Linux (and macOS) logout or shutdown.** Electron has no session-end event on Linux. A KDE or GNOME logout, or a
+shutdown, first sends the window a close (which only hides it) and then SIGTERM to the process, with SIGHUP when its
+terminal goes away. Left to Chromium, either signal becomes a plain `app.quit()`, and the guard could put the busy
+question on screen while the desktop is logging out, until the session manager kills the app without saving. So
+SIGTERM and SIGHUP take the same path as Windows' `session-end` (`main/app/signals.ts`): `QuitGuard.endSession` quits
+with no question, and `before-quit` still saves state.json and ends the shells. macOS logs out through an Apple event
+(which reaches `before-quit` and may ask, as ⌘Q does), but a SIGTERM there means the same as on Linux, so it is
+handled the same. Windows gets no listener: it has no SIGTERM, and Node fakes SIGHUP only for a closing console.
+- **The handlers are added in `whenReady`**, not when the main script loads. Chromium installs its own SIGTERM, SIGINT
+  and SIGHUP handlers after the script has run, and the last handler installed wins; one added at load is silently
+  replaced (the e2e test caught this).
+- **SIGINT is not handled**: Ctrl+C in a terminal (on `pnpm dev`) is a person at a keyboard, and Chromium's quit stays.
+  electron-vite also forwards the Ctrl+C to Electron, so it gets SIGINT twice, and Chromium exits at once on the
+  second (the log shows no `app quit`); this change leaves that as it was. electron-vite's own restart after a change
+  to main sends SIGTERM, which now quits cleanly without the question.
+- **Playwright's teardown** (`app.close()`) calls `app.quit()`, not a signal, so it is unchanged.
+
 **No `backgroundThrottling: false`.** A hidden window's page is throttled like a minimized one always was, and that
 is kept. Everything that must happen while nobody looks runs in main: the shells and their output (buffered until
 the page reads it), the status engine, notifications, launch files, a queued `/start`, the planner. The page's own

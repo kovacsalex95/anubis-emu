@@ -102,6 +102,10 @@ a fresh profile, so the first-run steps show.
 - **GNOME with the AppIndicator extension** (Ubuntu's default): the tray icon shows in the top bar; close hides.
 - **GNOME without it** (stock Fedora): no tray icon; close minimizes; the dock/Activities and starting the app again
   bring the window back. The log says `tray {"available":false}`.
+- **Logout with a busy session, KDE and GNOME**: start a Claude session that is working, close the window (it hides
+  or minimizes), then log out. The logout is not held up and no question appears; after logging back in and
+  starting the app, the resume banner offers the session, and the log ends with `session end {"reason":"SIGTERM"}`
+  (or SIGHUP) and `app quit`.
 - Without KWallet/Secret Service, the Jira token is refused with the KWallet hint.
 
 ## macOS extras

@@ -259,7 +259,8 @@ starts it (the plain `pnpm test:e2e` round builds without one).
   the app again also brings back a hidden or minimized window. Shells, sessions and notifications keep running
   meanwhile; on macOS the menu-bar icon and the Dock bring it back.
 - **Quit application ends the shells.** Quit is in the menu, the tray icon's menu, the command palette and, on macOS,
-  ⌘Q. If a session is busy or waiting for you, it asks first; closing the window never asks. After the next start a
+  ⌘Q. If a session is busy or waiting for you, it asks first; closing the window never asks. Logging out or shutting
+  down quits at once with no question (the shells end and the state is saved as on any quit). After the next start a
   banner offers to resume every Claude session that was running (each window also offers **Resume**); nothing resumes on
   its own.
 - **Notifications** (when the app is not focused): a window needs you, and, if enabled, a session finished its turn.
