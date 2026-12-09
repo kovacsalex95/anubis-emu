@@ -23,7 +23,7 @@ export function chromeMode(platform: Platform, systemFrame: boolean): ChromeMode
 export type WindowChrome = { mode: ChromeMode; maximized: boolean };
 
 /** The bar's height (tokens.css `--wsbar-h`): the Windows overlay's buttons are drawn this tall. */
-export const TITLE_BAR_HEIGHT = 32;
+export const TITLE_BAR_HEIGHT = 36;
 
 /** The colours the Windows overlay is drawn in: the bar's own (tokens.css `--bg-0`, `--fg-2`). */
 export const OVERLAY_COLORS = { color: '#0d0f13', symbolColor: '#a3aab8' } as const;
