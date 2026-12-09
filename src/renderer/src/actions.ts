@@ -129,8 +129,8 @@ export function newShellPane(tabId?: string, direction: SplitDirection = 'right'
   let target = tabId ?? st.windows.find((w) => w.id === fromWinId)?.tabId ?? st.activeTabId;
   const madeTab = !target;
   if (!target) target = st.addTab();
-  // A new shell in the shown tab is something to see: a note shown in its place gives way.
-  else if (target === st.activeTabId) st.closeNote(st.activeWorkspaceId);
+  // A new shell in the shown tab is something to see: the content area shows the tab.
+  else if (target === st.activeTabId) st.showContent('tab');
   const { focused, from } = sourceWindow(target, fromWinId);
   const id = newId('w');
   setPendingPlacement(id, direction, focused);

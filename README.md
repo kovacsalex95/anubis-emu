@@ -233,9 +233,9 @@ starts it (the plain `pnpm test:e2e` round builds without one).
   layouts keep their names: only `Tab N`, `shell N` and the first start's `Main` count as automatic.
 - **Notes.** The Notes view (the left bar's last icon) lists the shown workspace's notes: plain Markdown files, one
   folder per workspace (below). **+ Scratch** makes `scratch-<n>.md` (the lowest free `n`) and shows it. A note opens
-  **in place of the tab's shells**, which keep running behind it; selecting a tab (in the Sessions view, by keyboard
-  or from the palette) brings them back, and so does the note's `×`. Each workspace remembers its open note, also
-  across a restart. The note offers **Editor** (Monaco, with Markdown highlighting; Ctrl/⌘+click opens a link),
+  **in place of the tab's shells**, which keep running behind it. The **Sessions** icon brings the shells back, and
+  the **Notes** icon the note again; so does selecting a tab (by keyboard or from the palette). The note's `×` closes
+  it. Each workspace remembers its open note, also across a restart. The note offers **Editor** (Monaco, with Markdown highlighting; Ctrl/⌘+click opens a link),
   **Split** (the editor beside its preview, scrolling together) and **Preview**, remembered per note. Typing is saved
   by itself (half a second after you stop, when the editor loses focus, and when you switch away); a note is at most
   5 MB. The preview renders GitHub-flavoured Markdown (tables, task lists); HTML in a note is shown as text, links open

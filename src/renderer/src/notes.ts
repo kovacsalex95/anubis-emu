@@ -77,12 +77,13 @@ async function run<T extends { ok: true; openNotes: OpenNotes }>(p: Promise<T | 
 /** + Scratch: a new `scratch-<n>.md`, shown at once in place of the tab. */
 export async function newScratch(workspaceId: string): Promise<string | null> {
   const r = await run(window.anubis.notes.create(workspaceId), [workspaceId]);
+  if (r) useAnubis.getState().showContent('note');
   return r?.name ?? null;
 }
 
 /** Shows the note in place of the workspace's tab (the shells keep running behind it). */
 export async function openNote(workspaceId: string, name: string): Promise<void> {
-  await run(window.anubis.notes.setOpen(workspaceId, name), [workspaceId]);
+  if (await run(window.anubis.notes.setOpen(workspaceId, name), [workspaceId])) useAnubis.getState().showContent('note');
 }
 
 export async function renameNote(workspaceId: string, from: string, to: string): Promise<boolean> {

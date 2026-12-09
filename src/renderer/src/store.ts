@@ -46,9 +46,16 @@ type AnubisStore = {
   /** The user's rename: also stops automatic names for the tab (no-op when the title is unchanged). */
   renameTab(tabId: string, title: string): void;
   setTabColor(tabId: string, color: Color): void;
-  /** Shows the tab, switching to its workspace when it is in another one (a note shown there gives way to it). */
+  /** Shows the tab, switching to its workspace when it is in another one (the content area shows the tab). */
   setActiveTab(tabId: string): void;
-  /** The workspace shows its tab again instead of its open note (decisions.md "Notes"). */
+  /**
+   * What the content area shows (decisions.md "Notes"): the shown tab, or the workspace's open note. The page's own
+   * choice, not saved: the Sessions button shows the tab, the Notes button the note, and anything that shows a tab
+   * shows it here too. The open note itself is kept, so Notes brings it back.
+   */
+  content: 'tab' | 'note';
+  showContent(content: 'tab' | 'note'): void;
+  /** Closes the workspace's open note (its × button, decisions.md "Notes"). */
   closeNote(workspaceId: string): void;
   /** Shows a note in place of the workspace's tab (main checked it and stored it). */
   applyOpenNotes(openNotes: Record<string, string | null>): void;
@@ -177,6 +184,7 @@ export const useAnubis = create<AnubisStore>((set, get) => ({
   activeTabId: null,
   workspaces: [],
   activeWorkspaceId: '',
+  content: 'tab',
   exited: {},
   searchOpen: {},
   activeWinId: null,
@@ -211,7 +219,7 @@ export const useAnubis = create<AnubisStore>((set, get) => ({
       if (!show) return { tabs: [...s.tabs, tab], workspaces: wsTab ? s.workspaces : withWorkspaceTab(s.workspaces, workspaceId, id) };
       return { tabs: [...s.tabs, tab], activeTabId: id, workspaces: withWorkspaceTab(s.workspaces, workspaceId, id) };
     });
-    if (show) get().closeNote(workspaceId);
+    if (show) get().showContent('tab');
     schedulePersist();
     return id;
   },
@@ -248,8 +256,11 @@ export const useAnubis = create<AnubisStore>((set, get) => ({
     const wsId = get().tabs.find((t) => t.id === tabId)?.workspaceId;
     if (!wsId) return;
     set((s) => ({ activeTabId: tabId, activeWorkspaceId: wsId, workspaces: withWorkspaceTab(s.workspaces, wsId, tabId) }));
-    get().closeNote(wsId);
+    get().showContent('tab');
     schedulePersist();
+  },
+  showContent(content) {
+    if (get().content !== content) set({ content });
   },
   closeNote(workspaceId) {
     if (!get().workspaces.find((w) => w.id === workspaceId)?.openNote) return;
@@ -478,6 +489,8 @@ async function loadOnce(): Promise<void> {
     home: st.home,
     suggestedRoot: st.suggestedRoot,
     settings: st.settings,
+    // A restart shows the note again when it was left in the Notes view.
+    content: st.settings.ui.view === 'notes' ? 'note' : 'tab',
     tabs: st.tabs,
     windows: st.windows,
     activeTabId: st.activeTabId,

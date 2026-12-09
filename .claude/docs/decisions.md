@@ -246,9 +246,9 @@ context-menu key or Shift+F10 (`isMenuKey`) opens the row's menu under it.
 
 ### + Shell is a row of its tab
 The Sessions header has one button, **Tab**. A new shell is made from the tab it goes into: every tab's last row is
-**+ Shell** (`tab-new-shell`, with `data-tab-id`), drawn as quiet text with no background that becomes a button on
-hover, left-aligned like the shell rows (its icon where a shell row's status dot starts). The row is the tree item; the
-button inside it is only its look (a real
+**+ Shell** (`tab-new-shell`, with `data-tab-id`), drawn as quiet text with no background, left-aligned like the shell
+rows (its icon where a shell row's status dot starts). On hover the whole row lights up, as large as a selected shell
+row, with a pointer: the row is the button. The row is the tree item; the text inside it is only its look (a real
 `<button>` inside a `treeitem` would be a second focus stop). It shows in an empty tab too, so every tab can now be collapsed
 (the chevron is always there), and hides with the tab's other rows. A click shows that tab, then runs the same
 `newShellPane(tab, 'right')` as Split right: the picker pane opens right of the tab's focused window, else its active
@@ -596,7 +596,8 @@ dialog starts in.
 - **Tests** stub the trash and the dialog with `ANUBIS_FAKE_TRASH=<dir>` and `ANUBIS_FAKE_SAVE_PATH=<file>`, honoured
   only by an unpackaged build, as `ANUBIS_FAKE_JIRA` is.
 
-**The open note.** `Workspace.openNote` (a file name or null) says the workspace shows that note in place of its tab.
+**The open note.** `Workspace.openNote` (a file name or null) is the note the workspace shows in place of its tab when
+the content area shows notes.
 It is main's, like `items`: a layout save never changes it (`mergeLayout` keeps main's), and it changes only through
 the note calls (`notes:setOpen`, create, rename, move, delete), which answer with every workspace's open note for the
 page to mirror. Main keeps it pointing at a note that exists: a rename follows it, a move or a delete clears it, a
@@ -607,8 +608,15 @@ its tabs as before.
 **In place of the tab, not beside the shells.** A note replaces the content area rather than becoming a dockview
 panel: no window kind without a shell, nothing in status, resume or kill has to learn about one, and the tiling stays
 terminals only. Every `TabView` stays mounted while a note is shown, so the shells keep running and their terminals
-are not recreated. Anything that shows a tab gives the content area back to it: selecting a tab (the Sessions view,
-tab cycling, the palette, a notification, Focus), a new tab, or a new shell in the shown tab (`closeNote`).
+are not recreated.
+
+**The activity bar switches the content area.** What it shows is the page's own choice (`content`, `tab` or `note`,
+not saved): **Sessions** shows the tab, **Notes** the open note, or a hint with New note when there is none. Projects,
+Jira and Workspace leave it as it is. Anything that shows a tab shows it here too: selecting a tab (the Sessions view,
+tab cycling, the palette, a notification, Focus), a new tab, or a new shell in the shown tab. None of them closes the
+note, so Notes brings back the one that was open; only the note's × closes it. A restart shows the note again when the
+app was left in the Notes view. Before, a note stayed on screen whatever view was picked, and the only way back to the
+shells was to select a tab.
 
 **Editor, Split or Preview** is a page preference per note, kept in the page's own storage (`localStorage`): losing it
 costs nothing, and main's state stays free of view details. A new note opens in the editor.

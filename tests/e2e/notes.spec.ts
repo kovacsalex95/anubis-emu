@@ -106,10 +106,24 @@ test('+ Scratch opens a note in place of the tab; typing autosaves; Preview, Spl
   await expect(page.getByTestId('note-editor')).toBeVisible();
   await expect(page.getByTestId('note-preview')).toBeVisible();
 
-  // Selecting a tab brings its shells back.
+  // The Sessions icon brings the shells back; Projects leaves them; Notes shows the note again; × closes it.
   await page.getByTestId('view-sessions').click();
-  await page.getByTestId('tab').first().click();
   await expect(page.getByTestId('note-view')).toHaveCount(0);
+  await expect(visibleTab(page)).toHaveCount(1);
+  await page.getByTestId('view-projects').click();
+  await expect(visibleTab(page)).toHaveCount(1);
+  await page.getByTestId('view-notes').click();
+  await expect(page.getByTestId('note-view')).toHaveAttribute('data-note', 'scratch-1.md');
+  await expect(visibleTab(page)).toHaveCount(0);
+  await page.getByTestId('view-projects').click();
+  await expect(page.getByTestId('note-view')).toBeVisible();
+  await page.getByTestId('note-close').click();
+  await expect(page.getByTestId('note-view')).toHaveCount(0);
+  await expect(visibleTab(page)).toHaveCount(1);
+  await page.getByTestId('view-notes').click();
+  await expect(page.getByTestId('note-empty')).toBeVisible();
+  await expect(visibleTab(page)).toHaveCount(0);
+  await page.getByTestId('view-sessions').click();
   await expect(visibleTab(page)).toHaveCount(1);
   await settle(page);
   await app.close();

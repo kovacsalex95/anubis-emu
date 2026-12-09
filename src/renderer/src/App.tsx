@@ -29,6 +29,21 @@ import { startJiraPolling } from './jira';
 import { shortcutOf } from './platform';
 import { applyTerminalSettings } from './terminals';
 import { NoteView } from './components/notes/NoteView';
+import { newScratch } from './notes';
+
+/** The Notes view's content area when the workspace has no open note. */
+function NoNote({ workspaceId }: { workspaceId: string }) {
+  return (
+    <div className="ws-empty" data-testid="note-empty">
+      <p>No note open. Pick one on the left, or start a new one.</p>
+      <div className="ws-empty-actions">
+        <button className="btn" data-testid="note-empty-new" onClick={() => void newScratch(workspaceId)}>
+          New note
+        </button>
+      </div>
+    </div>
+  );
+}
 
 /** A workspace with no tab yet (new, or its last tab was closed). */
 function EmptyWorkspace() {
@@ -56,8 +71,9 @@ export function App() {
   const tabs = useAnubis((s) => s.tabs);
   const activeTabId = useAnubis((s) => s.activeTabId);
   const workspaceId = useAnubis((s) => s.activeWorkspaceId);
-  /** A note shown in place of the workspace's tab (decisions.md "Notes"); its shells keep running behind it. */
+  /** The workspace's open note (decisions.md "Notes"), shown in place of its tab when the content area shows notes. */
   const openNote = useAnubis((s) => s.workspaces.find((w) => w.id === s.activeWorkspaceId)?.openNote ?? null);
+  const showNotes = useAnubis((s) => s.content === 'note');
   const dialog = useUi((s) => s.dialog);
   const sidebarOpen = useAnubis((s) => s.settings?.ui.sidebarOpen ?? true);
   const sidebarWidth = useAnubis((s) => s.settings?.ui.sidebarWidth ?? 280);
@@ -118,13 +134,13 @@ export function App() {
         <Toolbar />
         <ResumeBanner />
         {/* Every workspace's tabs stay mounted (their shells keep running); only the shown tab is visible, unless the
-            workspace shows a note in its place. */}
+            content area shows notes: the open note, or a hint when there is none. */}
         <div className="tab-stack">
           {tabs.map((t) => (
-            <TabView key={t.id} tabId={t.id} visible={t.id === activeTabId && !openNote} />
+            <TabView key={t.id} tabId={t.id} visible={t.id === activeTabId && !showNotes} />
           ))}
-          {activeTabId === null && !openNote && <EmptyWorkspace />}
-          {openNote && <NoteView workspaceId={workspaceId} name={openNote} />}
+          {activeTabId === null && !showNotes && <EmptyWorkspace />}
+          {showNotes && (openNote ? <NoteView workspaceId={workspaceId} name={openNote} /> : <NoNote workspaceId={workspaceId} />)}
         </div>
       </main>
       <StatusBar />

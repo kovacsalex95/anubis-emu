@@ -143,7 +143,7 @@ export function NoteView({ workspaceId, name }: { workspaceId: string; name: str
         </div>
         <span className="note-head-acts">
           <IconButton icon={FileOutput} label="Export…" testId="note-export" onClick={() => void exportNote(workspaceId, name)} />
-          <IconButton icon={X} label="Show the tab again" testId="note-close" onClick={() => void save().then(() => useAnubis.getState().closeNote(workspaceId))} />
+          <IconButton icon={X} label="Show the tab again" testId="note-close" onClick={() => void save().then(() => (useAnubis.getState().closeNote(workspaceId), useAnubis.getState().showContent('tab')))} />
         </span>
       </header>
       {loaded && loaded.key === key && 'error' in loaded && (
