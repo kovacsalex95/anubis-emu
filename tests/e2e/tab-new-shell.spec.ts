@@ -68,9 +68,19 @@ test('the Sessions header keeps only New tab; every tab ends with a + Shell row 
     const rest = await look(addBtn);
     expect(rest.bg).toBe('rgba(0, 0, 0, 0)');
     expect(rest.color).not.toBe((await look('[data-testid="new-tab"]')).color);
-    await page.locator('[data-testid="tab-new-shell"][data-tab-id="t-a"]').hover();
-    await expect.poll(async () => (await look(addBtn)).bg).not.toBe('rgba(0, 0, 0, 0)');
+    // On hover the whole row lights up, as large as a shell row, with a pointer; the text inside stays clear.
+    const addRow = '[data-testid="tab-new-shell"][data-tab-id="t-a"]';
+    const shellRow = '[data-testid="session-win"][data-win-id="w-a"]';
+    const rowLook = (sel: string) => page.locator(sel).evaluate((e) => { const c = getComputedStyle(e); return { bg: c.backgroundColor, cursor: c.cursor }; });
+    expect((await rowLook(addRow)).bg).toBe('rgba(0, 0, 0, 0)');
+    await page.locator(addRow).hover();
+    await expect.poll(async () => (await rowLook(addRow)).bg).not.toBe('rgba(0, 0, 0, 0)');
+    expect((await rowLook(addRow)).cursor).toBe('pointer');
+    expect((await look(addBtn)).bg).toBe('rgba(0, 0, 0, 0)');
     await expect.poll(async () => (await look(addBtn)).color).not.toBe(rest.color);
+    const box = async (sel: string) => (await page.locator(sel).boundingBox())!;
+    const [a, s] = [await box(addRow), await box(shellRow)];
+    expect([a.x, a.width, a.height]).toEqual([s.x, s.width, s.height]);
     await page.mouse.move(0, 0);
 
     // Hidden while its tab is collapsed, back when it is opened again (an empty tab can be collapsed too).

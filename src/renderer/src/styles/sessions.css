@@ -47,13 +47,14 @@
 
 
 /*
- * A tab's "+ Shell" row: quiet text, left-aligned with its icon where a shell row's status dot starts, that becomes a
- * button on hover. The row is the tree item; only the button shows hover and press.
+ * A tab's "+ Shell" row: quiet text, left-aligned with its icon where a shell row's status dot starts. On hover the
+ * whole row lights up, as large as a selected shell row, with a pointer: the row is the button.
  */
-.s-tree .s-add, .s-tree .s-add:hover, .s-tree .s-add:active { background: transparent; }
+.s-tree .s-add { cursor: pointer; }
+.s-tree .s-add:hover { background: var(--bg-active); }
+.s-tree .s-add:active { background: var(--bg-strong); }
 .s-add-btn {
-  flex: none; justify-content: flex-start; height: 22px; margin-left: -6px; padding: 0 8px 0 6px;
-  background: transparent; color: var(--fg-3);
+  flex: none; justify-content: flex-start; height: auto; margin-left: -6px; padding: 0 8px 0 6px;
+  background: transparent; color: var(--fg-3); pointer-events: none;
 }
-.s-tree .s-add:hover .s-add-btn { background: var(--bg-active); color: var(--fg); }
-.s-tree .s-add:active .s-add-btn { background: rgba(255, 255, 255, 0.14); }
+.s-tree .s-add:hover .s-add-btn { color: var(--fg); }
